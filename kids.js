@@ -1,0 +1,400 @@
+// =====================================================================
+// kids.js: WHAT SAGE AND PHOENIX LOOK LIKE
+// Their colors come straight from the pixel art in ../graphics.js.
+//   Part 1. The body they share: head, arms, hands, shoes
+//   Part 2. Faces, drawn as pictures so they can blink and yell
+//   Part 3. Sage
+//   Part 4. Phoenix
+// =====================================================================
+
+const SIDES = [["L", 1], ["R", -1]];
+
+// ----- Part 1. Shared body parts -----
+const HEAD_CLAY = [
+  ball("head", [0, 1.53, -0.01], [0.365, 0.355, 0.345]),
+  ball("head", [0, 1.40, 0.045], [0.290, 0.235, 0.265], { melt: 0.16 }),
+  ball("head", [0.17, 1.375, 0.14], [0.11, 0.10, 0.11], { melt: 0.12 }),    // cheeks
+  ball("head", [-0.17, 1.375, 0.14], [0.11, 0.10, 0.11], { melt: 0.12 })
+];
+const HEAD_WITH_EARS = HEAD_CLAY.concat([
+  ball("head", [0, 1.415, 0.318], [0.034, 0.028, 0.034], { melt: 0.035 }),  // nose
+  ...SIDES.flatMap(([, s]) => [
+    ball("head", [s * 0.362, 1.45, -0.015], [0.05, 0.085, 0.06], { melt: 0.03, tilt: [0, s * 0.35, s * -0.12] }),
+    ball("head", [s * 0.395, 1.455, 0.022], [0.026, 0.05, 0.034], { melt: 0.02, cut: true })
+  ])
+]);
+
+function armsAndHands(armSize = 1) {
+  const parts = [limb("chest", [0, 1.04, -0.01], [0, 1.24, 0], 0.085, 0.085)];  // neck
+  for (const [side, s] of SIDES) {
+    const J = KID_JOINTS, arm = J["arm" + side].at, fore = J["fore" + side].at, hand = J["hand" + side].at;
+    parts.push(limb("arm" + side, arm, fore, 0.064 * armSize, 0.053 * armSize, { melt: 0.03 }));
+    parts.push(limb("fore" + side, fore, hand, 0.055 * armSize, 0.043, { melt: 0.03 }));
+    // Hands point down and out, like the arm. d = one step along the arm.
+    const d = 0.7071, H = "hand" + side;
+    const along = (a, up, front) => [hand[0] + s * (a * d + up * d), hand[1] - a * d + up * d, front];
+    parts.push(ball(H, along(0.045, 0, 0), [0.052, 0.062, 0.052], { melt: 0.03, tilt: [0, 0, s * 0.785] }));
+    for (let f = 0; f < 4; f++) {             // four curled fingers
+      const z = 0.036 - f * 0.024, long = [0.046, 0.052, 0.048, 0.038][f];
+      parts.push(limb(H, along(0.07, 0.012, z), along(0.07 + long, -0.004, z), 0.0195, 0.0185, { melt: 0.008 }));
+      parts.push(limb(H, along(0.07 + long, -0.004, z), along(0.082 + long * 0.6, -0.042, z), 0.0185, 0.0165, { melt: 0.006 }));
+    }
+    parts.push(limb(H, along(0.03, 0, 0.035), along(0.068, -0.022, 0.066), 0.022, 0.019, { melt: 0.015 })); // thumb
+  }
+  return parts;
+}
+
+function addShoes(puppet, color, accent) {
+  const upper = toyMaterial(color, { roughness: 0.38, rim: 0.4 });
+  const white = toyMaterial("#fbfaf6", { roughness: 0.5 });
+  const trim = toyMaterial(accent, { roughness: 0.45 });
+  for (const [side] of SIDES) {
+    const foot = "foot" + side, x = KID_JOINTS[foot].at[0];
+    puppet.addStiff(sculpt([
+      ball(foot, [x, 0.078, 0.105], [0.082, 0.064, 0.098]),
+      ball(foot, [x, 0.095, -0.012], [0.074, 0.078, 0.082], { melt: 0.06 }),
+      tube(foot, [x, 0.10, -0.012], [x, 0.165, -0.018], 0.058, 0.063, { melt: 0.03 }),
+      tube(foot, [x, 0.150, -0.018], [x, 0.24, -0.022], 0.046, 0.05, { cut: true, melt: 0.01 }),
+      box(foot, [x, -0.02, 0.04], [0.2, 0.055, 0.3], 0.01, { cut: true, melt: 0.004 })
+    ], { detail: 0.009 }), upper, foot);
+    puppet.addStiff(sculpt([
+      slab(foot, [x, 0.026, -0.022], [x, 0.026, 0.115], 0.084, 0.095, 0.026)
+    ], { detail: 0.009 }), white, foot);
+    // White toe cap and laces
+    puppet.addStiff(sculpt([
+      ball(foot, [x, 0.070, 0.112], [0.083, 0.056, 0.099]),
+      box(foot, [x, 0.07, 0.03], [0.2, 0.2, 0.115], 0.01, { cut: true, melt: 0.004 })
+    ], { detail: 0.009 }), white, foot);
+    puppet.addStiff(sculpt([0, 1, 2].map(i => {
+      const z = 0.052 + i * 0.034, y = 0.152 - i * 0.0125;
+      return limb(foot, [x - 0.034, y - 0.004, z], [x + 0.034, y - 0.004, z], 0.0085, 0.0085, { melt: 0.004 });
+    }), { detail: 0.0065 }), white, foot);
+    puppet.addStiff(sculpt([
+      slab(foot, [x, 0.050, -0.022], [x, 0.050, 0.115], 0.0815, 0.0925, 0.006)
+    ], { detail: 0.0065 }), trim, foot);
+  }
+}
+
+
+// ----- Part 2. Faces -----
+// Each face is a picture stuck to the front of the head. Changing the mood repaints it.
+//   blink 0 = open, 1 = shut.  mood "smile" or "shout"
+const FACE_AREA = { x: [-0.33, 0.33], y: [1.19, 1.71] };
+const FACE_PIXELS = [1024, 807];
+
+class Face {
+  constructor(puppet, look) {
+    this.look = look;
+    this.picture = document.createElement("canvas");
+    [this.picture.width, this.picture.height] = FACE_PIXELS;
+    this.texture = new THREE.CanvasTexture(this.picture);
+    this.texture.colorSpace = THREE.SRGBColorSpace;
+    this.texture.anisotropy = 8;
+    const material = new THREE.MeshStandardMaterial({
+      map: this.texture, transparent: true, roughness: 0.32, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false
+    });
+    const mesh = puppet.addStiff(sticker(HEAD_CLAY, FACE_AREA, { across: 56, up: 48 }), material, "head");
+    mesh.castShadow = false;
+    this.mood = "smile"; this.untilBlink = 1 + Math.random() * 2; this.painted = "";
+  }
+  update(dt, mood) {
+    this.untilBlink -= dt;
+    if (this.untilBlink < -0.16) this.untilBlink = 1.8 + Math.random() * 3;
+    const blink = this.untilBlink < 0 && mood === "smile" ? Math.sin(-this.untilBlink / 0.16 * Math.PI) : 0;
+    const step = Math.round(blink * 4) / 4;
+    if (this.painted === mood + step) return;
+    this.painted = mood + step;
+    this.paint(mood, step);
+    this.texture.needsUpdate = true;
+  }
+  paint(mood, blink) {
+    const c = this.picture.getContext("2d"), { look } = this;
+    const [W, H] = FACE_PIXELS, shout = mood === "shout";
+    c.clearRect(0, 0, W, H);
+    // Rosy cheeks
+    for (const s of [-1, 1]) {
+      const x = W / 2 + s * 310, y = 535, glow = c.createRadialGradient(x, y, 0, x, y, 100);
+      glow.addColorStop(0, look.blush); glow.addColorStop(1, look.blush.replace(/[\d.]+\)$/, "0)"));
+      c.fillStyle = glow; c.fillRect(x - 100, y - 100, 200, 200);
+    }
+    for (const s of [-1, 1]) this.paintEye(c, W / 2 + s * 184, 392, s, shout, blink);
+    c.lineCap = c.lineJoin = "round";
+    // Mouth
+    c.strokeStyle = look.mouth; c.fillStyle = "#7c1f2b";
+    if (shout) {
+      c.lineWidth = 11; c.beginPath();
+      c.moveTo(W / 2 - 88, 590); c.quadraticCurveTo(W / 2, 572, W / 2 + 88, 590);
+      c.quadraticCurveTo(W / 2 + 70, 706, W / 2, 708); c.quadraticCurveTo(W / 2 - 70, 706, W / 2 - 88, 590);
+      c.closePath(); c.fill();
+      c.save(); c.clip();
+      c.fillStyle = "#fff"; c.fillRect(W / 2 - 100, 560, 200, 44);
+      c.fillStyle = "#f0788a"; c.beginPath(); c.ellipse(W / 2, 712, 58, 40, 0, 0, 7); c.fill();
+      c.restore(); c.stroke();
+    } else {
+      c.lineWidth = 13; c.beginPath();
+      c.moveTo(W / 2 - 86, 596); c.quadraticCurveTo(W / 2 + 6, 672, W / 2 + 96, 584); c.stroke();
+      c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 + 84, 572); c.quadraticCurveTo(W / 2 + 106, 578, W / 2 + 108, 598); c.stroke();
+    }
+  }
+  paintEye(c, x, y, s, shout, blink) {
+    const { look } = this, w = look.eyeWidth, h = look.eyeHeight, open = 1 - blink;
+    c.save(); c.translate(x, y);
+    c.lineCap = "round";
+    if (open > 0.1) {
+      c.save();
+      c.beginPath(); c.ellipse(0, h * (1 - open) * 0.5, w, h * open, 0, 0, 7);
+      c.fillStyle = "#fffdf8"; c.fill(); c.clip();
+      if (shout) { c.beginPath(); }
+      // Iris: dark at the top, bright at the bottom
+      const ix = -s * 10 + 8, iy = 6, color = c.createLinearGradient(0, iy - h * 0.7, 0, iy + h * 0.7);
+      color.addColorStop(0, look.eyeDark); color.addColorStop(0.55, look.eye); color.addColorStop(1, look.eyeLight);
+      c.fillStyle = color; c.beginPath(); c.ellipse(ix, iy, w * 0.72, h * 0.76, 0, 0, 7); c.fill();
+      c.lineWidth = 6; c.strokeStyle = look.eyeDark; c.stroke();
+      c.fillStyle = "#120c0a"; c.beginPath(); c.ellipse(ix, iy, w * 0.36, h * 0.42, 0, 0, 7); c.fill();
+      c.fillStyle = "#ffffff";
+      c.beginPath(); c.ellipse(ix - w * 0.26, iy - h * 0.36, w * 0.21, h * 0.19, -0.3, 0, 7); c.fill();
+      c.globalAlpha = 0.75; c.beginPath(); c.ellipse(ix + w * 0.27, iy + h * 0.34, w * 0.11, h * 0.09, 0, 0, 7); c.fill();
+      c.globalAlpha = 0.22; c.fillStyle = "#2a1a2a"; c.fillRect(-w, -h, w * 2, h * 0.34);  // eyelid shadow
+      c.restore();
+    }
+    // Upper lid (it slides down for a blink) and lashes
+    c.strokeStyle = look.lash; c.lineWidth = look.lashes ? 20 : 15;
+    const lidY = -h + (h * 1.55) * blink, curve = h * 0.62 * (1 - blink * 1.5);
+    c.beginPath(); c.moveTo(-w * 1.02, lidY + curve); c.quadraticCurveTo(0, lidY - curve * 0.72 + (blink > 0.7 ? 34 : 0), w * 1.02, lidY + curve); c.stroke();
+    if (look.lashes) {
+      c.lineWidth = 12;
+      for (const [dx, dy, up] of [[1.0, 0.95, -20], [0.86, 0.42, -34]]) {
+        c.beginPath(); c.moveTo(s * w * dx, lidY + curve * dy); c.lineTo(s * (w * dx + 32), lidY + curve * dy + up); c.stroke();
+      }
+    }
+    // Eyebrow: dips toward the nose when shouting
+    c.strokeStyle = look.brow; c.lineWidth = look.browSize;
+    const inner = shout ? 42 : -2, outer = shout ? -22 : 6, by = -h - 52;
+    c.beginPath(); c.moveTo(-s * w * 0.82, by + inner); c.quadraticCurveTo(s * w * 0.1, by - 24 + (inner + outer) * 0.3, s * w * 1.02, by + outer + 8); c.stroke();
+    c.restore();
+  }
+}
+
+
+// ----- Part 3. Sage: gymnast + crafter -----
+function buildSage() {
+  const puppet = new Puppet(KID_JOINTS);
+  const skin = toyMaterial("#e0a671", { roughness: 0.6, rim: 0.5, rimColor: "#ffd9b8" });
+  const purple = toyMaterial("#9b4dff", { roughness: 0.34, rim: 0.65, rimColor: "#e3c8ff" });
+  const darkPurple = toyMaterial("#6a2cc9", { roughness: 0.42, rim: 0.5, rimColor: "#d5b8ff" });
+  const hair = toyMaterial("#5a321b", { roughness: 0.40, rim: 0.6, rimColor: "#ffc890" });
+  const pink = toyMaterial("#ff4fa3", { roughness: 0.4, rim: 0.5, rimColor: "#ffd0e6" });
+
+  puppet.addStiff(sculpt(HEAD_WITH_EARS, { detail: 0.013 }), skin, "head");
+  const legs = SIDES.flatMap(([side, s]) => {
+    const knee = KID_JOINTS["shin" + side].at, foot = KID_JOINTS["foot" + side].at;
+    return [limb("leg" + side, [s * 0.097, 0.555, 0.005], knee, 0.077, 0.066, { melt: 0.02 }),
+      limb("shin" + side, knee, foot, 0.066, 0.047, { melt: 0.035 }),
+      ball("shin" + side, [foot[0], 0.285, -0.016], [0.06, 0.09, 0.056], { melt: 0.04 })];
+  });
+  puppet.addSkin(armsAndHands(0.98), skin, { detail: 0.0105 });
+  puppet.addSkin(legs, skin);
+
+  // Leotard top with cap sleeves
+  const top = [
+    ball("hips", [0, 0.70, 0], [0.150, 0.115, 0.122]),
+    limb("hips", [0, 0.72, 0], [0, 0.86, 0], 0.125, 0.122, { melt: 0.06 }),
+    ball("chest", [0, 0.96, 0.002], [0.158, 0.145, 0.124], { melt: 0.08 }),
+    limb("chest", [-0.10, 1.055, -0.005], [0.10, 1.055, -0.005], 0.080, 0.080, { melt: 0.06 }),
+    ...SIDES.map(([side, s]) => tube("arm" + side, [s * 0.150, 1.068, 0], [s * 0.252, 0.973, 0], 0.072, 0.075, { melt: 0.045 })),
+    ball("chest", [0, 1.205, 0.03], [0.115, 0.105, 0.115], { cut: true, melt: 0.012 })
+  ];
+  puppet.addSkin(top, purple, { detail: 0.011 });
+  // Tumbling shorts
+  puppet.addSkin([
+    ball("hips", [0, 0.685, 0], [0.156, 0.092, 0.130]),
+    ...SIDES.map(([side, s]) => tube("leg" + side, [s * 0.082, 0.68, 0], [s * 0.099, 0.505, 0.008], 0.088, 0.088, { melt: 0.03 }))
+  ], darkPurple);
+  puppet.addBending(sticker(top, { x: [-0.095, 0.095], y: [0.855, 1.045] }, { boneIndex: puppet.boneIndex, across: 20, up: 20 }),
+    new THREE.MeshStandardMaterial({
+      transparent: true, roughness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false,
+      emissive: "#ffb820", emissiveIntensity: 0.18,
+      map: drawnTexture(256, 256, c => {            // the yellow sparkle
+        c.translate(128, 128); c.fillStyle = "#ffe066"; c.strokeStyle = "#ffb52e"; c.lineWidth = 9; c.lineJoin = "round";
+        c.beginPath();
+        for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2;
+          c.quadraticCurveTo(Math.cos(a - Math.PI / 4) * 26, Math.sin(a - Math.PI / 4) * 26, Math.cos(a) * 108, Math.sin(a) * 108); }
+        c.quadraticCurveTo(Math.cos(-Math.PI / 4) * 26, Math.sin(-Math.PI / 4) * 26, 108, 0);
+        c.closePath(); c.stroke(); c.fill();
+      })
+    })).castShadow = false;
+
+  // Hair pulled back toward the ponytail: grooves fan out from the scrunchie
+  const tie = [0, 1.76, -0.345];
+  const pulledBack = (x, y, z) => {
+    const dx = x, dy = (y - tie[1]) * 0.72 + (z - tie[2]) * -0.0, dz = (z - tie[2]) * 0.62 + (y - tie[1]) * 0.45;
+    const near = Math.min(1, Math.hypot(x, y - tie[1], z - tie[2]) / 0.25);
+    return Math.sin(Math.atan2(dx, dz * 0.8 - dy) * 26) * 0.0042 * near;
+  };
+  puppet.addStiff(sculpt([
+    ball("head", [0, 1.555, -0.035], [0.398, 0.385, 0.372]),
+    ball("head", [0, 1.32, -0.13], [0.27, 0.13, 0.20], { melt: 0.10 }),
+    ball("head", [0, 1.71, -0.26], [0.16, 0.14, 0.14], { melt: 0.12 }),
+    ball("head", [0.02, 1.36, 0.37], [0.315, 0.315, 0.36], { cut: true, melt: 0.03 }),       // the face shows here
+    ball("head", [0, 1.20, 0.17], [0.45, 0.17, 0.36], { cut: true, melt: 0.03 }),
+    ...SIDES.map(([, s]) => ball("head", [s * 0.40, 1.43, 0.0], [0.09, 0.105, 0.085], { cut: true, melt: 0.02 }))
+  ], { detail: 0.0125, wobble: pulledBack, pad: 0.03 }), hair, "head");
+  // Side-swept bangs, and a loose lock in front of each ear
+  puppet.addStiff(sculpt([
+    limb("head", [-0.15, 1.875, 0.13], [-0.05, 1.765, 0.325], 0.045, 0.062),
+    limb("head", [-0.05, 1.765, 0.325], [0.13, 1.695, 0.338], 0.062, 0.046, { melt: 0.02 }),
+    limb("head", [0.13, 1.695, 0.338], [0.285, 1.60, 0.245], 0.046, 0.012, { melt: 0.02 }),
+    limb("head", [-0.12, 1.875, 0.15], [0.10, 1.80, 0.29], 0.045, 0.060, { melt: 0.012 }),
+    limb("head", [0.10, 1.80, 0.29], [0.30, 1.68, 0.205], 0.060, 0.030, { melt: 0.012 }),
+    limb("head", [-0.17, 1.865, 0.13], [-0.215, 1.745, 0.275], 0.045, 0.052, { melt: 0.012 }),
+    limb("head", [-0.215, 1.745, 0.275], [-0.315, 1.60, 0.190], 0.052, 0.012, { melt: 0.02 }),
+    limb("head", [-0.10, 1.83, 0.20], [-0.135, 1.685, 0.345], 0.040, 0.014, { melt: 0.012 }),
+    ...SIDES.flatMap(([, s]) => [
+      limb("head", [s * 0.335, 1.63, 0.135], [s * 0.352, 1.46, 0.125], 0.040, 0.030, { melt: 0.02 }),
+      limb("head", [s * 0.352, 1.46, 0.125], [s * 0.318, 1.31, 0.150], 0.030, 0.006, { melt: 0.02 })])
+  ], { detail: 0.0105 }), hair, "head");
+  // Ruffled scrunchie
+  const scrunchie = new THREE.TorusGeometry(0.075, 0.046, 14, 60);
+  const ruffles = scrunchie.attributes.position;
+  for (let i = 0; i < ruffles.count; i++) {
+    const a = Math.atan2(ruffles.getY(i), ruffles.getX(i)), grow = 1 + Math.sin(a * 11) * 0.075;
+    ruffles.setXYZ(i, ruffles.getX(i) * grow, ruffles.getY(i) * grow, ruffles.getZ(i) * (1 + Math.cos(a * 11) * 0.18));
+  }
+  scrunchie.computeVertexNormals();
+  scrunchie.rotateX(-0.72 + Math.PI); scrunchie.translate(0, 1.795, -0.40);
+  puppet.addStiff(scrunchie, pink, "head");
+  // The ponytail
+  const tail = [[0, 1.765, -0.35], [0, 1.845, -0.46], [0, 1.77, -0.60], [0, 1.57, -0.68], [0, 1.34, -0.69], [0, 1.12, -0.645], [0, 0.95, -0.58]];
+  const fat = [0.055, 0.075, 0.118, 0.128, 0.112, 0.078, 0.012];
+  new SwingingChain(puppet, "head", tail, tail.slice(1).map((to, i) =>
+    limb("dot" + i, tail[i], to, fat[i], fat[i + 1], { melt: 0.05 })), hair, {
+    sculpt: { pad: 0.02, wobble: (x, y, z) => Math.sin(Math.atan2(x, z + 0.60 - Math.max(0, y - 1.7) * 0.6) * 9 + y * 5) * 0.0065 }
+  });
+
+  addShoes(puppet, "#ff4fa3", "#c77dff");
+  const face = new Face(puppet, {
+    eye: "#3fae6a", eyeDark: "#14532f", eyeLight: "#93eda9", lash: "#2a150c", brow: "#4a2715", browSize: 19,
+    mouth: "#8a3030", blush: "rgba(255, 110, 100, 0.42)", eyeWidth: 96, eyeHeight: 126, lashes: true
+  });
+  return { puppet, face, idle: sageIdle, run: step => runPose(step, "sage"), attack: "glueBomb", update() {} };
+}
+
+
+// ----- Part 4. Phoenix: gamer + wizard -----
+function buildPhoenix(scene) {
+  const puppet = new Puppet(KID_JOINTS);
+  const skin = toyMaterial("#a5673f", { roughness: 0.56, rim: 0.6, rimColor: "#ffcf9e" });
+  const blue = toyMaterial("#3a6fd8", { roughness: 0.68, rim: 0.55, rimColor: "#bcd8ff" });
+  const trim = toyMaterial("#2a52a8", { roughness: 0.7, rim: 0.4, rimColor: "#bcd8ff" });
+  const jeans = toyMaterial("#3b4a6b", { roughness: 0.82, rim: 0.45, rimColor: "#b8c8ee" });
+  const cuffs = toyMaterial("#6c7fa8", { roughness: 0.85, rim: 0.4 });
+  const hair = toyMaterial("#2b1c13", { roughness: 0.5, rim: 0.7, rimColor: "#d9a878" });
+  const red = toyMaterial("#c62828", { roughness: 0.5, rim: 0.5, rimColor: "#ffb0a0", side: THREE.DoubleSide });
+
+  puppet.addStiff(sculpt(HEAD_WITH_EARS, { detail: 0.013 }), skin, "head");
+  puppet.addSkin(armsAndHands(1.04), skin, { detail: 0.0105 });
+
+  // T-shirt: loose, with a hem and open sleeves
+  const shirt = [
+    tube("hips", [0, 0.665, 0], [0, 0.80, 0], 0.160, 0.150, { squash: 0.84, round: 0.015 }),
+    tube("chest", [0, 0.79, 0], [0, 0.98, 0], 0.148, 0.146, { squash: 0.84, melt: 0.05 }),
+    ball("chest", [0, 0.985, 0], [0.168, 0.135, 0.134], { melt: 0.07 }),
+    limb("chest", [-0.105, 1.06, -0.005], [0.105, 1.06, -0.005], 0.082, 0.082, { melt: 0.06 }),
+    ...SIDES.map(([side, s]) => tube("arm" + side, [s * 0.150, 1.072, 0], [s * 0.290, 0.938, 0], 0.074, 0.086, { melt: 0.04 })),
+    ...SIDES.map(([side, s]) => tube("arm" + side, [s * 0.278, 0.950, 0], [s * 0.40, 0.830, 0], 0.066, 0.070, { cut: true, melt: 0.006 })),
+    ball("chest", [0, 1.200, 0.025], [0.112, 0.095, 0.112], { cut: true, melt: 0.01 })
+  ];
+  puppet.addSkin(shirt, blue, { detail: 0.011 });
+  puppet.addSkin(SIDES.map(([side, s]) =>
+    tube("arm" + side, [s * 0.277, 0.951, 0], [s * 0.287, 0.941, 0], 0.0865, 0.0875, { round: 0.006 })), trim, { detail: 0.0095 });
+  puppet.addSkin([
+    ball("hips", [0, 0.68, 0], [0.145, 0.10, 0.118]),
+    ...SIDES.flatMap(([side, s]) => [
+      tube("leg" + side, [s * 0.080, 0.67, 0], [s * 0.099, 0.40, 0.012], 0.088, 0.080, { melt: 0.03 }),
+      tube("shin" + side, [s * 0.100, 0.40, 0.012], [s * 0.105, 0.165, 0], 0.080, 0.078, { melt: 0.04 })])
+  ], jeans, { wobble: (x, y) => Math.sin(y * 95 + x * 20) * 0.0016 * (y < 0.27 || Math.abs(y - 0.41) < 0.05 ? 1 : 0) });
+  puppet.addSkin(SIDES.map(([side, s]) =>
+    tube("shin" + side, [s * 0.105, 0.150, 0], [s * 0.1045, 0.190, 0.001], 0.083, 0.083, { round: 0.009 })), cuffs);
+
+  puppet.addBending(sticker(shirt, { x: [-0.092, 0.092], y: [0.855, 1.039] }, { boneIndex: puppet.boneIndex, across: 20, up: 20 }),
+    new THREE.MeshStandardMaterial({
+      transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false,
+      emissive: "#ff8a00", emissiveIntensity: 0.25,
+      map: drawnTexture(256, 256, c => {            // the magic circle on his shirt
+        c.translate(128, 128); c.strokeStyle = "#ffa726"; c.fillStyle = "#ffa726"; c.lineWidth = 15;
+        c.beginPath(); c.arc(0, 0, 84, 0, 7); c.stroke();
+        c.rotate(Math.PI / 4); c.lineWidth = 11; c.strokeRect(-42, -42, 84, 84); c.rotate(-Math.PI / 4);
+        c.beginPath(); c.arc(0, 0, 16, 0, 7); c.fill();
+      })
+    })).castShadow = false;
+
+  // Curly hair: a cap, then rows of springy curls
+  const curls = [
+    ball("head", [0, 1.565, -0.030], [0.382, 0.365, 0.358]),
+    ball("head", [0, 1.34, -0.13], [0.275, 0.14, 0.215], { melt: 0.10 }),
+    ball("head", [0, 1.35, 0.37], [0.315, 0.300, 0.36], { cut: true, melt: 0.02 }),
+    ball("head", [0, 1.18, 0.19], [0.45, 0.17, 0.36], { cut: true, melt: 0.02 }),
+    ...SIDES.map(([, s]) => limb("head", [s * 0.345, 1.62, 0.10], [s * 0.345, 1.47, 0.095], 0.045, 0.022, { melt: 0.03 })),
+    ...SIDES.map(([, s]) => ball("head", [s * 0.40, 1.43, 0.0], [0.09, 0.11, 0.09], { cut: true, melt: 0.02 }))
+  ];
+  const many = 84, golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < many; i++) {
+    const up = 1 - (i + 0.5) / many * 1.28, around = i * golden, out = Math.sqrt(1 - up * up);
+    const n = [Math.sin(around) * out, up, Math.cos(around) * out];
+    if (n[2] > 0.22 && up < 0.36) continue;                    // keep the forehead clear
+    if (Math.abs(n[0]) > 0.72 && up < 0.12 && n[2] > -0.45) continue;  // and the ears
+    const mix = Math.sin(i * 12.9898) * 0.5 + 0.5, top = Math.max(0, up);
+    const size = 0.055 + mix * 0.014 + top * 0.012, stand = 0.02 + top * 0.055 + mix * 0.02;
+    const base = [n[0] * 0.365, 1.575 + n[1] * 0.345, -0.045 + n[2] * 0.345];
+    const swirl = around * 2.4;
+    const tip = base.map((v, a) => v + n[a] * stand + [Math.cos(swirl) * 0.028, 0.012 * top, Math.sin(swirl) * 0.028][a]);
+    curls.push(limb("head", base, tip, size, size * 0.72, { melt: 0.014 }));
+  }
+  for (let i = 0; i < 9; i++) {           // a row of curls tumbling over his forehead
+    const a = (i - 4) * 0.265, wiggle = Math.sin(i * 5.7), y = 1.785 - Math.abs(i - 4) * 0.014 + wiggle * 0.014;
+    const base = [Math.sin(a) * 0.305, y, Math.cos(a) * 0.275];
+    curls.push(limb("head", base, [base[0] * 1.10 + wiggle * 0.022, y - 0.030, base[2] * 1.15 + 0.012], 0.060, 0.043, { melt: 0.014 }));
+  }
+  puppet.addStiff(sculpt(curls, { detail: 0.0125 }), hair, "head");
+
+  // Cape, with a collar and an orange clasp
+  puppet.addSkin([
+    ...[...Array(9)].map((_, i) => {
+      const spot = k => { const a = -2.25 + k * 0.5; return [Math.sin(a) * 0.118, 1.118 - Math.cos(a) * -0.022 - 0.012, -Math.cos(a) * 0.106]; };
+      return limb("chest", spot(i), spot(i + 1), 0.030, 0.030, { melt: 0.02 });
+    })
+  ], red, { detail: 0.0105 });
+  const cape = new Cape(puppet, scene, red);
+  addShoes(puppet, "#e53935", "#ffa726");
+
+  // The magic ring floats around his right hand
+  const glow = new THREE.MeshStandardMaterial({ color: "#ffb74a", emissive: "#ff8c1a", emissiveIntensity: 1.5, roughness: 0.3 });
+  const ring = new THREE.Group();
+  const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.135, 0.014, 12, 64), glow);
+  const inner = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.0055, 8, 64), glow);
+  ring.add(hoop, inner);
+  for (let i = 0; i < 6; i++) {
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.022), glow), a = i * Math.PI / 3;
+    gem.position.set(Math.cos(a) * 0.135, Math.sin(a) * 0.135, 0); gem.scale.set(1, 1, 0.7);
+    ring.add(gem);
+  }
+  puppet.bones.handR.add(ring);
+  ring.position.set(-0.045, -0.045, 0);
+  ring.quaternion.setFromUnitVectors(V(0, 0, 1), V(-0.7071, -0.7071, 0));
+  const flat = ring.quaternion.clone();
+
+  const face = new Face(puppet, {
+    eye: "#5b3218", eyeDark: "#1d0f08", eyeLight: "#a8683a", lash: "#1a0f0a", brow: "#1f130c", browSize: 27,
+    mouth: "#5a2020", blush: "rgba(225, 80, 50, 0.26)", eyeWidth: 94, eyeHeight: 119, lashes: false
+  });
+  return {
+    puppet, face, extras: [cape.mesh], idle: phoenixIdle, run: step => runPose(step, "phoenix"), attack: "arcaneBolt",
+    update(dt, fighter) {
+      this.spin = (this.spin || 0) + dt * (fighter.attackTime >= 0 ? 16 : 1.4);
+      const charge = fighter.attackTime >= 0 ? Math.sin(Math.min(1, fighter.attackTime / 0.5) * Math.PI) : 0;
+      ring.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.spin));
+      ring.scale.setScalar(1 + charge * 0.75);
+      glow.emissiveIntensity = 1.5 + charge * 2.2;
+    }
+  };
+}

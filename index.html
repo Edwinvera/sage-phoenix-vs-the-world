@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sage & Phoenix vs. The World</title>
+<meta name="claude:search" content="A look test for a 3D cartoon platform fighting game. Run two heroes, Sage and Phoenix, around a floating grassy island and try one attack each: a glitter glue bomb and a magic bolt. Bright, rounded, toy-like Wii-era graphics with a close-up camera you can spin.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd0ff; }
+  body { font-family: "Trebuchet MS", "Arial Rounded MT Bold", sans-serif; color: #26324d; user-select: none; -webkit-user-select: none; }
+  #screen { position: fixed; inset: 0; }
+  #screen canvas { display: block; touch-action: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; color: #fff; }
+  #who { position: fixed; top: 16px; left: 16px; margin: 0; padding: 8px 16px; border-radius: 999px; background: #fff; font-size: 1.05rem; font-weight: bold; box-shadow: 0 3px 0 rgba(30, 60, 110, .22); }
+  .buttons { position: fixed; bottom: 16px; display: flex; gap: 8px; flex-wrap: wrap; }
+  #move { left: 16px; } #act { right: 16px; justify-content: flex-end; max-width: calc(100% - 172px); }
+  body:not(.ready) .buttons, body:not(.ready) #who { visibility: hidden; }
+  button { font: inherit; font-weight: bold; color: inherit; background: #fff; border: 0; border-radius: 16px; min-height: 48px; padding: 8px 14px; cursor: pointer; touch-action: none; box-shadow: 0 4px 0 rgba(30, 60, 110, .25); }
+  button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(30, 60, 110, .25); }
+  button:focus-visible { outline: 3px solid #ff4fa3; outline-offset: 2px; }
+  button kbd { font: inherit; font-size: .8em; color: #6a4bd0; margin-left: 6px; }
+  #move button { min-width: 60px; font-size: 1.3rem; }
+  [data-do=attack] { background: #ffe066; }
+  @media (pointer: coarse) { kbd { display: none; } }
+</style>
+</head>
+<body>
+<div id="screen"></div>
+<div id="loading">Sculpting Sage and Phoenix...</div>
+<p id="who"></p>
+<div class="buttons" id="move"><button data-do="left" aria-label="Run left">←</button><button data-do="right" aria-label="Run right">→</button></div>
+<div class="buttons" id="act">
+  <button data-do="quality"><span>Graphics: High</span><kbd>G</kbd></button>
+  <button data-do="camera"><span>Close-up</span><kbd>C</kbd></button>
+  <button data-do="swap"><span>Be Phoenix</span><kbd>S</kbd></button>
+  <button data-do="attack"><span>Glue Bomb</span><kbd>J</kbd></button>
+</div>
+<script src="lib/three.bundle.js"></script>
+<script src="sculpt.js"></script>
+<script src="puppet.js"></script>
+<script src="poses.js"></script>
+<script src="kids.js"></script>
+<script src="effects.js"></script>
+<script src="coachwood.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
