@@ -114,6 +114,18 @@ const pullBack = makePose({ hips: [-0.02, -0.13, -0.10], hipsTurn: [0, -0.5, 0],
 const lowWind = makePose({ hips: [0, -0.26, -0.02], hipsTurn: [0.1, -0.4, 0], chestTurn: [0.35, -0.4, 0], headTurn: [-0.3, 0.6, 0], handR: [-0.30, 0.76, -0.20], handL: [0.30, 0.80, 0.2] });
 const star = makePose({ hips: [0, 0.02, 0], chestTurn: [-0.05, 0, 0], handL: [0.55, 1.22, 0.02], handR: [-0.55, 1.22, 0.02], footL: [0.40, 0.30, 0.03], footR: [-0.40, 0.30, 0.03], toeL: 0.6, toeR: 0.6 });
 
+// Two hands out: grabbing, holding and throwing
+const twoHands = (up, forward, lean, wide = 0.15) => makePose({ hips: [0, -0.08, 0.04], hipsTurn: [0.05, 0, 0], chestTurn: [lean, 0, 0], headTurn: [-lean * 0.8, 0.1, 0],
+  handL: [wide, up, forward], handR: [-wide, up, forward], footL: [0.14, 0.115, 0.20], footR: [-0.14, 0.13, -0.20], toeR: 0.2 });
+Object.assign(POSES, {
+  reach: twoHands(1.12, 0.50, 0.32, 0.20), pullIn: twoHands(1.02, 0.12, -0.1, 0.30),
+  hold: twoHands(1.08, 0.46, 0.05), throwWind: twoHands(0.98, 0.20, -0.18),
+  throwForward: twoHands(1.16, 0.52, 0.35), throwUp: twoHands(1.47, 0.08, -0.25), throwDown: twoHands(0.74, 0.36, 0.60),
+  held: makePose({ hips: [0, 0, 0], chestTurn: [-0.15, 0, 0], headTurn: [-0.2, 0, 0.15], handL: [0.40, 1.22, 0.10], handR: [-0.40, 1.16, 0.10], footL: [0.12, 0.24, 0.16], footR: [-0.12, 0.18, -0.06], toeL: 0.5, toeR: 0.7 }),
+  stuckA: makePose({ hips: [0.05, -0.10, 0.05], chestTurn: [0.30, 0, 0.15], headTurn: [0.2, 0, 0], handL: [0.46, 1.25, 0.10], handR: [-0.42, 0.78, 0.15], footL: [0.13, 0.115, 0.05], footR: [-0.13, 0.115, -0.05] }),
+  stuckB: makePose({ hips: [-0.05, -0.10, -0.05], chestTurn: [-0.20, 0, -0.15], headTurn: [-0.1, 0, 0], handL: [0.42, 0.78, 0.15], handR: [-0.46, 1.25, 0.10], footL: [0.13, 0.115, 0.05], footR: [-0.13, 0.115, -0.05] })
+});
+
 const SHARED_POSES = {
   jab1: { keys: [[2, pullBack], [4, makePose({ hips: [0, -0.06, 0.05], hipsTurn: [0.05, -0.35, 0], chestTurn: [0.1, -0.5, 0], headTurn: [-0.1, 0.8, 0], handL: [0.06, 1.14, 0.52], handR: [-0.24, 0.98, 0.10], footL: [0.13, 0.115, 0.20], footR: [-0.14, 0.115, -0.18] })], [8, null]], swoosh: [0.35, 1.1, 0.85, -14, 14] },
   jab2: { keys: [[2, pullBack], [4, reachR(1.14, 0.52)], [8, null]], swoosh: [0.35, 1.15, 0.85, -14, 14] },
@@ -129,6 +141,9 @@ const SAGE_POSES = Object.assign({}, SHARED_POSES, {
   down: { keys: [[4, lowWind], [7, makePose({ hips: [0, -0.34, 0], hipsTurn: [0.1, 0, 0], chestTurn: [0.25, 0, 0], headTurn: [-0.2, 0, 0], handL: [0.42, 0.72, -0.16], handR: [-0.36, 0.72, -0.2], footL: [0.12, 0.115, -0.06], footR: [-0.05, 0.17, 0.53], toeR: -0.2 })], [16, null]], spin: [6, 16, 1], swoosh: [0, 0.3, 1.2, -175, 15] },
   airSide: { keys: [[5, POSES.tuck], [8, kick(0.86, 0.58, -0.2)], [15, null]], swoosh: [0.1, 0.85, 1.3, -65, 30] },
   airUp: { keys: [[3, POSES.tuck], [6, makePose({ hips: [0, 0.10, 0], hipsTurn: [-0.2, 0, 0], chestTurn: [-0.4, 0, 0], handL: [0.4, 0.95, -0.2], handR: [-0.4, 0.95, -0.2], footL: [0.07, 1.02, 0.42], footR: [-0.05, 1.18, 0.30] })], [13, null]], flip: [7, 21, -1], swoosh: [0, 1.0, 1.4, 10, 170] },
+  cartwheel: { keys: [[6, lowWind], [9, makePose({ hips: [0, 0, 0], handL: [0.36, 1.42, 0], handR: [-0.36, 1.42, 0], footL: [0.44, 0.24, 0], footR: [-0.44, 0.24, 0], toeL: 0.6, toeR: 0.6 })], [22, null], [26, POSES.squat], [32, null]], wheel: [6, 23, 1] },
+  glitterRocket: { keys: [[5, POSES.squat], [8, makePose({ hips: [0, 0.04, 0], chestTurn: [-0.05, 0, 0], headTurn: [-0.3, 0, 0], handL: [0.09, 1.48, 0.05], handR: [-0.09, 1.48, 0.05], footL: [0.04, 0.13, 0], footR: [-0.05, 0.36, 0.14], toeL: 0.9, toeR: 0.9 })], [24, null]], spin: [6, 30, 3] },
+  glueTrap: { keys: [[6, makePose({ hips: [0, -0.02, 0], chestTurn: [-0.15, 0, 0], handR: [-0.12, 1.44, 0.10], handL: [0.12, 1.44, 0.10] })], [12, twoHands(0.70, 0.34, 0.60)], [20, null]] },
   glueBomb: { keys: [[7, makePose({ hips: [-0.03, -0.09, -0.07], hipsTurn: [-0.05, -0.55, 0], chestTurn: [-0.16, -0.6, -0.08], headTurn: [0.05, 0.95, 0], handR: [-0.33, 1.30, -0.22], handL: [0.24, 1.06, 0.33], footL: [0.12, 0.20, 0.22], footR: [-0.14, 0.115, -0.18], toeL: -0.4 })],
     [14, reachR(1.20, 0.42, 0.22)], [21, makePose({ hips: [0.02, -0.11, 0.12], hipsTurn: [0.2, 0.4, 0], chestTurn: [0.34, 0.65, 0.1], headTurn: [-0.42, -0.75, 0], handR: [0.10, 0.82, 0.36], handL: [0.36, 0.92, -0.20], footL: [0.12, 0.115, 0.34], footR: [-0.12, 0.21, -0.26], toeR: 0.9 })]] }
 });
@@ -140,6 +155,9 @@ const PHOENIX_POSES = Object.assign({}, SHARED_POSES, {
   down: { keys: [[4, lowWind], [7, makePose({ hips: [0, -0.32, 0.02], hipsTurn: [0.2, 0.2, 0], chestTurn: [0.45, 0.4, 0], headTurn: [-0.4, -0.3, 0], handR: [-0.16, 0.86, 0.46], handL: [0.44, 0.86, -0.2], footL: [0.17, 0.115, 0.14], footR: [-0.17, 0.115, -0.14] })], [16, null]], spin: [6, 16, 1], swoosh: [0, 0.35, 1.2, -175, 15] },
   airSide: { keys: [[5, pullBack], [8, reachR(1.05, 0.50, 0.3)], [15, null]], swoosh: [0.1, 1.0, 1.35, -50, 50] },
   airUp: { keys: [[3, POSES.tuck], [6, makePose({ hips: [0, 0.05, 0], chestTurn: [-0.2, 0.3, 0], headTurn: [-0.5, 0, 0], handR: [-0.06, 1.48, 0.06], handL: [0.3, 1.36, -0.05], footL: [0.09, 0.34, 0.14], footR: [-0.09, 0.18, -0.10], toeL: 0.6, toeR: 0.8 })], [13, null]], swoosh: [0, 1.0, 1.45, 25, 155] },
+  arcaneWhip: { keys: [[8, pullBack], [13, thrust], [18, null], [25, pullBack]] },
+  portal: { keys: [[8, makePose({ hips: [0, -0.10, 0], chestTurn: [0.05, 0, 0], handL: [0.44, 1.24, 0.18], handR: [-0.44, 1.24, 0.18] })], [18, POSES.tuck], [21, star], [28, null]], swoosh: [0, 0.95, 1.0, 0, 330] },
+  mirror: { keys: [[4, twoHands(1.10, 0.46, 0.05, 0.12)], [30, null]] },
   arcaneBolt: { keys: [[9, makePose({ hips: [-0.02, -0.11, -0.06], hipsTurn: [0.02, -0.5, 0], chestTurn: [0.02, -0.5, 0], headTurn: [0.04, 0.85, 0], handR: [-0.25, 0.88, -0.02], handL: [0.02, 0.96, 0.27], footL: [0.14, 0.115, 0.17], footR: [-0.16, 0.115, -0.20] })], [14, thrust], [27, null]] }
 });
 

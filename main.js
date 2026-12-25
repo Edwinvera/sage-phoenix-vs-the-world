@@ -166,7 +166,7 @@ class FighterView {
   // Which pose fits what they're doing? Also: how much body turn, and how fast to get there.
   choosePose(rule) {
     const idle = this.body.idle(this.clock), speed = Math.abs(rule.vx), T = rule.time;
-    let pose = idle, turn = 0.72, snap = 16, spin = 0, flip = 0, lie = 0;
+    let pose = idle, turn = 0.72, snap = 16, spin = 0, flip = 0, lie = 0, wheel = 0;
     switch (rule.state) {
       case "free":
         if (rule.cheering && rule.grounded) { pose = blendPoses(POSES.squat, POSES.cheer, 0.5 + 0.5 * Math.sin(this.clock * 9)); turn = 0.15; break; }
@@ -187,7 +187,8 @@ class FighterView {
       case "attack": {
         const moves = this.body.poses, look = moves[rule.move];
         pose = attackPose(moves, rule.move, rule.moveTime, rule.grounded ? idle : POSES.fall);
-        spin = wholeTurn(look.spin, rule.moveTime); flip = wholeTurn(look.flip, rule.moveTime); turn = 1.3; snap = 60;
+        spin = wholeTurn(look.spin, rule.moveTime); flip = wholeTurn(look.flip, rule.moveTime); turn = 1.3;
+        if (look.wheel) { wheel = -wholeTurn(look.wheel, rule.moveTime) * rule.facing; if (wheel) turn = 0.25; } snap = 60;
         break;
       }
       case "shield": pose = POSES.shield; turn = 0.95; snap = 28; break;
@@ -198,15 +199,21 @@ class FighterView {
         if (rule.tumbling) flip = this.roll;
         break;
       case "down": pose = POSES.down; turn = 1.35; flip = -Math.PI / 2; lie = 0.66; snap = 20; break;
+      case "grab": pose = T < 5 ? POSES.pullIn : T < 16 ? POSES.reach : idle; turn = 1.3; snap = T < 16 ? 45 : 14; break;
+      case "holding": pose = T < 10 && rule.tickles ? blendPoses(POSES.hold, POSES.throwForward, 0.5 + 0.5 * Math.sin(T * 1.6)) : POSES.hold; turn = 1.35; snap = 35; break;
+      case "throw": pose = T < 7 ? POSES.throwWind : POSES[{ up: "throwUp", down: "throwDown" }[rule.throwName] || "throwForward"]; turn = 1.35; snap = 40; break;
+      case "held": pose = POSES.held; turn = 1.2; spin = Math.sin(this.clock * 24) * 0.09; snap = 30; break;
+      case "stuck": pose = blendPoses(POSES.stuckA, POSES.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 15)); turn = 0.7; snap = 30; break;
+      case "helpless": pose = POSES.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
       case "dizzy": pose = POSES.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
       case "ledge": pose = POSES.ledge; turn = 1.45; snap = 30; break;
       case "climb": pose = T < 9 ? POSES.ledge : POSES.squat; turn = 1.4; snap = 26; break;
     }
-    return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie };
+    return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
 
   update(dt) {
-    const { rule, body, pivot, spot } = this, hidden = rule.state === "gone";
+    const { rule, body, pivot, spot } = this, hidden = rule.state === "gone" || rule.vanished;
     const frozen = rule.freeze > 0;
     this.clock += dt;
     if (!frozen) {
@@ -229,19 +236,24 @@ class FighterView {
     if (move && move.hits && !this.swung && rule.moveTime >= move.hits[0].from) {
       this.swung = rule.move;
       const c = rule.charge / CHARGE_FRAMES;
-      effects.swoosh(spot, body.poses[rule.move].swoosh, rule.facing, this.look.swoosh, c);
-      SOUNDS[c > 0.3 ? "bigSwing" : "swing"]();
+      const streak = body.poses[rule.move].swoosh;
+      if (streak) effects.swoosh(spot, streak, rule.facing, this.look.swoosh, c);
+      if (rule.move === "arcaneWhip") effects.whip(spot, rule.facing);
+      SOUNDS[SOUNDS[rule.move] ? rule.move : c > 0.3 ? "bigSwing" : "swing"]();
     }
+    // Glitter follows Sage's cartwheel and rocket
+    if (move && !frozen && (rule.move === "cartwheel" || rule.move === "glitterRocket") && rule.moveTime > 6 && rule.moveTime < 26)
+      for (let i = 0; i < 3; i++) effects.addBit("star", V(rule.x + between(-0.5, 0.5), rule.y + between(0.1, 1.6), between(-0.2, 0.4)), V(0, rule.move === "cartwheel" ? 0.5 : -2, 0), this.look.sparks, between(0.05, 0.1), 0.5, 1);
     const charging = move && move.charge === rule.moveTime && rule.charge > 3 ? rule.charge / CHARGE_FRAMES : 0;
     const wiggle = frozen && rule.state === "hurt" ? Math.sin(gameTime * 130) * 0.09 : charging ? Math.sin(gameTime * 90) * 0.03 * charging : 0;
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
     pivot.position.set(rule.x + wiggle, rule.y + MIDDLE - this.lie, 0);
-    pivot.rotation.set(want.flip, this.turn + want.spin, 0);
+    pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
-    const ouch = ["hurt", "down", "dizzy"].includes(rule.state), shout = rule.state === "attack" || rule.cheering;
+    const ouch = ["hurt", "down", "dizzy", "held", "stuck"].includes(rule.state), shout = ["attack", "grab", "throw"].includes(rule.state) || rule.cheering;
     body.face.update(dt, ouch ? "ouch" : shout ? "shout" : "smile");
     body.update(dt, charging || (move ? 0.7 : 0));
 
@@ -274,6 +286,19 @@ function react(event) {
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
     case "shieldBreak": effects.hit(at.add(V(0, 1, 0)), 0.8, ["#bfe6ff", "#ffffff"]); SOUNDS.shieldBreak(); view.shake = 1; break;
     case "dodge": SOUNDS.dodge(); break;
+    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } break;
+    case "reach": SOUNDS.swing(); break;
+    case "grab": who.rule.tickles = 0; SOUNDS.grab(); break;
+    case "tickle": {
+      const f = match.fighters[event.target]; who.rule.tickles = 1;
+      effects.burst("star", V(f.x, f.y + 1, 0.4), 10, 2.5, ["#ffe066", "#ffffff"], 0.08, 0.4, 0); SOUNDS.tickle(); bumpPercent(event.target); break;
+    }
+    case "throw": SOUNDS.throw(); break;
+    case "escape": effects.ringDust(at, 0.8); SOUNDS.escape(); break;
+    case "trapSet": SOUNDS.trapSet(); break;
+    case "stuck": effects.burst("star", at.add(V(0, 0.2, 0)), 24, 4, GLITTER, 0.08, 0.6, 7); SOUNDS.stuck(); bumpPercent(event.who); break;
+    case "counter": effects.portal(at, 0.6); SOUNDS.counter(); view.shake = Math.max(view.shake, 0.8); break;
+    case "portalIn": case "portalOut": effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
     case "ledge": SOUNDS.ledge(); break;
     case "charging": SOUNDS.charging(); break;
     case "shoot": effects.addShot(event.shot); SOUNDS[event.move](); break;
@@ -334,29 +359,31 @@ picture.addEventListener("dblclick", () => { view.turn = view.tilt = 0; view.zoo
 
 // ----- Part 5. Menu and scoreboard -----
 const $ = id => document.getElementById(id);
-let mode = "practice", hero = "sage", playing = false;
+let mode = "solo", skill = "Easy", hero = "sage", playing = false;
 
 function openMenu(why) {
   playing = false; letGo();
   const over = why === "over", winner = over && match.winner >= 0 ? match.fighters[match.winner] : null;
-  $("title").textContent = why === "pause" ? "Paused" : over ? (winner ? winner.stats.name + " wins!" : "It's a tie!") : "Sage & Phoenix vs. The World";
+  $("title").textContent = why === "pause" ? "Paused" : over ? (winner ? (mode === "solo" ? (match.winner ? "The computer wins!" : "You win!") : winner.stats.name + " wins!") : "It's a tie!") : "Sage & Phoenix vs. The World";
   $("resume").hidden = why !== "pause"; $("rematch").hidden = !over;
   document.body.classList.add("menu"); showLabels();
-  (over ? $("rematch") : why === "pause" ? $("resume") : $("practice")).focus({ preventScroll: true });
+  (over ? $("rematch") : why === "pause" ? $("resume") : $("solo")).focus({ preventScroll: true });
 }
 function closeMenu() { document.body.classList.remove("menu"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); }
 function showLabels() {
   $("sound").textContent = "Sound: " + (soundOn ? "On" : "Off"); $("quality").textContent = "Graphics: " + quality;
   for (const name of ["sage", "phoenix"]) $("pick-" + name).setAttribute("aria-pressed", hero === name);
+  for (const name in LEVELS_OF_BRAIN) $("level-" + name).setAttribute("aria-pressed", skill === name);
 }
 function startMatch(newMode) {
   mode = newMode; startSound();
   const kinds = hero === "sage" ? ["sage", "phoenix"] : ["phoenix", "sage"];
   match = new Match(kinds, { endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
+  brain = mode === "solo" ? new Brain(skill) : null;
   effects.clear();
   views = kinds.map(kind => cast[kind]);
-  views[0].follow(match.fighters[0], mode === "practice" ? "YOU" : "P1", "#ff8fd0");
-  views[1].follow(match.fighters[1], mode === "practice" ? "PAL" : "P2", "#7de3ff");
+  views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
+  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", duo: "P2" }[mode], "#7de3ff");
   document.body.dataset.mode = mode;
   match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", LOOKS[f.kind].color); });
   shown = ["", ""]; $("big").className = "";
@@ -380,6 +407,7 @@ function bumpPercent(i) { const e = $("percent" + i); e.classList.remove("bump")
 let bigTimer = 0;
 function showBig(words, ms) { const e = $("big"); e.textContent = words; e.className = ""; void e.offsetWidth; e.className = "pop"; clearTimeout(bigTimer); bigTimer = setTimeout(() => { e.className = ""; }, ms); }
 
+$("solo").onclick = () => startMatch("solo");
 $("practice").onclick = () => startMatch("practice");
 $("duo").onclick = () => startMatch("duo");
 $("rematch").onclick = () => startMatch(mode);
@@ -388,12 +416,13 @@ $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
 for (const name of ["sage", "phoenix"]) $("pick-" + name).onclick = () => { hero = name; showLabels(); };
+for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
 
 
 // ----- Part 6. The game loop -----
 // The game always moves in steps of 1/60 second, so it plays the same on every computer.
 const STEP = 1 / 60;
-let match = null, views = [], cast = {}, effects, stage, gameTime = 0, leftover = 0, lastTime = 0;
+let match = null, brain = null, views = [], cast = {}, effects, stage, gameTime = 0, leftover = 0, lastTime = 0;
 
 // Your practice pal stands still, but does try to get back to the island
 function palInput(f) {
@@ -404,7 +433,7 @@ function palInput(f) {
 function advance() {
   gameTime += STEP;
   if (match.countdown > 0 && match.countdown % 50 === 0) { showBig(String(match.countdown / 50), 600); SOUNDS.tick(); }
-  match.step(match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : palInput(match.fighters[1])]);
+  match.step(match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
   tapped.clear();
   match.events.slice().forEach(react);
   for (const fighter of views) fighter.update(STEP);

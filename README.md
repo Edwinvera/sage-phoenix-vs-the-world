@@ -1,24 +1,36 @@
 # Sage & Phoenix vs. The World
 
 A 3D platform fighter spun off from *Sage & Phoenix vs. Uncle Poop*, with rounded, toy-like Wii-style graphics.
-**Right now you can fight:** Practice against a pal who stands still, or 2 players on one keyboard. Three lives each.
+**Right now you can fight:** the computer (Easy, Medium or Hard), a friend on the same keyboard, or a practice pal who stands still. Three lives each.
 
 ## How to play
 Double-click `index.html`. It takes a few seconds to sculpt everything.
 Hits raise your %. The higher it is, the farther you fly. Knock the other kid off the screen to take a life.
 
-| | Practice | Player 1 | Player 2 |
+| | 1 player | Player 1 | Player 2 |
 |---|---|---|---|
 | Move, jump, duck | Arrows or WASD (Space jumps too) | WASD | Arrows |
 | Attack | J | F | J |
 | Special | K | G | K |
 | Shield | L | H | L |
+| Grab (shield + attack) | L + J | H + F | L + J |
 
 - **Attack** alone is a combo: tap it 3 times. Hold left/right, up or down for a different move, and keep holding attack to charge it.
 - **In the air** there are 4 more: no direction, sideways, up, and down (it spikes!).
 - **Jump again** in the air. Tap for a short hop. Phoenix hovers if you keep holding jump after his second jump.
 - **Shield** blocks, but shrinks. If it breaks, you're dizzy. Shield + left/right rolls, + down dodges. In the air it's an air dodge.
 - **Down** drops through platforms and falls faster. **Fall next to an edge** to grab it, then press up to climb.
+- **Grab** goes right through shields. Then press a direction to throw, or attack to tickle. Grabbed? Mash buttons to get out.
+
+| Special + | Sage | Phoenix |
+|---|---|---|
+| nothing | **Glue Bomb** arcs through the air | **Arcane Bolt** flies straight |
+| left/right | **Cartwheel** charges forward | **Arcane Whip** reaches far and yanks them in |
+| up | **Glitter Rocket** shoots up | **Portal** goes any way you hold (up if you hold nothing else) |
+| down | **Glue Trap** waits on the floor to stick someone | **Mirror** sends hits, bombs and bolts right back |
+
+Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
+
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
 
 ## The files
@@ -31,6 +43,7 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 | `kids.js` | What Sage and Phoenix look like: colors, hair, faces, clothes |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
+| `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
 | `main.js` | Lights, camera, controls, menu and the game loop |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node world/tests/fight.test.js` |
@@ -41,7 +54,7 @@ Every character and place is made in code. There are no model or image files.
 ## The plan
 - [x] Look test: Sage and Phoenix on Coachwood
 - [x] Core fight: movement, damage %, knockback, knockouts, and 2 players on one keyboard
-- [ ] First real game: all 4 specials each, grabs, and a computer opponent
+- [x] First real game: all 4 specials each, grabs, and a computer opponent
 - [ ] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Baby Bear, and Uncle Ed (secret)
 - [ ] Stages and items
 - [ ] Arcade mode: story, final boss and unlocks

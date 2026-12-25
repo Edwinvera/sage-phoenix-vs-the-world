@@ -13,6 +13,8 @@ class Effects {
   constructor(scene) {
     this.scene = scene; this.bits = []; this.shots = []; this.splats = []; this.shows = [];
     this.ringShape = new THREE.RingGeometry(0.86, 1, 48);
+    this.portalShape = new THREE.TorusGeometry(1.05, 0.05, 8, 48); this.innerShape = new THREE.TorusGeometry(0.88, 0.02, 6, 9);
+    this.squareShape = new THREE.TorusGeometry(0.98, 0.025, 6, 4);
     // Two shapes of bits, each drawn all at once so hundreds stay fast
     const star = new THREE.Shape();
     for (let i = 0; i < 8; i++) {
@@ -101,6 +103,34 @@ class Effects {
     mesh.position.set(x * facing, y, 0.3); group.add(mesh);
     this.shows.push({ mesh, age: 0, life: 0.24, shape, draw: (m, t) => { m.material.opacity = 1 - t * t * t; m.scale.setScalar((1 + strength * 0.2) * (0.92 + t * 0.12)); } });
   }
+  // A spinning ring of fire you can step through
+  portal(at, turn = 0) {
+    const group = new THREE.Group(), gold = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa726").multiplyScalar(1.6), transparent: true, depthWrite: false });
+    group.add(new THREE.Mesh(this.portalShape, gold), new THREE.Mesh(this.innerShape, gold));
+    group.position.copy(at); group.rotation.y = turn; group.material = gold; this.scene.add(group);
+    this.shows.push({ mesh: group, age: 0, life: 0.42, draw: (m, t) => { m.scale.setScalar(Math.max(0.01, Math.sin(Math.min(1, t * 1.15) * Math.PI) ** 0.5)); m.rotation.z = t * 5; gold.opacity = 1 - t * t * t; } });
+    this.flash(at, 2.6, "#ff8c1a", 0.35);
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; this.addBit("star", at.clone().add(V(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.1)), V(-Math.sin(a) * 4, Math.cos(a) * 4, 0), MAGIC, 0.07, 0.4, 2); }
+  }
+  // Phoenix's mirror: a disc of magic held out in front
+  mirror(group, facing) {
+    const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffb74d").multiplyScalar(1.4), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+    const disc = new THREE.Group(), square = new THREE.Mesh(this.squareShape, gold), other = new THREE.Mesh(this.squareShape, gold);
+    other.rotation.z = Math.PI / 4;
+    disc.add(new THREE.Mesh(this.portalShape, gold), square, other); disc.material = gold;
+    disc.position.set(facing * 0.75, 1.0, 0.2); disc.rotation.y = facing * 0.95; group.add(disc);
+    this.shows.push({ mesh: disc, age: 0, life: 0.44, draw: (m, t) => { m.scale.setScalar(0.85 * Math.min(1, t * 7)); m.rotation.z = t * 3; gold.opacity = 0.95 * Math.min(1, (1 - t) * 4); } });
+  }
+  // Phoenix's whip: a wavy rope of fire
+  whip(group, facing) {
+    const dots = []; for (let i = 0; i <= 14; i++) { const t = i / 14; dots.push(V(facing * (0.45 + t * 2.5), 1.08 + Math.sin(t * 9) * 0.16 * t, 0.25)); }
+    const shape = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(dots), 40, 0.05, 6);
+    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa726").multiplyScalar(1.7), transparent: true }));
+    group.add(mesh);
+    const end = group.position.clone().add(V(facing * 2.95, 1.1, 0.2));
+    this.flash(end, 1.3, "#ff8c1a", 0.2); this.burst("star", end, 14, 4, MAGIC, 0.07, 0.35, 2);
+    this.shows.push({ mesh, age: 0, life: 0.26, shape, draw: (m, t) => { m.scale.x = t < 0.2 ? 0.4 + t * 3 : 1 - (t - 0.2) * 0.9; m.material.opacity = 1 - t * t * t; } });
+  }
   // The big blast when someone flies off the screen
   outBlast(at, colors) {
     const inward = V(-at.x, 2 - at.y, 0).normalize();
@@ -116,7 +146,7 @@ class Effects {
   addShot(shot) {
     const facing = Math.sign(shot.vx);
     let mesh, hoops = [];
-    if (shot.type === "glueBomb") {
+    if (shot.type !== "arcaneBolt") {
       mesh = new THREE.Mesh(this.bombShape, this.glueMaterial); mesh.castShadow = true;
     } else {
       mesh = new THREE.Group();
@@ -129,12 +159,19 @@ class Effects {
     }
     mesh.position.set(shot.x, shot.y, 0); this.scene.add(mesh);
     this.shots.push({ shot, mesh, hoops, trail: 0 });
-    this.burst("star", mesh.position, 12, 3, shot.type === "glueBomb" ? GLITTER : MAGIC, 0.055, 0.42, 1);
+    this.burst("star", mesh.position, 12, 3, shot.type === "arcaneBolt" ? MAGIC : GLITTER, 0.055, 0.42, 1);
   }
   update(dt) {
     this.shots = this.shots.filter(seen => {
-      const { shot, mesh, hoops } = seen, glue = shot.type === "glueBomb", at = mesh.position;
+      const { shot, mesh, hoops } = seen, glue = shot.type !== "arcaneBolt", at = mesh.position;
       at.set(shot.x, shot.y, 0);
+      if (shot.waiting && !shot.done) {                // a puddle of glue, sparkling so you can spot it
+        if (mesh.geometry !== this.splatShape) { mesh.geometry = this.splatShape; mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.burst("star", at, 20, 4, GLITTER, 0.07, 0.6, 7); }
+        const grow = Math.min(1, shot.age / 8), dry = Math.min(1, (SHOTS.glueTrap.life - shot.age) / 40), wobble = 1 + Math.sin(shot.age * 0.12) * 0.04;
+        mesh.scale.set(grow * dry * wobble * 0.95 + 0.01, dry * 1.1 + 0.01, grow * dry / wobble * 0.95 + 0.01);
+        if (Math.random() < 0.12) this.addBit("star", at.clone().add(V(between(-0.45, 0.45), 0.1, between(-0.2, 0.3))), V(0, 0.9, 0), GLITTER, 0.06, 0.6, 0);
+        return true;
+      }
       if (glue) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
       hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));
       seen.trail += dt;
@@ -143,6 +180,7 @@ class Effects {
         this.addBit("star", at.clone().add(V(between(-0.08, 0.08), between(-0.1, 0.1), between(-0.1, 0.1))), V(shot.vx * 0.12, 0, 0), glue ? GLITTER : MAGIC, between(0.03, 0.075), 0.4, 1);
       }
       if (!shot.done) return true;
+      if (shot.waiting) { this.burst("star", at, 16, 2.5, GLITTER, 0.06, 0.4, 3); this.scene.remove(mesh); return false; }
       if (shot.done === "floor") this.splat(at.clone());
       else this.burst("star", at, 24, 3.6, glue ? GLITTER : MAGIC, 0.075, 0.5, 2);
       this.scene.remove(mesh);

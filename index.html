@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one or two players on one keyboard. Play as Sage or Phoenix on a floating grassy island: jab, charge big hits, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage or Phoenix on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -23,8 +23,8 @@
   #panel { margin: auto; width: min(620px, 100%); background: #fff8e6; border-radius: 24px; padding: 24px; box-shadow: 0 8px 0 rgba(20, 30, 70, .35); }
   h1 { margin: 0 0 16px; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.05; text-align: center; text-wrap: balance; color: #7433d1; }
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-  .row > button { flex: 1 1 140px; }
-  .go { background: #ffe066; font-size: 1.15rem; min-height: 56px; }
+  .row > button { flex: 1 1 140px; } .levels > button { flex: 1 1 80px; min-height: 40px; }
+  .go { background: #ffe066; font-size: 1.1rem; min-height: 56px; }
   .hero[aria-pressed=true] { background: #7433d1; color: #fff; }
   #pick-phoenix[aria-pressed=true] { background: #2a52a8; }
   .label { margin: 0 0 -4px; font-weight: bold; }
@@ -77,21 +77,25 @@
 <div id="menu"><div id="panel">
   <h1 id="title">Sage & Phoenix vs. The World</h1>
   <div class="row"><button class="go" id="resume" hidden>Keep playing</button><button class="go" id="rematch" hidden>Rematch</button></div>
-  <p class="label">Player 1 is</p>
+  <p class="label" style="margin-top:16px">Player 1 is</p>
   <div class="row"><button class="hero" id="pick-sage">Sage</button><button class="hero" id="pick-phoenix">Phoenix</button></div>
-  <div class="row"><button class="go" id="practice">Practice</button><button class="go" id="duo">2 players</button></div>
+  <p class="label" style="margin-top:14px">The computer is</p>
+  <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
+  <div class="row"><button class="go" id="solo">Fight the computer</button><button class="go" id="duo">2 players</button><button class="go" id="practice">Practice</button></div>
   <table class="keys">
-    <tr><th></th><th>Practice</th><th>Player 1</th><th>Player 2</th></tr>
+    <tr><th></th><th>1 player</th><th>Player 1</th><th>Player 2</th></tr>
     <tr><td>Move, jump, duck</td><td>Arrows or WASD</td><td>WASD</td><td>Arrows</td></tr>
     <tr><td>Attack (hold to charge)</td><td>J</td><td>F</td><td>J</td></tr>
     <tr><td>Special</td><td>K</td><td>G</td><td>K</td></tr>
     <tr><td>Shield</td><td>L</td><td>H</td><td>L</td></tr>
+    <tr><td>Grab (shield + attack)</td><td>L + J</td><td>H + F</td><td>L + J</td></tr>
   </table>
-  <p id="tip">Hold a direction while you attack for a different move, on the ground or in the air. Shield plus a direction dodges. The higher someone's %, the farther they fly.</p>
+  <p id="tip">Hold a direction with attack or special for a different move. Up + special saves you when you fall. After a grab, pick a direction to throw, or attack to tickle.</p>
   <div class="row"><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
 </div></div>
 <script src="lib/three.bundle.js"></script>
 <script src="fight.js"></script>
+<script src="brain.js"></script>
 <script src="sculpt.js"></script>
 <script src="puppet.js"></script>
 <script src="poses.js"></script>
