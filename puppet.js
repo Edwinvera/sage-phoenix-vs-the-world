@@ -11,12 +11,14 @@
 
 // ----- Part 1. Materials -----
 // rim = the bright glowing edge that Wii-era games loved
+// matte = simpler light with no reflections. Much faster, so scenery uses it.
 function toyMaterial(color, options = {}) {
   const rim = options.rim === undefined ? 0.35 : options.rim;
   const rimColor = new THREE.Color(options.rimColor || "#fff2dc").multiplyScalar(rim);
   const settings = Object.assign({ color, roughness: 0.55, metalness: 0 }, options);
-  delete settings.rim; delete settings.rimColor;
-  const material = new THREE.MeshStandardMaterial(settings);
+  delete settings.rim; delete settings.rimColor; delete settings.matte;
+  if (options.matte) delete settings.roughness, delete settings.metalness;
+  const material = options.matte ? new THREE.MeshLambertMaterial(settings) : new THREE.MeshStandardMaterial(settings);
   material.onBeforeCompile = shader => {
     shader.uniforms.rimColor = { value: rimColor };
     shader.fragmentShader = "uniform vec3 rimColor;\n" + shader.fragmentShader.replace(
@@ -35,7 +37,7 @@ function drawnTexture(width, height, paint) {
   paint(picture.getContext("2d"), width, height);
   const texture = new THREE.CanvasTexture(picture);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = 4;
   return texture;
 }
 
@@ -82,7 +84,7 @@ class Puppet {
 
   // Clay that bends with the bones
   addSkin(parts, material, options = {}) {
-    return this.addBending(sculpt(parts, Object.assign({ detail: 0.013, boneIndex: this.boneIndex }, options)), material);
+    return this.addBending(sculpt(parts, Object.assign({ detail: 0.019, boneIndex: this.boneIndex }, options)), material);
   }
   addBending(geometry, material) {
     const mesh = new THREE.SkinnedMesh(geometry, material);
@@ -177,7 +179,7 @@ class SwingingChain {
     puppet.root.updateMatrixWorld(true);
     const boneIndex = {};
     this.bones.forEach((_, i) => { boneIndex["dot" + i] = i; });
-    const geometry = sculpt(parts, Object.assign({ boneIndex, soft: 0.05, detail: 0.014 }, options.sculpt));
+    const geometry = sculpt(parts, Object.assign({ boneIndex, soft: 0.05, detail: 0.021 }, options.sculpt));
     this.mesh = new THREE.SkinnedMesh(geometry, material);
     this.mesh.bind(new THREE.Skeleton(this.bones), new THREE.Matrix4());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
@@ -216,8 +218,10 @@ class SwingingChain {
 }
 
 function pushOut(dot, center, radius) {
-  const away = dot.clone().sub(center), d = away.length();
-  if (d < radius && d > 0) dot.copy(center).addScaledVector(away, radius / d);
+  const x = dot.x - center.x, y = dot.y - center.y, z = dot.z - center.z, d2 = x * x + y * y + z * z;
+  if (d2 >= radius * radius || d2 === 0) return;
+  const push = radius / Math.sqrt(d2);
+  dot.set(center.x + x * push, center.y + y * push, center.z + z * push);
 }
 
 // A sheet of dots joined by string: capes
@@ -260,25 +264,28 @@ class Cape {
         if (j + 2 < down) join(me, me + across * 2, 0.12);
       }
     }
-    const { dots, old } = this, gap = V(0, 0, 0);
+    const { dots, old } = this, gap = V(0, 0, 0), drift = V(0, 0, 0);
+    if (!this.rests) this.rests = dots.map((_, d) => this.restSpot(d % across, Math.floor(d / across)));
+    chest.updateWorldMatrix(true, false);
+    const toWorld = chest.matrixWorld, toChest = toWorld.clone().invert();   // worked out once, used for every dot
     const breeze = Math.sin(this.time * 1.7) * 0.5 + Math.sin(this.time * 3.1) * 0.25;
     for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
       const me = j * across + i, dot = dots[me];
-      if (j === 0) { old[me].copy(dot); dot.copy(chest.localToWorld(this.restSpot(i, 0))); continue; }
-      const drift = dot.clone().sub(old[me]).multiplyScalar(0.965);
+      if (j === 0) { old[me].copy(dot); dot.copy(this.rests[me]).applyMatrix4(toWorld); continue; }
+      drift.copy(dot).sub(old[me]).multiplyScalar(0.965);
       old[me].copy(dot);
       dot.add(drift);
       dot.y -= 6.5 * dt * dt;
       const flutter = Math.sin(this.time * 5 + j * 0.6 + i * 0.9) * 0.35;
       dot.x += (breeze * 0.5 + flutter * 0.4) * dt * dt;
       dot.z += (flutter * 0.6 - 0.1) * dt * dt;
-      dot.lerp(chest.localToWorld(gap.copy(this.restSpot(i, j))), 0.014);   // remembers its shape a little
+      dot.lerp(gap.copy(this.rests[me]).applyMatrix4(toWorld), 0.014);   // remembers its shape a little
     }
     const balls = [["chest", 0, 0.12, 0.0, 0.20], ["chest", 0, 0.0, 0.0, 0.19], ["hips", 0, 0.03, 0, 0.19],
       ["hips", 0, -0.09, 0, 0.18], ["legL", 0, -0.13, 0, 0.115], ["legR", 0, -0.13, 0, 0.115],
       ["shinL", 0, 0, 0, 0.105], ["shinR", 0, 0, 0, 0.105], ["shinL", 0, -0.13, 0, 0.10], ["shinR", 0, -0.13, 0, 0.10]]
       .map(([bone, x, y, z, r]) => [this.puppet.worldSpot(bone, x, y, z), r]);
-    for (let again = 0; again < 7; again++) {
+    for (let again = 0; again < 5; again++) {
       for (const [a, b, length, give] of this.strings) {
         gap.copy(dots[b]).sub(dots[a]);
         const now = gap.length() || 1e-6;
@@ -290,14 +297,16 @@ class Cape {
       for (let d = across; d < dots.length; d++) for (const [center, r] of balls) pushOut(dots[d], center, r);
       // However fast he spins, the cape has to stay behind him
       for (let d = across; d < dots.length; d++) {
-        const down1 = Math.floor(d / across) / (down - 1), behind = chest.worldToLocal(gap.copy(dots[d]));
+        const down1 = Math.floor(d / across) / (down - 1), behind = gap.copy(dots[d]).applyMatrix4(toChest);
         const limit = -0.07 + down1 * 0.10;
-        if (behind.z > limit) { behind.z = limit; dots[d].copy(chest.localToWorld(behind)); }
+        if (behind.z > limit) { behind.z = limit; dots[d].copy(behind.applyMatrix4(toWorld)); }
       }
     }
     const spots = this.geometry.attributes.position;
     dots.forEach((d, i) => spots.setXYZ(i, d.x, d.y, d.z));
     spots.needsUpdate = true;
-    this.geometry.computeVertexNormals();
+    this.moved = true;
   }
+  // Smooth shading only matters when we draw, so main.js calls this once per picture
+  beforeDraw() { if (this.moved) { this.geometry.computeVertexNormals(); this.moved = false; } }
 }

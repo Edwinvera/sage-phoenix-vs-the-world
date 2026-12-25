@@ -10,7 +10,7 @@
 const screenBox = document.getElementById("screen");
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.NeutralToneMapping;   // keeps toy colors bright
 renderer.toneMappingExposure = 1.0;
 screenBox.appendChild(renderer.domElement);
@@ -22,7 +22,7 @@ const sun = new THREE.DirectionalLight("#fff1d8", 2.7);
 sun.position.set(-5, 11, 8.5);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8, near: 1, far: 34 });
-sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.018; sun.shadow.radius = 4;
+sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.035; sun.shadow.radius = 4;
 scene.add(sun, new THREE.HemisphereLight("#d6eaff", "#d8bd94", 0.85));
 const backLight = new THREE.DirectionalLight("#a9d4ff", 1.1);  // a cool light from behind, to outline everyone
 backLight.position.set(6, 5, -9);
@@ -45,23 +45,57 @@ scene.add(backLight);
   scene.environmentIntensity = 0.55;
 }
 
-let composer = null, highQuality = !/[?&]low/.test(location.search);
-function setQuality(high) {
-  highQuality = high;
-  renderer.setPixelRatio(high ? Math.min(devicePixelRatio, 2) : Math.min(devicePixelRatio, 1) * 0.8);
-  const size = high ? 2048 : 1024;
-  if (sun.shadow.mapSize.x !== size) {
-    sun.shadow.mapSize.set(size, size);
+// ----- Graphics levels -----
+// Auto starts in the middle. If the game can't keep up, it steps down by itself.
+//   sharp = pixels drawn per screen pixel. Retina screens can use 2, but that's 4x the work of 1!
+const LEVELS = [
+  { sharp: 2,    glow: true,  shadows: 2048 },
+  { sharp: 1.25, glow: false, shadows: 1024 },
+  { sharp: 1,    glow: false, shadows: 1024 },
+  { sharp: 0.75, glow: false, shadows: 512 },
+  { sharp: 0.55, glow: false, shadows: 512 }
+];
+let composer = null, level = 1, quality = /[?&]low/.test(location.search) ? "Low" : "Auto";
+const speed = { frames: 0, time: 0, warmup: 30, mayClimb: false };
+{
+  // Only try the fancy level by itself on a strong graphics card
+  const gl = renderer.getContext(), info = gl.getExtension("WEBGL_debug_renderer_info");
+  const card = info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+  speed.mayClimb = /nvidia|geforce|radeon|apple m\d/i.test(card) && !/intel/i.test(card);
+}
+function setQuality(name) {
+  quality = name;
+  setLevel(name === "High" ? 0 : name === "Low" ? 3 : 1);
+}
+function setLevel(number) {
+  level = number;
+  const { sharp, glow, shadows } = LEVELS[level];
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, sharp));
+  if (sun.shadow.mapSize.x !== shadows) {
+    sun.shadow.mapSize.set(shadows, shadows);
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
   }
-  if (composer) { composer.renderTarget1.dispose(); composer.renderTarget2.dispose(); composer = null; }
-  if (high) {   // bloom makes bright things glow
+  if (composer) { composer.passes.forEach(pass => pass.dispose && pass.dispose()); composer.dispose(); composer = null; }
+  if (glow) {   // bloom makes bright things glow
     composer = new THREE.EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     composer.addPass(new THREE.RenderPass(scene, camera));
     composer.addPass(new THREE.UnrealBloomPass(new THREE.Vector2(256, 256), 0.30, 0.5, 1.15));
     composer.addPass(new THREE.OutputPass());
   }
+  Object.assign(speed, { frames: 0, time: 0, warmup: 30 });
   resize();
+}
+// Called once per picture with how long it took, in seconds
+function watchSpeed(seconds) {
+  if (seconds > 0.25) return;                       // you switched tabs: doesn't count
+  if (speed.warmup > 0) { speed.warmup--; return; } // the first few are always slow
+  speed.frames++; speed.time += seconds;
+  if (speed.frames < 45 && speed.time < 1.5) return;
+  const average = speed.time / speed.frames;
+  speed.frames = speed.time = 0;
+  if (quality === "High") return;                   // you asked for it, you get it
+  if (average > 1 / 50 && level < LEVELS.length - 1) { speed.mayClimb = false; setLevel(level + 1); }
+  else if (average < 1 / 57 && speed.mayClimb && level === 1 && quality === "Auto") { speed.mayClimb = false; setLevel(0); }
 }
 function resize() {
   const w = screenBox.clientWidth, h = screenBox.clientHeight;
@@ -150,7 +184,7 @@ function press(action) {
   if (action === "sage") choose(0);
   if (action === "phoenix") choose(1);
   if (action === "camera") { view.closeUp = !view.closeUp; view.turn = view.tilt = 0; view.zoom = 1; showLabels(); }
-  if (action === "quality") { setQuality(!highQuality); showLabels(); }
+  if (action === "quality") { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); }
 }
 function choose(index) { chosen = index; held.left = held.right = false; showLabels(); }
 function showLabels() {
@@ -158,7 +192,7 @@ function showLabels() {
   document.querySelector("[data-do=attack] span").textContent = chosen ? "Arcane Bolt" : "Glue Bomb";
   document.querySelector("[data-do=swap] span").textContent = "Be " + fighters[1 - chosen].name;
   document.querySelector("[data-do=camera] span").textContent = view.closeUp ? "Fight view" : "Close-up";
-  document.querySelector("[data-do=quality] span").textContent = highQuality ? "Graphics: High" : "Graphics: Low";
+  document.querySelector("[data-do=quality] span").textContent = "Graphics: " + quality;
 }
 window.addEventListener("keydown", e => {
   const action = KEYS[e.code];
@@ -198,10 +232,18 @@ function advance() {
   stage.update(STEP, gameTime);
   updateCamera(STEP);
 }
-function draw() { if (composer) composer.render(); else renderer.render(scene, camera); }
+function draw() {
+  for (const fighter of fighters) for (const thing of fighter.body.puppet.swings) if (thing.beforeDraw) thing.beforeDraw();
+  if (composer) composer.render(); else renderer.render(scene, camera);
+}
 function loop(now) {
   requestAnimationFrame(loop);
-  leftover = Math.min(0.1, leftover + (now - lastTime) / 1000); lastTime = now;
+  let passed = (now - lastTime) / 1000; lastTime = now;
+  watchSpeed(passed);
+  // On a normal 60-a-second screen, take exactly one step per picture. Without this,
+  // tiny timing wobbles give 0 steps, then 2, and running looks jerky.
+  if (Math.abs(passed - STEP) < STEP * 0.3) { passed = STEP; leftover = 0; }
+  leftover = Math.min(0.1, leftover + passed + 1e-6);
   while (leftover >= STEP) { leftover -= STEP; advance(); }
   draw();
 }
@@ -211,7 +253,7 @@ setTimeout(() => {
   effects = new Effects(scene);
   stage = buildCoachwood(scene);
   fighters = [new Fighter("Sage", buildSage(), -1.5, 1), new Fighter("Phoenix", buildPhoenix(scene), 1.5, -1)];
-  setQuality(highQuality);
+  setQuality(quality);
   showLabels();
   for (let i = 0; i < 60; i++) advance();   // let the hair and cape settle
   draw();

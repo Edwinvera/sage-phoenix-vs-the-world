@@ -3,6 +3,7 @@
 // A grassy island floating over the hills of Coachwood, in the great
 // country of Las Vegas. That's why there are red-rock mountains far away.
 // The top of the island is y = 0.
+// Everything here is matte and low on triangles, to stay fast on older laptops.
 // =====================================================================
 
 const STAGE_HALF_WIDTH = 7.6;     // how far left and right you can walk
@@ -33,7 +34,7 @@ function buildCoachwood(scene) {
 
   // ----- Sky -----
   const skyShape = new THREE.SphereGeometry(400, 32, 24);
-  scene.add(new THREE.Mesh(skyShape, new THREE.ShaderMaterial({
+  const sky = new THREE.Mesh(skyShape, new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `varying vec3 way;
@@ -45,7 +46,9 @@ function buildCoachwood(scene) {
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`
-  })));
+  }));
+  sky.renderOrder = 1;   // painted last, so we never paint sky that something will cover
+  scene.add(sky);
   scene.fog = new THREE.Fog("#c4e4fb", 26, 330);
 
   // ----- Grass picture: soft two-tone patches with little blades -----
@@ -65,7 +68,7 @@ function buildCoachwood(scene) {
     geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     return geometry;
   };
-  const grass = toyMaterial("#ffffff", { map: grassPicture, roughness: 0.85, rim: 0.3, rimColor: "#e8ff9c" });
+  const grass = toyMaterial("#ffffff", { matte: true, map: grassPicture, roughness: 0.85, rim: 0.3, rimColor: "#e8ff9c" });
 
   // ----- The island -----
   const lip = [box("x", [0, -0.2, 0], [8.1, 0.2, 2.3], 0.18)];
@@ -75,7 +78,7 @@ function buildCoachwood(scene) {
   }
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++)
     lip.push(ball("x", [s * 7.92, -0.28 - random() * 0.16, -1.8 + i * 0.6], [0.24, 0.27 + random() * 0.14, 0.34], { melt: 0.12 }));
-  const top = new THREE.Mesh(layPictureFlat(sculpt(lip, { detail: 0.075 }), 2.4), grass);
+  const top = new THREE.Mesh(layPictureFlat(sculpt(lip, { detail: 0.13 }), 2.4), grass);
   top.receiveShadow = top.castShadow = true; scene.add(top);
 
   const rock = [box("x", [0, -0.75, 0], [7.7, 0.55, 2.02], 0.3), box("x", [0, -1.7, -0.1], [6.5, 0.75, 1.75], 0.5, { melt: 0.7 }),
@@ -87,16 +90,16 @@ function buildCoachwood(scene) {
   }
   const clay = ["#b9713c", "#cf8a4c", "#a9622f", "#d79a5c"].map(c => new THREE.Color(c));
   const under = new THREE.Mesh(sculpt(rock, {
-    detail: 0.10,
+    detail: 0.21,
     color: (x, y) => {                    // stripy layers, like the desert
       const layer = (-y + Math.sin(x * 0.9) * 0.10) * 1.7, i = Math.floor(layer), t = THREE.MathUtils.smoothstep(layer - i, 0.80, 1);
       return clay[((i % 4) + 4) % 4].clone().lerp(clay[(((i + 1) % 4) + 4) % 4], t);
     }
-  }), toyMaterial("#ffffff", { vertexColors: true, roughness: 0.9, rim: 0.35, rimColor: "#ffd9a8" }));
+  }), toyMaterial("#ffffff", { matte: true, vertexColors: true, roughness: 0.9, rim: 0.35, rimColor: "#ffd9a8" }));
   under.receiveShadow = under.castShadow = true; scene.add(under);
 
   // ----- Floating platforms: planks on a cushion of grass -----
-  const wood = toyMaterial("#d79a55", { roughness: 0.65, rim: 0.35 }), woodDark = toyMaterial("#9c6230", { roughness: 0.7 });
+  const wood = toyMaterial("#d79a55", { matte: true, roughness: 0.65, rim: 0.35 }), woodDark = toyMaterial("#9c6230", { matte: true, roughness: 0.7 });
   const plankShape = new THREE.RoundedBoxGeometry(0.60, 0.16, 1.7, 4, 0.05);
   const beamShape = new THREE.RoundedBoxGeometry(3.0, 0.13, 0.2, 4, 0.05);
   const mossShape = layPictureFlat(sculpt([...Array(8)].map((_, i) =>
@@ -115,17 +118,17 @@ function buildCoachwood(scene) {
   // ----- Flowers and tufts, kept to the front and back so nobody trips -----
   const petals = [];
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; petals.push(ball("x", [Math.cos(a) * 0.075, 0.36, Math.sin(a) * 0.075], [0.058, 0.022, 0.058], { melt: 0.006 })); }
-  const petalShape = sculpt(petals, { detail: 0.017 });
+  const petalShape = sculpt(petals, { detail: 0.027 });
   petalShape.translate(0, -0.36, 0); petalShape.rotateX(0.75); petalShape.translate(0, 0.36, 0);
-  const eyeShape = new THREE.SphereGeometry(0.042, 14, 10); eyeShape.scale(1, 0.7, 1); eyeShape.rotateX(0.75); eyeShape.translate(0, 0.378, 0.016);
-  const stemShape = THREE.mergeGeometries([new THREE.CylinderGeometry(0.012, 0.016, 0.36, 8).translate(0, 0.18, 0),
-    new THREE.SphereGeometry(0.06, 10, 8).scale(1, 0.25, 0.45).rotateZ(0.5).translate(0.06, 0.13, 0)]);
+  const eyeShape = new THREE.SphereGeometry(0.042, 8, 6); eyeShape.scale(1, 0.7, 1); eyeShape.rotateX(0.75); eyeShape.translate(0, 0.378, 0.016);
+  const stemShape = THREE.mergeGeometries([new THREE.CylinderGeometry(0.012, 0.016, 0.36, 5).translate(0, 0.18, 0),
+    new THREE.SphereGeometry(0.06, 6, 4).scale(1, 0.25, 0.45).rotateZ(0.5).translate(0.06, 0.13, 0)]);
   const beds = [];
   for (let i = 0; i < 46; i++) beds.push({ x: range(-7.7, 7.7), y: -0.02, z: i % 6 ? range(-2.0, -1.2) : range(1.85, 2.05), size: i % 6 ? range(0.75, 1.2) : 0.55, turn: range(-0.6, 0.6), lean: range(-0.12, 0.12) });
   const FLOWER_COLORS = ["#ff4fa3", "#ffe066", "#c77dff", "#7df9ff", "#ff7a45", "#ffffff"];
-  scatter(scene, petalShape, toyMaterial("#ffffff", { roughness: 0.55 }), beds, beds.map(() => FLOWER_COLORS[Math.floor(random() * FLOWER_COLORS.length)])).castShadow = true;
-  scatter(scene, eyeShape, toyMaterial("#ffb300", { roughness: 0.6 }), beds);
-  scatter(scene, stemShape, toyMaterial("#3a9c3c", { roughness: 0.7 }), beds);
+  scatter(scene, petalShape, toyMaterial("#ffffff", { matte: true, roughness: 0.55 }), beds, beds.map(() => FLOWER_COLORS[Math.floor(random() * FLOWER_COLORS.length)]));
+  scatter(scene, eyeShape, toyMaterial("#ffb300", { matte: true, roughness: 0.6 }), beds);
+  scatter(scene, stemShape, toyMaterial("#3a9c3c", { matte: true, roughness: 0.7 }), beds);
   const blade = [];
   for (let i = 0; i < 6; i++) {
     const cone = new THREE.ConeGeometry(0.026, range(0.16, 0.28), 5); cone.translate(0, 0.1, 0);
@@ -133,11 +136,11 @@ function buildCoachwood(scene) {
   }
   const tufts = [];
   for (let i = 0; i < 130; i++) tufts.push({ x: range(-7.9, 7.9), y: -0.03, z: i % 3 ? range(-2.15, -0.9) : range(1.2, 2.15), size: range(0.6, 1.15), turn: range(0, 6) });
-  scatter(scene, THREE.mergeGeometries(blade), toyMaterial("#6ed445", { roughness: 0.8, rim: 0.4, rimColor: "#f0ffb0" }), tufts).receiveShadow = true;
+  scatter(scene, THREE.mergeGeometries(blade), toyMaterial("#6ed445", { matte: true, roughness: 0.8, rim: 0.4, rimColor: "#f0ffb0" }), tufts).receiveShadow = true;
 
   // ----- Coachwood itself, down below -----
   const hill = (x, z, w, h, color) => {
-    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), toyMaterial(color, { roughness: 0.95, rim: 0.5, rimColor: "#eaffb0" }));
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), toyMaterial(color, { matte: true, roughness: 0.95, rim: 0.5, rimColor: "#eaffb0" }));
     mesh.position.set(x, -13, z); mesh.scale.set(w, h, w * 0.7); scene.add(mesh);
   };
   const HILLS = [[-23, -38, 19, 11.5, "#5cbf4a"], [19, -44, 22, 13.5, "#4fb04c"], [-3, -70, 30, 14.5, "#66bd58"], [48, -80, 32, 17, "#5cb35a"],
@@ -145,7 +148,7 @@ function buildCoachwood(scene) {
     // these are behind the camera, for when you spin around
     [-26, 62, 24, 14, "#5cbf4a"], [14, 74, 30, 17, "#4fb04c"], [52, 60, 24, 12, "#66bd58"], [-62, 80, 30, 18, "#55ad57"]];
   HILLS.forEach(h => hill(...h));
-  const valley = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), toyMaterial("#63be50", { roughness: 1, rim: 0 }));
+  const valley = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), toyMaterial("#63be50", { matte: true, roughness: 1, rim: 0 }));
   valley.rotation.x = -Math.PI / 2; valley.position.set(0, -13, 0); scene.add(valley);
   const onHill = (x, z) => {            // how high is the land here?
     let y = -13;
@@ -157,15 +160,15 @@ function buildCoachwood(scene) {
   };
   // Trees
   const leaves = sculpt([ball("x", [0, 2.5, 0], 1.0), ball("x", [0.75, 2.05, 0.15], 0.72, { melt: 0.15 }), ball("x", [-0.75, 2.1, 0.1], 0.74, { melt: 0.15 }),
-    ball("x", [0.1, 2.0, 0.6], 0.72, { melt: 0.15 }), ball("x", [0.2, 3.15, 0], 0.68, { melt: 0.15 }), ball("x", [0, 2.0, -0.6], 0.7, { melt: 0.15 })], { detail: 0.17 });
+    ball("x", [0.1, 2.0, 0.6], 0.72, { melt: 0.15 }), ball("x", [0.2, 3.15, 0], 0.68, { melt: 0.15 }), ball("x", [0, 2.0, -0.6], 0.7, { melt: 0.15 })], { detail: 0.33 });
   const trunk = new THREE.CylinderGeometry(0.17, 0.27, 1.8, 10); trunk.translate(0, 0.7, 0);
   const trees = [];
   while (trees.length < 100) {
     const front = trees.length >= 80, z = front ? range(48, 85) : range(-88, -22), x = range(-1, 1) * (26 + Math.abs(z) * 0.62);
     trees.push({ x, z, y: onHill(x, z) - 0.1, size: range(0.7, 1.25), turn: range(0, 6), tall: range(0.9, 1.25) });
   }
-  scatter(scene, leaves, toyMaterial("#ffffff", { roughness: 0.85, rim: 0.6, rimColor: "#f2ffa8" }), trees, ["#3fa34a", "#58b947", "#2f9150", "#79c94a"]);
-  scatter(scene, trunk, toyMaterial("#8a5a33", { roughness: 0.9 }), trees);
+  scatter(scene, leaves, toyMaterial("#ffffff", { matte: true, roughness: 0.85, rim: 0.6, rimColor: "#f2ffa8" }), trees, ["#3fa34a", "#58b947", "#2f9150", "#79c94a"]);
+  scatter(scene, trunk, toyMaterial("#8a5a33", { matte: true, roughness: 0.9 }), trees);
   // Cozy houses
   const house = new THREE.RoundedBoxGeometry(2.4, 1.7, 2, 3, 0.12); house.translate(0, 0.75, 0);
   const roof = new THREE.CylinderGeometry(0.12, 2.15, 1.35, 4); roof.rotateY(Math.PI / 4); roof.translate(0, 2.2, 0);
@@ -173,26 +176,26 @@ function buildCoachwood(scene) {
   const windows = THREE.mergeGeometries([-0.72, 0.72].map(x => new THREE.RoundedBoxGeometry(0.46, 0.46, 0.12, 3, 0.05).translate(x, 0.95, 1.0)));
   const homes = [[-15, -29], [-19.5, -31], [15, -33], [20, -34], [25.5, -36], [-31, -26], [6, -22.5]].map(([x, z], i) =>
     ({ x, z, y: onHill(x, z) - 0.15, size: 1.05, turn: -x * 0.012 + Math.sin(i * 4) * 0.2 }));
-  scatter(scene, house, toyMaterial("#ffffff", { roughness: 0.8 }), homes, ["#fff1d6", "#ffe3e0", "#e6f4ff", "#fff8c9"]);
-  scatter(scene, roof, toyMaterial("#ffffff", { roughness: 0.75 }), homes, ["#e8594a", "#4d96ff", "#ff9a3d", "#9b5de5"]);
-  scatter(scene, door, toyMaterial("#8a5a33", { roughness: 0.7 }), homes);
-  scatter(scene, windows, toyMaterial("#8fd6ff", { roughness: 0.15 }), homes);
+  scatter(scene, house, toyMaterial("#ffffff", { matte: true, roughness: 0.8 }), homes, ["#fff1d6", "#ffe3e0", "#e6f4ff", "#fff8c9"]);
+  scatter(scene, roof, toyMaterial("#ffffff", { matte: true, roughness: 0.75 }), homes, ["#e8594a", "#4d96ff", "#ff9a3d", "#9b5de5"]);
+  scatter(scene, door, toyMaterial("#8a5a33", { matte: true, roughness: 0.7 }), homes);
+  scatter(scene, windows, toyMaterial("#8fd6ff", { matte: true, roughness: 0.15 }), homes);
 
   // ----- Red-rock mountains on the horizon -----
   const rockColors = ["#c9684a", "#e08a62", "#b9573f", "#eba07a"].map(c => new THREE.Color(c));
   for (const [x, z, w, h] of [[-105, -165, 40, 38], [-50, -185, 34, 28], [85, -170, 46, 42], [140, -160, 34, 26], [30, -200, 36, 24], [-160, -160, 34, 30]]) {
     const mesa = [box("x", [0, h * 0.28, 0], [w * 0.8, h * 0.28, 12], 4), box("x", [w * 0.06, h * 0.62, 0], [w * 0.5, h * 0.36, 9], 3, { melt: 6 }), box("x", [-w * 0.55, h * 0.45, 0], [w * 0.2, h * 0.25, 8], 3, { melt: 4 })];
-    const mesh = new THREE.Mesh(sculpt(mesa, { detail: 1.6,
+    const mesh = new THREE.Mesh(sculpt(mesa, { detail: 2.2,
       wobble: (px, py) => Math.sin(px * 0.55) * 0.6 + Math.sin(px * 1.3 + 2) * 0.35, pad: 1,
       color: (px, py) => rockColors[Math.abs(Math.floor(py / 4.2 + Math.sin(px * 0.08) * 0.3)) % 4] }),
-      toyMaterial("#ffffff", { vertexColors: true, roughness: 1, rim: 0.2 }));
+      toyMaterial("#ffffff", { matte: true, vertexColors: true, roughness: 1, rim: 0.2 }));
     mesh.position.set(x, -15, z); scene.add(mesh);
   }
 
   // ----- Clouds that drift -----
-  const cloudMaterial = toyMaterial("#ffffff", { roughness: 1, rim: 0.5, rimColor: "#ffffff", emissive: "#bcdcf5", emissiveIntensity: 0.35, fog: false });
+  const cloudMaterial = toyMaterial("#ffffff", { matte: true, roughness: 1, rim: 0.5, rimColor: "#ffffff", emissive: "#bcdcf5", emissiveIntensity: 0.6, fog: false });
   const cloudShape = sculpt([ball("x", [0, 0, 0], [2.2, 1.1, 1.1]), ball("x", [-1.7, -0.25, 0.1], [1.3, 0.8, 0.9], { melt: 0.3 }), ball("x", [1.8, -0.25, 0], [1.5, 0.75, 0.9], { melt: 0.3 }),
-    ball("x", [-0.6, 0.65, 0], [1.1, 0.9, 0.9], { melt: 0.3 }), ball("x", [0.8, 0.5, 0.1], [1.2, 0.85, 0.9], { melt: 0.3 }), box("x", [0, -2.0, 0], [6, 1.25, 4], 0.1, { cut: true, melt: 0.35 })], { detail: 0.12 });
+    ball("x", [-0.6, 0.65, 0], [1.1, 0.9, 0.9], { melt: 0.3 }), ball("x", [0.8, 0.5, 0.1], [1.2, 0.85, 0.9], { melt: 0.3 }), box("x", [0, -2.0, 0], [6, 1.25, 4], 0.1, { cut: true, melt: 0.35 })], { detail: 0.24 });
   const clouds = [];
   for (let i = 0; i < 15; i++) {
     const cloud = new THREE.Mesh(cloudShape, cloudMaterial), z = range(-140, -45);

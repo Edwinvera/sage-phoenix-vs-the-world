@@ -12,7 +12,7 @@ Double-click `index.html`. It takes a few seconds to sculpt everything.
 | J or Space | Attack (Sage: Glue Bomb, Phoenix: Arcane Bolt) |
 | S, or 1 / 2 | Switch hero |
 | C | Close-up / fight view |
-| G | Graphics High / Low (try Low if it's choppy) |
+| G | Graphics Auto / High / Low. Auto lowers the detail by itself if your computer can't keep up. |
 | Drag, scroll | Look around, zoom |
 
 There are on-screen buttons for phones and tablets.
