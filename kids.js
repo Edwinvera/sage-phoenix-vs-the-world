@@ -81,7 +81,7 @@ function addShoes(puppet, color, accent) {
 
 // ----- Part 2. Faces -----
 // Each face is a picture stuck to the front of the head. Changing the mood repaints it.
-//   blink 0 = open, 1 = shut.  mood "smile" or "shout"
+//   blink 0 = open, 1 = shut.  mood "smile", "shout" or "ouch"
 const FACE_AREA = { x: [-0.33, 0.33], y: [1.19, 1.71] };
 const FACE_PIXELS = [1024, 807];
 
@@ -112,7 +112,7 @@ class Face {
   }
   paint(mood, blink) {
     const c = this.picture.getContext("2d"), { look } = this;
-    const [W, H] = FACE_PIXELS, shout = mood === "shout";
+    const [W, H] = FACE_PIXELS, shout = mood === "shout", ouch = mood === "ouch";
     c.clearRect(0, 0, W, H);
     // Rosy cheeks
     for (const s of [-1, 1]) {
@@ -120,11 +120,11 @@ class Face {
       glow.addColorStop(0, look.blush); glow.addColorStop(1, look.blush.replace(/[\d.]+\)$/, "0)"));
       c.fillStyle = glow; c.fillRect(x - 100, y - 100, 200, 200);
     }
-    for (const s of [-1, 1]) this.paintEye(c, W / 2 + s * 184, 392, s, shout, blink);
+    for (const s of [-1, 1]) if (ouch) this.paintSquint(c, W / 2 + s * 184, 400, s); else this.paintEye(c, W / 2 + s * 184, 392, s, shout, blink);
     c.lineCap = c.lineJoin = "round";
     // Mouth
     c.strokeStyle = look.mouth; c.fillStyle = "#7c1f2b";
-    if (shout) {
+    if (shout || ouch) {
       c.lineWidth = 11; c.beginPath();
       c.moveTo(W / 2 - 88, 590); c.quadraticCurveTo(W / 2, 572, W / 2 + 88, 590);
       c.quadraticCurveTo(W / 2 + 70, 706, W / 2, 708); c.quadraticCurveTo(W / 2 - 70, 706, W / 2 - 88, 590);
@@ -139,6 +139,10 @@ class Face {
       c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 + 84, 572); c.quadraticCurveTo(W / 2 + 106, 578, W / 2 + 108, 598); c.stroke();
     }
   }
+  paintSquint(c, x, y, s) {               // > <
+    c.strokeStyle = this.look.lash; c.lineWidth = 24; c.lineCap = c.lineJoin = "round";
+    c.beginPath(); c.moveTo(x + s * 66, y - 62); c.lineTo(x - s * 56, y); c.lineTo(x + s * 66, y + 62); c.stroke();
+  }
   paintEye(c, x, y, s, shout, blink) {
     const { look } = this, w = look.eyeWidth, h = look.eyeHeight, open = 1 - blink;
     c.save(); c.translate(x, y);
@@ -147,7 +151,6 @@ class Face {
       c.save();
       c.beginPath(); c.ellipse(0, h * (1 - open) * 0.5, w, h * open, 0, 0, 7);
       c.fillStyle = "#fffdf8"; c.fill(); c.clip();
-      if (shout) { c.beginPath(); }
       // Iris: dark at the top, bright at the bottom
       const ix = -s * 10 + 8, iy = 6, color = c.createLinearGradient(0, iy - h * 0.7, 0, iy + h * 0.7);
       color.addColorStop(0, look.eyeDark); color.addColorStop(0.55, look.eye); color.addColorStop(1, look.eyeLight);
@@ -279,7 +282,7 @@ function buildSage() {
     eye: "#3fae6a", eyeDark: "#14532f", eyeLight: "#93eda9", lash: "#2a150c", brow: "#4a2715", browSize: 19,
     mouth: "#8a3030", blush: "rgba(255, 110, 100, 0.42)", eyeWidth: 96, eyeHeight: 126, lashes: true
   });
-  return { puppet, face, idle: sageIdle, run: step => runPose(step, "sage"), attack: "glueBomb", update() {} };
+  return { puppet, face, idle: sageIdle, run: step => runPose(step, "sage"), poses: SAGE_POSES, update() {} };
 }
 
 
@@ -403,10 +406,11 @@ function buildPhoenix(scene) {
     mouth: "#8a3030", blush: "rgba(255, 110, 100, 0.36)", eyeWidth: 94, eyeHeight: 119, lashes: false
   });
   return {
-    puppet, face, extras: [cape.mesh], idle: phoenixIdle, run: step => runPose(step, "phoenix"), attack: "arcaneBolt",
-    update(dt, fighter) {
-      this.spin = (this.spin || 0) + dt * (fighter.attackTime >= 0 ? 16 : 1.4);
-      const charge = fighter.attackTime >= 0 ? Math.sin(Math.min(1, fighter.attackTime / 0.5) * Math.PI) : 0;
+    puppet, face, extras: [cape.mesh], idle: phoenixIdle, run: step => runPose(step, "phoenix"), poses: PHOENIX_POSES,
+    // power goes from 0 to 1 while he attacks or charges
+    update(dt, power) {
+      this.spin = (this.spin || 0) + dt * (1.4 + power * 15);
+      const charge = this.power = (this.power || 0) + (power - (this.power || 0)) * Math.min(1, dt * 14);
       ring.quaternion.copy(flat).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), this.spin));
       ring.scale.setScalar(1 + charge * 0.75);
       glow.emissiveIntensity = 1.5 + charge * 2.2;

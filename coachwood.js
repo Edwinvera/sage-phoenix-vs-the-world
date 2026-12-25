@@ -6,10 +6,7 @@
 // Everything here is matte and low on triangles, to stay fast on older laptops.
 // =====================================================================
 
-const STAGE_HALF_WIDTH = 7.6;     // how far left and right you can walk
-const FLOATING_PLATFORMS = [{ x: -4.1, y: 2.5 }, { x: 4.1, y: 2.5 }, { x: 0, y: 4.7 }];
-
-function floorHeight(x) { return Math.abs(x) <= STAGE_HALF_WIDTH + 0.3 ? 0 : null; }
+const FLOATING_PLATFORMS = STAGE.platforms;   // where they are is a rule, so it's in fight.js
 
 function seededRandom(seed) {   // the same "random" garden every time
   return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };

@@ -11,7 +11,8 @@ const between = (a, b) => a + Math.random() * (b - a);
 
 class Effects {
   constructor(scene) {
-    this.scene = scene; this.bits = []; this.shots = []; this.splats = [];
+    this.scene = scene; this.bits = []; this.shots = []; this.splats = []; this.shows = [];
+    this.ringShape = new THREE.RingGeometry(0.86, 1, 48);
     // Two shapes of bits, each drawn all at once so hundreds stay fast
     const star = new THREE.Shape();
     for (let i = 0; i < 8; i++) {
@@ -63,58 +64,109 @@ class Effects {
   runDust(at, facing) {
     for (let i = 0; i < 4; i++) this.addBit("puff", at, V(-facing * between(0.3, 1.5), between(0.1, 0.7), between(-0.5, 0.5)), DUST, between(0.035, 0.075), between(0.25, 0.4), 0.3);
   }
-  throwGlue(at, facing) {
-    const mesh = new THREE.Mesh(this.bombShape, this.glueMaterial);
-    mesh.castShadow = true; mesh.position.copy(at); this.scene.add(mesh);
-    this.shots.push({ type: "glue", mesh, speed: V(facing * 9.5, 3.2, 0), age: 0, trail: 0 });
-    this.burst("star", at, 8, 2, GLITTER, 0.05, 0.4, 3);
+  ringDust(at, power = 1) {              // landing and jumping
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; this.addBit("puff", at, V(Math.cos(a) * 2.2 * power, between(0.1, 0.5), Math.sin(a) * 1.2 * power), DUST, between(0.05, 0.09), 0.35, 0.2); }
   }
-  throwBolt(at, facing) {
-    const mesh = new THREE.Group();
-    const core = new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff0b8").multiplyScalar(1.5) }));
-    core.scale.set(1.5, 1, 1);
-    const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa726").multiplyScalar(1.6) });
-    const hoops = [0.26, 0.19].map(r => new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 8, 48), gold));
-    hoops.forEach((hoop, i) => { hoop.rotation.y = Math.PI / 2; hoop.position.x = facing * (i ? -0.16 : 0.03); });
-    mesh.add(core, ...hoops, this.makeGlow("#ff8c1a", 1.25));
-    mesh.position.copy(at); this.scene.add(mesh);
-    this.shots.push({ type: "bolt", mesh, hoops, speed: V(facing * 12, 0, 0), age: 0, trail: 0 });
-    this.burst("star", at, 16, 3.2, MAGIC, 0.06, 0.45, 0);
+
+  // ----- Impacts -----
+  // power: 0 = a tap, 1 = huge
+  hit(at, power, colors) {
+    this.flash(at, 0.9 + power * 2.2, "#fff4c8", 0.12 + power * 0.08);
+    this.burst("star", at, Math.round(8 + power * 26), 4 + power * 8, colors, 0.07 + power * 0.06, 0.35 + power * 0.25, 4);
+    if (power > 0.35) this.shockwave(at, 1.2 + power * 2, "#ffffff");
   }
-  // floorAt(x) says how high the ground is, or null past the edge
-  update(dt, floorAt) {
-    this.shots = this.shots.filter(shot => {
-      shot.age += dt; shot.trail += dt;
-      const at = shot.mesh.position;
-      at.addScaledVector(shot.speed, dt);
-      let done = shot.age > (shot.type === "bolt" ? 0.75 : 3) || at.y < -8;
-      if (shot.type === "glue") {
-        shot.speed.y -= 13 * dt;
-        shot.mesh.rotation.z -= dt * 9 * Math.sign(shot.speed.x); shot.mesh.rotation.x += dt * 4;
-        const floor = floorAt(at.x);
-        if (floor !== null && at.y < floor + 0.1 && at.y > floor - 0.6) { done = true; this.splat(V(at.x, floor, at.z)); }
-      } else {
-        shot.hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 24 + i * 2) * 0.12));
-        if (done) this.burst("star", at, 26, 3.6, MAGIC, 0.075, 0.5, 0);
+  flash(at, size, color, life) {
+    const glow = this.makeGlow(color, size);
+    glow.position.copy(at); glow.position.z += 0.5; this.scene.add(glow);
+    this.shows.push({ mesh: glow, age: 0, life, draw: (m, t) => { m.scale.setScalar(size * (0.5 + t * 0.7)); m.material.opacity = 1 - t; } });
+  }
+  shockwave(at, size, color) {
+    const mesh = new THREE.Mesh(this.ringShape, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.position.copy(at); mesh.position.z += 0.45; this.scene.add(mesh);
+    this.shows.push({ mesh, age: 0, life: 0.3, draw: (m, t) => { m.scale.setScalar(0.2 + size * (1 - (1 - t) ** 3)); m.material.opacity = 0.75 * (1 - t); } });
+  }
+  // The streak behind a punch or kick. It follows the fighter.
+  swoosh(group, [x, y, size, from, to], facing, color, strength) {
+    const parts = 28, spots = [], fades = [], order = [];
+    for (let i = 0; i <= parts; i++) {
+      const t = i / parts, a = (from + (to - from) * t) * Math.PI / 180, thick = Math.sin(t * Math.PI * 0.85 + 0.15) * 0.46;
+      for (const r of [size, size * (1 - thick)]) { spots.push(Math.cos(a) * r * facing, Math.sin(a) * r, 0); fades.push(1, 1, 1, r === size ? 0.25 + 0.75 * t : 0); }
+      if (i < parts) order.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
+    shape.setAttribute("color", new THREE.Float32BufferAttribute(fades, 4));
+    shape.setIndex(order);
+    const mesh = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.position.set(x * facing, y, 0.3); group.add(mesh);
+    this.shows.push({ mesh, age: 0, life: 0.24, shape, draw: (m, t) => { m.material.opacity = 1 - t * t * t; m.scale.setScalar((1 + strength * 0.2) * (0.92 + t * 0.12)); } });
+  }
+  // The big blast when someone flies off the screen
+  outBlast(at, colors) {
+    const inward = V(-at.x, 2 - at.y, 0).normalize();
+    for (let i = 0; i < 90; i++) {
+      const away = inward.clone().multiplyScalar(between(6, 26)).add(V(between(-3, 3), between(-3, 3), between(-2, 2)));
+      this.addBit("star", at, away, colors, between(0.12, 0.32), between(0.5, 1.1), 0);
+    }
+    this.flash(at, 9, colors[0], 0.35); this.shockwave(at, 5, colors[0]); this.shockwave(at, 8, "#ffffff");
+  }
+
+  // ----- Glue bombs and bolts -----
+  // The rules (fight.js) move them. This only dresses them up.
+  addShot(shot) {
+    const facing = Math.sign(shot.vx);
+    let mesh, hoops = [];
+    if (shot.type === "glueBomb") {
+      mesh = new THREE.Mesh(this.bombShape, this.glueMaterial); mesh.castShadow = true;
+    } else {
+      mesh = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), new THREE.MeshBasicMaterial({ color: new THREE.Color("#fff0b8").multiplyScalar(1.5) }));
+      core.scale.set(1.5, 1, 1);
+      const gold = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa726").multiplyScalar(1.6) });
+      hoops = [0.26, 0.19].map(r => new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 8, 32), gold));
+      hoops.forEach((hoop, i) => { hoop.rotation.y = Math.PI / 2; hoop.position.x = facing * (i ? -0.16 : 0.03); });
+      mesh.add(core, ...hoops, this.makeGlow("#ff8c1a", 1.25));
+    }
+    mesh.position.set(shot.x, shot.y, 0); this.scene.add(mesh);
+    this.shots.push({ shot, mesh, hoops, trail: 0 });
+    this.burst("star", mesh.position, 12, 3, shot.type === "glueBomb" ? GLITTER : MAGIC, 0.055, 0.42, 1);
+  }
+  update(dt) {
+    this.shots = this.shots.filter(seen => {
+      const { shot, mesh, hoops } = seen, glue = shot.type === "glueBomb", at = mesh.position;
+      at.set(shot.x, shot.y, 0);
+      if (glue) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
+      hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));
+      seen.trail += dt;
+      while (seen.trail > 0.02) {
+        seen.trail -= 0.02;
+        this.addBit("star", at.clone().add(V(between(-0.08, 0.08), between(-0.1, 0.1), between(-0.1, 0.1))), V(shot.vx * 0.12, 0, 0), glue ? GLITTER : MAGIC, between(0.03, 0.075), 0.4, 1);
       }
-      while (shot.trail > 0.014) {
-        shot.trail -= 0.014;
-        const spot = at.clone().add(V(between(-0.08, 0.08), between(-0.1, 0.1), between(-0.1, 0.1)));
-        this.addBit("star", spot, shot.speed.clone().multiplyScalar(0.12), shot.type === "bolt" ? MAGIC : GLITTER, between(0.03, 0.075), 0.4, 1);
-      }
-      if (done) this.scene.remove(shot.mesh);
-      return !done;
+      if (!shot.done) return true;
+      if (shot.done === "floor") this.splat(at.clone());
+      else this.burst("star", at, 24, 3.6, glue ? GLITTER : MAGIC, 0.075, 0.5, 2);
+      this.scene.remove(mesh);
+      return false;
+    });
+    this.shows = this.shows.filter(show => {
+      show.age += dt;
+      if (show.age < show.life) { show.draw(show.mesh, show.age / show.life); return true; }
+      show.mesh.removeFromParent(); show.mesh.material.dispose(); if (show.shape) show.shape.dispose();
+      return false;
     });
     this.splats = this.splats.filter(splat => {
       splat.age += dt;
       const grow = Math.min(1, splat.age / 0.16), bounce = 1 + Math.sin(Math.min(1, splat.age / 0.45) * Math.PI) * 0.18 * grow;
-      const shrink = Math.min(1, Math.max(0, (2.6 - splat.age) / 0.4));
+      const shrink = Math.min(1, Math.max(0, (1.6 - splat.age) / 0.4));
       splat.mesh.scale.set(grow * bounce * shrink + 0.001, (2.2 - 1.2 * grow) * shrink + 0.001, grow * bounce * shrink + 0.001);
-      if (Math.random() < dt * 12) this.addBit("star", splat.mesh.position.clone().add(V(between(-0.5, 0.5), 0.1, between(-0.3, 0.3))), V(0, 0.5, 0), GLITTER, 0.045, 0.6, 0);
-      if (splat.age > 2.6) this.scene.remove(splat.mesh);
-      return splat.age <= 2.6;
+      if (splat.age > 1.6) this.scene.remove(splat.mesh);
+      return splat.age <= 1.6;
     });
     this.drawBits(dt);
+  }
+  clear() {
+    for (const thing of [...this.shots, ...this.splats, ...this.shows]) thing.mesh.removeFromParent();
+    this.shots = []; this.splats = []; this.shows = []; this.bits = [];
   }
   splat(at) {
     const mesh = new THREE.Mesh(this.splatShape, this.glueMaterial);

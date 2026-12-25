@@ -1,0 +1,460 @@
+// =====================================================================
+// fight.js: THE RULES
+// Who's where, who hit whom, how far they fly. Nothing here draws or makes
+// a sound: it just adds to match.events, and main.js shows them. That means
+// a computer can play thousands of matches with no screen to test it.
+//   Part 1. Numbers to play with      Part 4. Hitting and flying
+//   Part 2. The moves                 Part 5. The match
+//   Part 3. One fighter's step
+// Time is counted in frames (60 = 1 second). Distance: a kid is 2 tall.
+// Speeds are per second. x = right, y = up. y is where their feet are.
+// =====================================================================
+
+
+// ----- Part 1. Numbers to play with -----
+const FRAME = 1 / 60;
+const GRAVITY = 34, FALL_SPEED = 14, FAST_FALL_SPEED = 21;
+const JUMP_SPEED = 14.4, SHORT_HOP_SPEED = 9.8;    // tap jump for a short hop, hold for a full one
+const GROUND_ACCEL = 60, AIR_ACCEL = 27, STOPPING = 46;
+const LAUNCH_SLOWDOWN = 24;     // how quickly a knocked-away fighter slows down
+const STUN_PER_SPEED = 1.3;     // frames you can't move, for each bit of launch speed
+const TUMBLE_SPEED = 16;        // launched faster than this = spinning through the air
+const CHARGE_FRAMES = 60;       // hold attack this long for full power
+const SHIELD_FULL = 50, SHIELD_DRAIN = 0.16, SHIELD_HEAL = 0.1;
+const BUFFER = 7;               // press a button this early and it still counts
+const LIVES = 3;
+
+const STAGE = {
+  half: 7.9,                                                      // the edges you can grab
+  platforms: [{ x: -4.1, y: 2.5 }, { x: 4.1, y: 2.5 }, { x: 0, y: 4.7 }], platformHalf: 1.6,
+  blast: { side: 15.5, top: 13.5, bottom: -9 }                    // fly past here and you're out
+};
+
+const KINDS = {
+  //        run speed   air speed   heavier = flies less   power = hits harder
+  sage:    { name: "Sage",    run: 7.2, air: 5.9, weight: 1.0,  power: 1.05, doubleJump: 15.0, hover: 0,  special: "glueBomb" },
+  phoenix: { name: "Phoenix", run: 6.3, air: 5.3, weight: 1.02, power: 0.98, doubleJump: 13.2, hover: 45, special: "arcaneBolt" }
+};
+
+
+// ----- Part 2. The moves -----
+//   length    frames until you can move again
+//   hits      from/to = the frames it can hurt. x, y, r = a circle in front of your feet.
+//   damage    % added.  base + grow = launch speed at 0% and how much each 100% adds
+//   angle     0 = straight ahead, 90 = straight up, -90 = straight down
+//   charge    hold the button at this frame to power it up. full = the numbers at full charge.
+//   next      press attack again for the next move in the combo
+//   both      sends people away from you on either side
+const MOVES = {
+  jab1:  { length: 17, next: "jab2", nextAt: 8,  hits: [{ from: 4, to: 7, x: 0.95, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
+  jab2:  { length: 18, next: "jab3", nextAt: 9,  hits: [{ from: 4, to: 7, x: 0.98, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
+  jab3:  { length: 29, hits: [{ from: 6, to: 10, x: 1.08, y: 0.95, r: 0.5 }], damage: 5, base: 9, grow: 11, angle: 40 },
+  side:  { length: 34, charge: 7, hits: [{ from: 10, to: 15, x: 1.15, y: 1.0, r: 0.55 }], damage: 9, base: 9, grow: 16, angle: 38,
+           full: { damage: 19, base: 12, grow: 29 } },
+  up:    { length: 32, charge: 5, hits: [{ from: 8, to: 14, x: 0.1, y: 2.2, r: 0.68 }, { from: 8, to: 11, x: 0.65, y: 1.4, r: 0.45 }], damage: 8, base: 11, grow: 16, angle: 87,
+           full: { damage: 17, base: 13, grow: 28 } },
+  down:  { length: 31, charge: 4, both: true, hits: [{ from: 7, to: 15, x: 0.85, y: 0.35, r: 0.45 }, { from: 7, to: 15, x: -0.85, y: 0.35, r: 0.45 }], damage: 7, base: 9, grow: 12, angle: 30,
+           full: { damage: 15, base: 12, grow: 24 } },
+  airNeutral: { length: 34, air: true, both: true, hits: [{ from: 5, to: 18, x: 0, y: 0.95, r: 0.85 }], damage: 7, base: 7, grow: 12, angle: 45 },
+  airSide:    { length: 35, air: true, hits: [{ from: 8, to: 13, x: 0.95, y: 1.0, r: 0.55 }], damage: 10, base: 8, grow: 18, angle: 38 },
+  airUp:      { length: 30, air: true, hits: [{ from: 5, to: 12, x: 0.05, y: 2.0, r: 0.65 }], damage: 8, base: 8.5, grow: 16, angle: 84 },
+  airDown:    { length: 40, air: true, hits: [{ from: 11, to: 19, x: 0.05, y: 0.0, r: 0.52 }], damage: 11, base: 8, grow: 16, angle: -78 },
+  glueBomb:   { length: 37, shoot: 14 },
+  arcaneBolt: { length: 42, shoot: 15 }
+};
+const SHOTS = {
+  glueBomb:   { vx: 9.5, vy: 3.4, fall: 13, r: 0.24, life: 180, damage: 6, base: 5, grow: 5, angle: 55 },
+  arcaneBolt: { vx: 12,  vy: 0,   fall: 0,  r: 0.26, life: 45,  damage: 6, base: 5.5, grow: 5, angle: 30 }
+};
+const INPUTS = ["left", "right", "up", "down", "jump", "attack", "special", "shield"];
+const limit = (v, low, high) => Math.min(high, Math.max(low, v));
+const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goal, v - by);
+
+
+// ----- Part 3. One fighter -----
+// state is what they're busy doing:
+//   free, squat (about to jump), attack, land, shield, roll, spotDodge, airDodge,
+//   hurt, down (knocked flat), dizzy (shield broke), ledge, climb, gone (out), entry (coming back)
+class Fighter {
+  constructor(match, index, kind, x, facing) {
+    Object.assign(this, { match, index, kind, stats: KINDS[kind], x, y: 0, facing, lives: LIVES, percent: 0, kos: 0, falls: 0 });
+    this.reset();
+  }
+  reset() {
+    Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, grounded: this.y === 0, platform: null, state: "free", time: 0, move: null, moveTime: 0,
+      charge: 0, freeze: 0, stun: 0, safe: 0, shield: SHIELD_FULL, airJump: true, airDodges: 1, hoverLeft: this.stats.hover, hovering: false,
+      ledgeWait: 0, dropThrough: 0, downHeld: 0, fastFall: false, already: [], tumbling: false, flips: 0, rollWay: 0, side: 1, cheering: false });
+    this.last = this.last || {}; this.buffer = {};
+  }
+  go(state) { this.state = state; this.time = 0; if (state !== "attack") this.move = null; }
+  tell(type, more) { this.match.events.push(Object.assign({ type, who: this.index, x: this.x, y: this.y }, more)); }
+  pressed(button) { if (this.buffer[button] > 0) { this.buffer[button] = 0; return true; } return false; }
+
+  step(input) {
+    for (const button of INPUTS) {
+      if (input[button] && !this.last[button]) this.buffer[button] = BUFFER;
+      else if (this.buffer[button] > 0 && !this.freeze) this.buffer[button]--;
+      this.last[button] = !!input[button];
+    }
+    if (this.freeze > 0) { this.freeze--; return; }     // that crunchy pause when a hit lands
+    this.time++;
+    if (this.safe > 0) this.safe--;
+    if (this.ledgeWait > 0) this.ledgeWait--;
+    if (this.dropThrough > 0) this.dropThrough--;
+    if (this.state !== "shield") this.shield = Math.min(SHIELD_FULL, this.shield + SHIELD_HEAL);
+    this.downHeld = input.down ? this.downHeld + 1 : 0;
+    this.hovering = false;
+    const way = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    this["do_" + this.state](input, way);
+    if (!["gone", "entry", "ledge", "climb"].includes(this.state)) this.travel(input);
+  }
+
+  // ----- What each state does -----
+  do_free(input, way) {
+    if (this.grounded) {
+      if (way) this.facing = way;
+      this.vx = toward(this.vx, way * this.stats.run, (way ? GROUND_ACCEL : STOPPING) * FRAME);
+      if (this.pressed("special")) return this.startMove(this.stats.special);
+      if (this.pressed("attack")) return this.startMove(input.up ? "up" : input.down ? "down" : way ? "side" : "jab1");
+      if (input.shield && this.shield > 8) return this.go("shield");
+      if (this.wantsJump()) return this.go("squat");
+      if (this.platform && this.downHeld > 6) { this.dropThrough = 14; this.grounded = false; this.platform = null; this.vy = -2; }
+    } else {
+      this.drift(way);
+      if (this.pressed("special")) { if (way) this.facing = way; return this.startMove(this.stats.special); }
+      if (this.pressed("attack")) {
+        if (way) this.facing = way;
+        return this.startMove(input.up ? "airUp" : input.down ? "airDown" : way ? "airSide" : "airNeutral");
+      }
+      if (this.pressed("shield") && this.airDodges > 0) {
+        this.airDodges--; this.vx = way * 8.5; this.vy = input.up ? 7.5 : input.down ? -7 : 1.5; this.fastFall = false;
+        this.tell("dodge"); return this.go("airDodge");
+      }
+      if (this.airJump && this.wantsJump()) {
+        this.airJump = false; this.vy = this.stats.doubleJump; this.fastFall = false; this.flips++;
+        this.vx = way ? way * this.stats.air : this.vx * 0.5; if (way) this.facing = way;
+        this.buffer.up = this.buffer.jump = 0;
+        this.tell("doubleJump");
+      }
+      // Phoenix levitates: keep holding jump on the way down
+      if (this.hoverLeft > 0 && !this.airJump && this.vy < 0.5 && (input.jump || input.up)) {
+        this.hoverLeft--; this.hovering = true; this.vy = Math.max(this.vy, -0.4) + GRAVITY * FRAME; this.fastFall = false;
+      }
+      if (input.down && this.downHeld === 1 && this.vy < 3) this.fastFall = true;
+      this.tryLedge(input);
+    }
+  }
+  wantsJump() { const jump = this.pressed("jump"), up = this.pressed("up"); return jump || up; }
+  drift(way, amount = 1) {
+    if (way) this.vx = toward(this.vx, way * this.stats.air, AIR_ACCEL * amount * FRAME);
+    else this.vx = toward(this.vx, 0, 7 * FRAME);
+  }
+  do_squat(input, way) {
+    // Up jumps, but up + attack together should be the up attack
+    if (input.up && this.pressed("attack")) return this.startMove("up");
+    this.vx = toward(this.vx, way * this.stats.run, 20 * FRAME);
+    if (this.time < 4) return;
+    this.grounded = false; this.platform = null;
+    this.vy = input.jump || input.up ? JUMP_SPEED : SHORT_HOP_SPEED;
+    this.vx = limit(this.vx, -this.stats.air, this.stats.air);
+    this.tell("jump"); this.go("free");
+  }
+  startMove(name) {
+    this.go("attack"); this.move = name; this.moveTime = 0; this.charge = 0; this.already = [];
+    this.tell("swing", { move: name });
+  }
+  do_attack(input, way) {
+    const move = MOVES[this.move];
+    if (this.grounded) this.vx = toward(this.vx, 0, 34 * FRAME); else this.drift(way, 0.75);
+    if (move.charge && this.moveTime === move.charge && input.attack && this.charge < CHARGE_FRAMES) {
+      this.charge++;
+      if (this.charge === 14) this.tell("charging");
+      return;
+    }
+    this.moveTime++;
+    if (move.charge && this.moveTime === move.charge + 1 && this.charge > 6) this.vx += this.facing * (this.move === "side" ? 4 : 0);
+    if (move.shoot === this.moveTime) this.match.shoot(this);
+    if (move.next && this.moveTime >= move.nextAt && this.pressed("attack")) {
+      if (way && way !== this.facing) this.facing = way;
+      this.startMove(move.next); this.vx = this.facing * 2.6; return;
+    }
+    if (this.moveTime >= move.length) this.go("free");
+  }
+  do_land(input) { this.vx = toward(this.vx, 0, STOPPING * FRAME); if (this.time >= this.landing) this.go("free"); }
+  do_shield(input, way) {
+    this.vx = toward(this.vx, 0, STOPPING * FRAME);
+    this.shield -= SHIELD_DRAIN;
+    if (this.shield <= 0) return this.breakShield();
+    if (this.stun > 0) { this.stun--; return; }        // still shaking from a blocked hit
+    if (this.pressed("left") || this.pressed("right")) { this.rollWay = way || this.facing; this.tell("dodge"); return this.go("roll"); }
+    if (this.pressed("down")) { this.tell("dodge"); return this.go("spotDodge"); }
+    if (this.wantsJump()) return this.go("squat");
+    if (!input.shield && this.time > 5) this.go("free");
+  }
+  breakShield() { this.shield = SHIELD_FULL * 0.6; this.vx = 0; this.stun = 0; this.tell("shieldBreak"); this.go("dizzy"); }
+  do_dizzy() { this.vx = toward(this.vx, 0, STOPPING * FRAME); if (this.time > 140) this.go("free"); }
+  do_roll() {
+    this.vx = this.rollWay * (this.time < 20 ? 9 : 2);
+    if (this.time === 3) this.safe = Math.max(this.safe, 16);
+    if (this.time >= 28) { this.facing = -this.rollWay; this.vx = 0; this.go("free"); }
+  }
+  do_spotDodge() {
+    this.vx = 0;
+    if (this.time === 3) this.safe = Math.max(this.safe, 16);
+    if (this.time >= 25) this.go("free");
+  }
+  do_airDodge() {
+    this.vx *= 0.94;
+    if (this.time === 2) this.safe = Math.max(this.safe, 20);
+    if (this.time >= 32) this.go("free");
+  }
+  do_hurt(input, way) {
+    this.vx = toward(this.vx, way * 3.2, 9 * FRAME);   // lean away from danger a little
+    if (--this.stun > 0) return;
+    this.stun = 0; this.go("free");
+  }
+  do_down(input, way) {
+    this.vx = toward(this.vx, 0, 22 * FRAME);
+    if (this.time > 16 && (way || input.up || input.jump || input.attack || input.shield || this.time > 50)) {
+      this.tumbling = false; this.safe = Math.max(this.safe, 18);
+      if (way) { this.rollWay = way; return this.go("roll"); }
+      this.landing = 10; this.go("land");
+    }
+  }
+
+  // ----- Ledges -----
+  tryLedge(input) {
+    if (this.vy > 0 || this.ledgeWait > 0 || input.down) return;
+    const side = Math.sign(this.x), out = Math.abs(this.x) - STAGE.half;
+    if (out < 0 || out > 0.95 || this.y > -0.5 || this.y < -2.3) return;
+    if (this.match.fighters.some(f => f !== this && ["ledge", "climb"].includes(f.state) && f.side === side)) return;
+    this.side = side; this.facing = -side; this.vx = this.vy = this.kx = this.ky = 0;
+    this.x = side * (STAGE.half + 0.46); this.y = -1.5;
+    this.safe = Math.max(this.safe, 30); this.airJump = true; this.airDodges = 1; this.hoverLeft = this.stats.hover; this.fastFall = false;
+    this.buffer = {};
+    this.tell("ledge"); this.go("ledge");
+  }
+  do_ledge(input, way) {
+    if (this.time < 8) return;
+    if (this.pressed("jump")) { this.ledgeWait = 25; this.vy = JUMP_SPEED * 1.05; this.vx = -this.side * 1.5; this.tell("jump"); return this.go("free"); }
+    if (this.pressed("up") || this.pressed("attack") || this.pressed("shield") || (way === -this.side && this.time > 12)) {
+      this.safe = Math.max(this.safe, 22); return this.go("climb");
+    }
+    if (this.pressed("down") || way === this.side || this.time > 240) { this.ledgeWait = 35; this.vy = -1; this.go("free"); }
+  }
+  do_climb() {
+    const t = Math.min(1, this.time / 20), edge = this.side * STAGE.half;
+    this.y = -1.5 + 1.5 * Math.min(1, t * 1.5);
+    this.x = this.side * (STAGE.half + 0.46) + (edge - this.side * 0.75 - this.side * (STAGE.half + 0.46)) * Math.max(0, t * 1.6 - 0.6);
+    if (t >= 1) { this.y = 0; this.grounded = true; this.platform = null; this.go("free"); }
+  }
+
+  // ----- Out, and coming back -----
+  do_gone() {
+    if (this.time < 75 || (this.lives <= 0 && !this.match.endless)) return;
+    const kept = { percent: 0, x: this.index ? 2 : -2, y: 7.2 };
+    Object.assign(this, kept); this.reset(); this.grounded = false; this.facing = this.index ? -1 : 1;
+    this.go("entry"); this.safe = 260; this.tell("return");
+  }
+  do_entry(input) {
+    this.y = 7.2 - Math.min(1, this.time / 40) * 0.6;
+    if (this.time > 40 && (INPUTS.some(b => input[b]) || this.time > 170)) { this.safe = 100; this.vy = 0; this.go("free"); }
+  }
+
+  // ----- Moving, landing and bumping into the island -----
+  travel(input) {
+    if (!this.grounded) {
+      const falling = this.fastFall ? FAST_FALL_SPEED : FALL_SPEED;
+      const pull = this.state === "hurt" ? 24 : this.state === "airDodge" ? 14 : GRAVITY;
+      this.vy = Math.max(this.vy - pull * FRAME, -falling);
+      if (this.fastFall && this.vy < 0) this.vy = -FAST_FALL_SPEED;
+    }
+    const launch = Math.hypot(this.kx, this.ky);
+    if (launch > 0) {
+      const slower = Math.max(0, launch - LAUNCH_SLOWDOWN * (this.grounded ? 2 : 1) * FRAME) / launch;
+      this.kx *= slower; this.ky *= slower;
+    }
+    const oldY = this.y, oldX = this.x;
+    this.x += (this.vx + this.kx) * FRAME;
+    if (this.grounded) {
+      // Careful moves stop at the edge. Running and getting hit don't.
+      const middle = this.platform ? this.platform.x : 0, half = this.platform ? STAGE.platformHalf : STAGE.half;
+      if (Math.abs(this.x - middle) > half) {
+        if (["free", "hurt", "squat"].includes(this.state)) { this.grounded = false; this.platform = null; this.vy = 0; if (this.state === "squat") this.go("free"); }
+        else { this.x = limit(this.x, middle - half, middle + half); this.vx = this.kx = 0; }
+      }
+      return;
+    }
+    this.y += (this.vy + this.ky) * FRAME;
+    if (this.vy + this.ky <= 0) {
+      if (oldY >= 0 && this.y <= 0 && Math.abs(this.x) <= STAGE.half) return this.touchDown(0, null);
+      if (!this.dropThrough && !(this.fastFall && input.down)) for (const p of STAGE.platforms)
+        if (oldY >= p.y && this.y <= p.y && Math.abs(this.x - p.x) <= STAGE.platformHalf) return this.touchDown(p.y, p);
+    }
+    this.bumpIsland(oldX);
+  }
+  touchDown(height, platform) {
+    const speed = -(this.vy + this.ky);
+    this.y = height; this.platform = platform; this.grounded = true;
+    this.vy = this.ky = 0; this.airJump = true; this.airDodges = 1; this.hoverLeft = this.stats.hover; this.fastFall = false;
+    this.tell("land", { speed });
+    if (this.state === "hurt") {
+      if (this.tumbling) { this.kx *= 0.6; this.stun = 0; this.go("down"); }
+      return;
+    }
+    if (this.state === "attack") {
+      if (!MOVES[this.move].air) return;             // specials keep going
+      this.landing = this.moveTime > 24 ? 5 : 11; this.go("land"); return;
+    }
+    if (this.state === "airDodge") { this.landing = 12; this.go("land"); return; }
+    if (this.state === "free") { this.landing = 2; if (speed > 13) this.go("land"); }
+  }
+  bumpIsland() {
+    // The island gets narrower toward the bottom, like the picture
+    const head = this.y + 1.6;
+    if (this.y >= -0.05 || head < -4.4) return;
+    const halfAt = y => y > -1.2 ? STAGE.half : y > -3.2 ? STAGE.half - (-1.2 - y) * 1.35 : 5.2 - (-3.2 - y) * 4.2;
+    const spot = Math.min(head, 0), wall = halfAt(spot) + 0.38, x = Math.abs(this.x);
+    if (x >= wall) return;
+    if (wall - x < 0.7) { this.x = Math.sign(this.x || 1) * wall; this.vx = 0; this.kx *= -0.4; return; }
+    let ceiling = -4.4;                              // bonk! find the bottom of the island above them
+    while (ceiling < -1.2 && halfAt(ceiling) < x) ceiling += 0.1;
+    this.y = Math.min(this.y, ceiling - 1.6); this.vy = Math.min(this.vy, 0); this.ky = Math.min(this.ky, 0);
+  }
+}
+
+
+// ----- Part 4. Hitting and flying -----
+// Is a circle touching a kid? (A kid is a tall pill shape.)
+function touches(x, y, r, target) {
+  const low = target.state === "down" ? 0.3 : 0.4, high = target.state === "down" ? 0.4 : 1.55;
+  const dx = x - target.x, dy = y - limit(y, target.y + low, target.y + high);
+  return dx * dx + dy * dy < (r + 0.4) ** 2;
+}
+function takeHit(match, attacker, target, hit, way, spot) {
+  if (target.safe > 0 || target.state === "gone") return false;
+  const pause = Math.round(4 + hit.damage * 0.45);
+  if (target.state === "shield") {
+    target.shield -= hit.damage * 1.15; target.freeze = pause; target.stun = Math.round(2 + hit.damage * 0.7);
+    target.kx = way * (2 + hit.damage * 0.35);
+    target.tell("block", { x: spot.x, y: spot.y, damage: hit.damage });
+    if (target.shield <= 0) target.breakShield();
+    return pause;
+  }
+  target.percent = Math.min(999, target.percent + hit.damage);
+  const speed = (hit.base + hit.grow * target.percent / 100) / target.stats.weight;
+  let angle = hit.angle;
+  if (angle < 0 && target.grounded) angle = 70;      // can't be knocked down through the floor, so bounce
+  const a = angle * Math.PI / 180;
+  target.vx = target.vy = 0;
+  target.kx = Math.cos(a) * speed * way; target.ky = Math.sin(a) * speed;
+  target.tumbling = speed > TUMBLE_SPEED;
+  target.facing = -way; target.freeze = pause; target.fastFall = false; target.hovering = false;
+  target.stun = Math.round(4 + speed * STUN_PER_SPEED);
+  if (target.ky > 0.5) { target.grounded = false; target.platform = null; }
+  target.lastHitBy = attacker.index;
+  target.go("hurt");
+  target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed, way });
+  return pause;
+}
+// A move's numbers, with charging and strength mixed in
+function moveStrength(fighter) {
+  const move = MOVES[fighter.move], c = move.full ? fighter.charge / CHARGE_FRAMES : 0, power = fighter.stats.power;
+  const mix = key => move[key] + (move.full ? (move.full[key] - move[key]) * c : 0);
+  return { damage: Math.round(mix("damage") * power * 10) / 10, base: mix("base"), grow: mix("grow") * power, angle: move.angle };
+}
+
+
+// ----- Part 5. The match -----
+class Match {
+  // kinds: like ["sage", "phoenix"].  endless = practice, nobody runs out of lives
+  constructor(kinds, options = {}) {
+    this.events = []; this.shots = []; this.time = 0; this.winner = null; this.endless = !!options.endless;
+    this.countdown = options.countdown || 0;
+    this.fighters = kinds.map((kind, i) => new Fighter(this, i, kind, i ? 3 : -3, i ? -1 : 1));
+  }
+  // inputs: for each fighter, { left: true, attack: true, ... }
+  step(inputs) {
+    this.events.length = 0;
+    if (this.countdown > 0) { this.countdown--; if (this.countdown === 0) this.events.push({ type: "start" }); return; }
+    this.time++;
+    this.fighters.forEach((f, i) => f.step(this.winner === null ? inputs[i] || {} : {}));
+    this.moveShots();
+    this.checkHits();
+    this.keepApart();
+    for (const f of this.fighters) this.checkOut(f);
+  }
+  checkHits() {
+    const landed = [];      // collect first, so two kids can hit each other at the same moment
+    for (const f of this.fighters) {
+      if (f.state !== "attack" || f.freeze > 0) continue;
+      const move = MOVES[f.move];
+      for (const hit of move.hits || []) {
+        if (f.moveTime < hit.from || f.moveTime > hit.to) continue;
+        const x = f.x + hit.x * f.facing, y = f.y + hit.y;
+        for (const target of this.fighters) {
+          if (target === f || f.already.includes(target.index) || !touches(x, y, hit.r, target)) continue;
+          f.already.push(target.index);
+          const way = move.both ? Math.sign(target.x - f.x) || f.facing : f.facing;
+          landed.push([f, target, moveStrength(f), way, { x: (x + target.x) / 2, y: limit(y, target.y + 0.4, target.y + 1.6) }]);
+        }
+      }
+    }
+    for (const [f, target, hit, way, spot] of landed) {
+      const pause = takeHit(this, f, target, hit, way, spot);
+      if (pause && f.state === "attack") f.freeze = pause;
+    }
+  }
+  shoot(f) {
+    const type = f.move, s = SHOTS[type];
+    if (this.shots.some(shot => shot.owner === f.index)) { f.tell("fizzle"); return; }   // one at a time
+    const shot = { type, owner: f.index, x: f.x + f.facing * 0.75, y: f.y + 1.12, vx: s.vx * f.facing, vy: s.vy, age: 0, done: null };
+    this.shots.push(shot);
+    f.tell("shoot", { shot, move: type });
+  }
+  moveShots() {
+    for (const shot of this.shots) {
+      const s = SHOTS[shot.type], oldY = shot.y;
+      shot.age++; shot.vy -= s.fall * FRAME; shot.x += shot.vx * FRAME; shot.y += shot.vy * FRAME;
+      for (const target of this.fighters) {
+        if (target.index === shot.owner || !touches(shot.x, shot.y, s.r, target)) continue;
+        const owner = this.fighters[shot.owner];
+        if (takeHit(this, owner, target, { damage: s.damage, base: s.base, grow: s.grow, angle: s.angle }, Math.sign(shot.vx), shot)) shot.done = "hit";
+      }
+      if (shot.done) continue;
+      const floors = [{ x: 0, y: 0, half: STAGE.half }, ...STAGE.platforms.map(p => ({ x: p.x, y: p.y, half: STAGE.platformHalf }))];
+      for (const p of floors) if (shot.vy < 0 && oldY >= p.y + 0.1 && shot.y < p.y + 0.1 && Math.abs(shot.x - p.x) <= p.half) { shot.done = "floor"; shot.y = p.y; }
+      if (!shot.done && (shot.age > s.life || shot.y < STAGE.blast.bottom)) shot.done = "fizzle";
+    }
+    this.shots = this.shots.filter(shot => !shot.done);
+  }
+  keepApart() {             // two kids can't stand in the same spot
+    const [a, b] = this.fighters;
+    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down"].includes(f.state))) return;
+    const gap = b.x - a.x;
+    if (Math.abs(gap) > 0.75) return;
+    const push = (0.75 - Math.abs(gap)) * 0.12 * (Math.sign(gap) || 1);
+    for (const [f, way] of [[a, -1], [b, 1]]) {
+      const middle = f.platform ? f.platform.x : 0, half = f.platform ? STAGE.platformHalf : STAGE.half;
+      f.x = limit(f.x + way * push, middle - half, middle + half);
+    }
+  }
+  checkOut(f) {
+    const { side, top, bottom } = STAGE.blast;
+    if (f.state === "gone" || f.state === "entry") return;
+    // Flying off the top only counts if you were knocked there
+    if (Math.abs(f.x) < side && f.y > bottom && !(f.y > top && f.state === "hurt")) return;
+    f.falls++; f.lives--;
+    const other = this.fighters[1 - f.index];
+    if (other) other.kos++;
+    f.tell("out", { lives: f.lives, x: limit(f.x, -side, side), y: limit(f.y, bottom, top) });
+    f.vx = f.vy = f.kx = f.ky = 0; f.go("gone");
+    if (f.lives <= 0 && !this.endless && this.winner === null) {
+      this.winner = other.lives > 0 ? other.index : -1;   // -1 = a tie: both out at once
+      if (other.lives > 0) other.cheering = true;
+      this.events.push({ type: "win", who: this.winner });
+    }
+  }
+}
+
+if (typeof module !== "undefined") module.exports = { Match, MOVES, KINDS, STAGE, INPUTS, LIVES };
