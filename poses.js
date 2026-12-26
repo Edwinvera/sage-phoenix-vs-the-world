@@ -161,9 +161,46 @@ const PHOENIX_POSES = Object.assign({}, SHARED_POSES, {
   arcaneBolt: { keys: [[9, makePose({ hips: [-0.02, -0.11, -0.06], hipsTurn: [0.02, -0.5, 0], chestTurn: [0.02, -0.5, 0], headTurn: [0.04, 0.85, 0], handR: [-0.25, 0.88, -0.02], handL: [0.02, 0.96, 0.27], footL: [0.14, 0.115, 0.17], footR: [-0.16, 0.115, -0.20] })], [14, thrust], [27, null]] }
 });
 
+// ----- Uncle Poop: big slow swings and a lot of belly -----
+function poopIdle(time) {
+  const breath = Math.sin(time * 2.1), sway = Math.sin(time * 1.05);
+  return makePose({
+    hips: [sway * 0.03, -0.02 + breath * 0.012, 0], hipsTurn: [0, -0.1, sway * 0.03], chestTurn: [0.02 + breath * 0.02, -0.05, -sway * 0.05],
+    headTurn: [0.02, 0.05, -sway * 0.07], handL: [0.30, 0.76 + breath * 0.02, 0.12], handR: [-0.30, 0.76 - breath * 0.02, 0.12],
+    footL: [0.13, 0.115, 0.05], footR: [-0.13, 0.115, -0.04]
+  });
+}
+function waddlePose(step) {
+  const pose = runPose(step, "poop"), swing = Math.cos(step * Math.PI * 2);
+  return Object.assign(pose, { hipsTurn: [0.06, -swing * 0.14, swing * 0.13], chestTurn: [0.10, swing * 0.16, -swing * 0.10], headTurn: [-0.08, 0, -swing * 0.12],
+    handL: [0.42, 0.95 - swing * 0.05, 0.05 - swing * 0.18], handR: [-0.42, 0.95 + swing * 0.05, 0.05 + swing * 0.18] });
+}
+const haymakerBack = makePose({ hips: [-0.04, -0.05, -0.10], hipsTurn: [-0.05, -0.6, -0.08], chestTurn: [-0.1, -0.5, 0], headTurn: [0, 0.2, 0], handR: [-0.42, 1.15, -0.34], handL: [0.26, 1.02, 0.30], footL: [0.14, 0.2, 0.14], footR: [-0.15, 0.115, -0.12] });
+const haymaker = makePose({ hips: [0.02, -0.06, 0.16], hipsTurn: [0.14, 0.30, 0.05], chestTurn: [0.12, 0.10, 0], headTurn: [0, -0.1, 0], handR: [0.0, 1.08, 0.56], handL: [0.42, 0.95, -0.24], footL: [0.13, 0.115, 0.26], footR: [-0.13, 0.15, -0.24], toeR: 0.4 });
+const bellyOut = makePose({ hips: [0, 0.0, 0.24], hipsTurn: [-0.28, 0, 0], chestTurn: [-0.24, 0, 0], headTurn: [-0.1, 0, 0], handL: [0.46, 0.98, -0.18], handR: [-0.46, 0.98, -0.18], footL: [0.14, 0.115, 0.10], footR: [-0.14, 0.115, 0.0] });
+const squashed = makePose({ hips: [0, -0.16, 0], hipsTurn: [0.10, 0, 0], chestTurn: [0.2, 0, 0], headTurn: [0.1, 0, 0], handL: [0.45, 0.72, 0.0], handR: [-0.45, 0.72, 0.0] });
+const holdUp = makePose({ hips: [0, 0, -0.03], chestTurn: [-0.12, -0.2, 0], headTurn: [-0.05, 0, 0], handR: [-0.26, 1.46, 0.10], handL: [0.36, 0.85, 0.12] });
+const POOP_POSES = {
+  jab1: { keys: [[4, haymakerBack], [8, makePose({ hips: [0, -0.03, 0.08], hipsTurn: [0.06, -0.35, 0], chestTurn: [0.05, -0.3, 0], handL: [0.10, 1.05, 0.52], handR: [-0.36, 0.95, -0.05], footL: [0.13, 0.115, 0.18], footR: [-0.14, 0.115, -0.14] })], [13, null]], swoosh: [0.45, 1.0, 1.0, -16, 16] },
+  jab2: { keys: [[4, haymakerBack], [8, haymaker], [13, null]], swoosh: [0.45, 1.05, 1.0, -16, 16] },
+  jab3: { keys: [[6, squashed], [11, bellyOut], [18, null]], swoosh: [0.2, 0.85, 1.35, -50, 45] },
+  side: { keys: [[10, haymakerBack], [18, haymaker], [26, null]], swoosh: [0.2, 1.0, 1.75, -60, 50] },
+  up: { keys: [[8, squashed], [14, makePose({ hips: [0, 0.12, 0], chestTurn: [0.1, 0, 0], headTurn: [0.1, 0, 0], handL: [0.42, 0.78, -0.12], handR: [-0.42, 0.78, -0.12], footL: [0.12, 0.2, 0], footR: [-0.12, 0.2, 0], toeL: 0.6, toeR: 0.6 })], [21, null]], swoosh: [0, 1.4, 1.35, 20, 160] },
+  down: { keys: [[7, makePose({ hips: [0, 0.06, 0], handL: [0.4, 1.42, 0], handR: [-0.4, 1.42, 0] })], [13, squashed], [21, null]], spin: [9, 20, 1], swoosh: [0, 0.35, 1.35, -175, 15] },
+  airNeutral: { keys: [[8, POSES.tuck], [11, star], [24, null]], spin: [8, 24, 2], swoosh: [0, 0.95, 1.3, 0, 330] },
+  airSide: { keys: [[11, haymakerBack], [14, haymaker], [22, null]], swoosh: [0.2, 1.0, 1.6, -60, 50] },
+  airUp: { keys: [[7, squashed], [10, makePose({ hips: [0, 0.10, 0], handL: [0.24, 1.46, 0], handR: [-0.24, 1.46, 0] })], [18, null]], swoosh: [0, 1.2, 1.4, 20, 160] },
+  airDown: { keys: [[14, POSES.tuck], [17, makePose({ hips: [0, -0.10, 0], hipsTurn: [-0.15, 0, 0], handL: [0.46, 1.35, 0], handR: [-0.46, 1.35, 0], footL: [0.22, 0.3, 0.3], footR: [-0.22, 0.3, 0.3], toeL: -0.4, toeR: -0.4 })], [32, null]], swoosh: [0, 0.75, 1.2, -135, -45] },
+  burrito: { keys: [[12, haymakerBack], [18, haymaker], [26, null]] },
+  knuckleSandwich: { keys: [[14, haymakerBack], [18, haymaker], [36, null]], swoosh: [0.3, 1.0, 1.5, -40, 40] },
+  fartRocket: { keys: [[7, squashed], [10, makePose({ hips: [0, 0.05, 0], chestTurn: [-0.1, 0, 0], headTurn: [-0.15, 0, 0], handL: [0.40, 1.40, 0], handR: [-0.40, 1.40, 0], footL: [0.12, 0.2, -0.1], footR: [-0.12, 0.2, -0.1], toeL: 0.8, toeR: 0.8 })], [32, null]] },
+  eggCrack: { keys: [[8, holdUp], [12, holdUp], [15, makePose({ hips: [0, -0.06, 0.14], hipsTurn: [0.15, 0.3, 0], chestTurn: [0.25, 0.3, 0], handR: [-0.10, 1.22, 0.50], handL: [0.42, 0.95, -0.2], footL: [0.13, 0.115, 0.2], footR: [-0.13, 0.14, -0.2] })], [26, null]], swoosh: [0.3, 1.25, 1.15, -30, 75] }
+};
+Object.assign(POSES, { wrapped: makePose({ hips: [0, -0.03, 0], handL: [0.12, 0.74, 0.10], handR: [-0.12, 0.74, 0.10], footL: [0.07, 0.115, 0.02], footR: [-0.07, 0.115, 0.0] }) });
+
 // null in a key list means "hold the pose before it"
-function attackPose(moves, name, frame, resting) {
-  const { keys } = moves[name], length = MOVES[name].length;
+function attackPose(kind, moves, name, frame, resting) {
+  const { keys } = moves[name], length = (OWN_MOVES[kind] && OWN_MOVES[kind][name] || MOVES[name]).length;
   let fromTime = 0, from = resting;
   for (const [time, pose] of keys) {
     const to = pose || from;

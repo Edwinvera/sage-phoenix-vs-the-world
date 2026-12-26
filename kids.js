@@ -282,7 +282,7 @@ function buildSage() {
     eye: "#3fae6a", eyeDark: "#14532f", eyeLight: "#93eda9", lash: "#2a150c", brow: "#4a2715", browSize: 19,
     mouth: "#8a3030", blush: "rgba(255, 110, 100, 0.42)", eyeWidth: 96, eyeHeight: 126, lashes: true
   });
-  return { puppet, face, idle: sageIdle, run: step => runPose(step, "sage"), poses: SAGE_POSES, update() {} };
+  return { puppet, face, idle: sageIdle, run: step => runPose(step, "sage"), poses: SAGE_POSES, top: 1.93, update() {} };
 }
 
 
@@ -406,7 +406,7 @@ function buildPhoenix(scene) {
     mouth: "#8a3030", blush: "rgba(255, 110, 100, 0.36)", eyeWidth: 94, eyeHeight: 119, lashes: false
   });
   return {
-    puppet, face, extras: [cape.mesh], idle: phoenixIdle, run: step => runPose(step, "phoenix"), poses: PHOENIX_POSES,
+    puppet, face, extras: [cape.mesh], idle: phoenixIdle, run: step => runPose(step, "phoenix"), poses: PHOENIX_POSES, top: 1.93,
     // power goes from 0 to 1 while he attacks or charges
     update(dt, power) {
       this.spin = (this.spin || 0) + dt * (1.4 + power * 15);

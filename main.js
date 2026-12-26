@@ -130,7 +130,8 @@ function updateCamera(dt) {
 // ----- Part 2. The fighters on screen -----
 const LOOKS = {
   sage:    { build: buildSage, color: "#c77dff", swoosh: "#ff9be0", sparks: GLITTER },
-  phoenix: { build: buildPhoenix, color: "#ffa726", swoosh: "#ffc04d", sparks: MAGIC }
+  phoenix: { build: buildPhoenix, color: "#ffa726", swoosh: "#ffc04d", sparks: MAGIC },
+  unclePoop: { build: buildUnclePoop, color: "#b9772f", swoosh: "#c4e86b", sparks: STINK }
 };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
@@ -144,12 +145,17 @@ class FighterView {
     this.bubble.position.y = 0.98;
     this.halo = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 0.12, 40), new THREE.MeshBasicMaterial({ color: "#fff6c9", transparent: true, opacity: 0.85 }));
     this.halo.position.y = -0.07;
-    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = 2.5;
+    this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = this.body.top + 0.57;
+    this.wrap = makeWrap(KINDS[kind].wide); this.wrap.position.y = -MIDDLE; this.pivot.add(this.wrap);
+    this.yolk = makeYolk(); this.yolk.position.y = this.body.top - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
+    this.show(false);
     this.spot.add(this.bubble, this.halo, this.tag);
     scene.add(this.pivot, this.spot);
     this.clock = 0;
   }
+  show(on) { this.pivot.visible = this.spot.visible = on; for (const extra of this.body.extras || []) extra.visible = on; }
   follow(rule, label, color) {
+    this.show(true);
     this.rule = rule;
     Object.assign(this, { step: 0, lastFoot: 0, turn: rule.facing * 0.8, flip: 0, roll: 0, trick: 1, flipsSeen: 0, swung: null, pose: this.body.idle(0), lie: 0, squash: 0 });
     if (this.tag.material.map) this.tag.material.map.dispose();
@@ -186,7 +192,7 @@ class FighterView {
       case "squat": case "land": pose = POSES.squat; snap = 34; turn = 0.95; break;
       case "attack": {
         const moves = this.body.poses, look = moves[rule.move];
-        pose = attackPose(moves, rule.move, rule.moveTime, rule.grounded ? idle : POSES.fall);
+        pose = attackPose(this.kind, moves, rule.move, rule.moveTime, rule.grounded ? idle : POSES.fall);
         spin = wholeTurn(look.spin, rule.moveTime); flip = wholeTurn(look.flip, rule.moveTime); turn = 1.3;
         if (look.wheel) { wheel = -wholeTurn(look.wheel, rule.moveTime) * rule.facing; if (wheel) turn = 0.25; } snap = 60;
         break;
@@ -204,11 +210,13 @@ class FighterView {
       case "throw": pose = T < 7 ? POSES.throwWind : POSES[{ up: "throwUp", down: "throwDown" }[rule.throwName] || "throwForward"]; turn = 1.35; snap = 40; break;
       case "held": pose = POSES.held; turn = 1.2; spin = Math.sin(this.clock * 24) * 0.09; snap = 30; break;
       case "stuck": pose = blendPoses(POSES.stuckA, POSES.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 15)); turn = 0.7; snap = 30; break;
+      case "wrapped": pose = POSES.wrapped; turn = 0.5; snap = 30; spin = Math.sin(this.clock * 17) * 0.16; if (!rule.grounded) spin *= 2; break;
       case "helpless": pose = POSES.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
       case "dizzy": pose = POSES.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
       case "ledge": pose = POSES.ledge; turn = 1.45; snap = 30; break;
       case "climb": pose = T < 9 ? POSES.ledge : POSES.squat; turn = 1.4; snap = 26; break;
     }
+    if (this.body.faceYou && !["ledge", "climb", "down"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
     return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
 
@@ -220,7 +228,7 @@ class FighterView {
       if (rule.flips !== this.flipsSeen) { this.flipsSeen = rule.flips; this.trick = 0; }
       if (this.trick < 1) this.trick = Math.min(1, this.trick + dt / 0.38);
       if (rule.state === "free" && rule.grounded) {
-        this.step += Math.abs(rule.vx) * dt / RUN_STRIDE;
+        this.step += Math.abs(rule.vx) * dt / (body.stride || RUN_STRIDE);
         const foot = Math.floor(this.step * 2);
         if (foot !== this.lastFoot) { this.lastFoot = foot; if (Math.abs(rule.vx) > 4) effects.runDust(V(rule.x - rule.facing * 0.1, rule.y + 0.05, 0.1), rule.facing); }
       }
@@ -231,7 +239,7 @@ class FighterView {
     this.turn += (want.turn - this.turn) * (1 - Math.exp(-dt * 18));
     this.lie += (want.lie - this.lie) * (1 - Math.exp(-dt * 22));
     // The streak of color shows up right when the move can hit
-    const move = rule.state === "attack" ? MOVES[rule.move] : null;
+    const move = rule.state === "attack" ? rule.moveInfo(rule.move) : null;
     if (!move || rule.moveTime < 3) this.swung = null;
     if (move && move.hits && !this.swung && rule.moveTime >= move.hits[0].from) {
       this.swung = rule.move;
@@ -246,6 +254,7 @@ class FighterView {
       for (let i = 0; i < 3; i++) effects.addBit("star", V(rule.x + between(-0.5, 0.5), rule.y + between(0.1, 1.6), between(-0.2, 0.4)), V(0, rule.move === "cartwheel" ? 0.5 : -2, 0), this.look.sparks, between(0.05, 0.1), 0.5, 1);
     const charging = move && move.charge === rule.moveTime && rule.charge > 3 ? rule.charge / CHARGE_FRAMES : 0;
     const wiggle = frozen && rule.state === "hurt" ? Math.sin(gameTime * 130) * 0.09 : charging ? Math.sin(gameTime * 90) * 0.03 * charging : 0;
+    if (move && !frozen && move.rise && rule.kind === "unclePoop" && rule.moveTime >= move.rise.at && rule.moveTime < 26) effects.stink(V(rule.x, rule.y + 0.2, 0), rule.moveTime === move.rise.at ? 14 : 2);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
     pivot.position.set(rule.x + wiggle, rule.y + MIDDLE - this.lie, 0);
@@ -253,9 +262,11 @@ class FighterView {
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
-    const ouch = ["hurt", "down", "dizzy", "held", "stuck"].includes(rule.state), shout = ["attack", "grab", "throw"].includes(rule.state) || rule.cheering;
+    const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped"].includes(rule.state), shout = ["attack", "grab", "throw"].includes(rule.state) || rule.cheering;
     body.face.update(dt, ouch ? "ouch" : shout ? "shout" : "smile");
-    body.update(dt, charging || (move ? 0.7 : 0));
+    body.update(dt, charging || (move ? 0.7 : 0), rule);
+    this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0;
+    if (rule.mixed > 0 && Math.random() < 0.2) { const a = -this.clock * 7; effects.addBit("star", V(rule.x + Math.cos(a) * 0.55, rule.y + body.top + 0.2, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffc21a", "#ffffff"], 0.09, 0.4, 0); }
 
     if (!hidden) for (const thing of body.puppet.swings) thing.update(dt);
     // Blink while nobody can hurt you after a comeback
@@ -264,7 +275,7 @@ class FighterView {
     pivot.visible = show; for (const extra of body.extras || []) extra.visible = show;
     this.tag.visible = !hidden;
     this.bubble.visible = rule.state === "shield";
-    this.bubble.scale.setScalar(0.45 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
+    this.bubble.scale.setScalar(KINDS[this.kind].wide * 0.95 + 0.07 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
     this.halo.visible = rule.state === "entry";
     if (rule.state === "dizzy" && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + 2.15, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
   }
@@ -297,6 +308,9 @@ function react(event) {
     case "escape": effects.ringDust(at, 0.8); SOUNDS.escape(); break;
     case "trapSet": SOUNDS.trapSet(); break;
     case "stuck": effects.burst("star", at.add(V(0, 0.2, 0)), 24, 4, GLITTER, 0.08, 0.6, 7); SOUNDS.stuck(); bumpPercent(event.who); break;
+    case "wrapped": effects.burst("star", at.add(V(0, 0.9, 0.3)), 24, 4, FOOD, 0.08, 0.6, 7); SOUNDS.wrapped(); bumpPercent(event.who); break;
+    case "unwrap": effects.burst("star", at.add(V(0, 0.9, 0.3)), 30, 5, FOOD, 0.09, 0.7, 8); SOUNDS.escape(); break;
+    case "mixed": effects.burst("star", at.add(V(0, 1.9, 0.3)), 18, 3, ["#fffdf5", "#ffc21a"], 0.08, 0.6, 7); SOUNDS.mixed(); break;
     case "counter": effects.portal(at, 0.6); SOUNDS.counter(); view.shake = Math.max(view.shake, 0.8); break;
     case "portalIn": case "portalOut": effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
     case "ledge": SOUNDS.ledge(); break;
@@ -359,7 +373,7 @@ picture.addEventListener("dblclick", () => { view.turn = view.tilt = 0; view.zoo
 
 // ----- Part 5. Menu and scoreboard -----
 const $ = id => document.getElementById(id);
-let mode = "solo", skill = "Easy", hero = "sage", playing = false;
+let mode = "solo", skill = "Easy", picks = ["sage", "phoenix"], choosing = 0, playing = false;
 
 function openMenu(why) {
   playing = false; letGo();
@@ -372,15 +386,20 @@ function openMenu(why) {
 function closeMenu() { document.body.classList.remove("menu"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); }
 function showLabels() {
   $("sound").textContent = "Sound: " + (soundOn ? "On" : "Off"); $("quality").textContent = "Graphics: " + quality;
-  for (const name of ["sage", "phoenix"]) $("pick-" + name).setAttribute("aria-pressed", hero === name);
+  picks.forEach((kind, i) => {
+    $("slot" + i).setAttribute("aria-pressed", choosing === i); $("slot" + i).style.setProperty("--color", LOOKS[kind].color);
+    $("slot" + i + "-name").textContent = KINDS[kind].name; $("slot" + i + "-picture").src = portraits[kind] || "";
+  });
+  for (const kind in LOOKS) { const card = $("pick-" + kind), who = picks.indexOf(kind); card.setAttribute("aria-pressed", who === choosing); card.dataset.who = who < 0 ? "" : who ? "2" : "1"; }
   for (const name in LEVELS_OF_BRAIN) $("level-" + name).setAttribute("aria-pressed", skill === name);
 }
 function startMatch(newMode) {
   mode = newMode; startSound();
-  const kinds = hero === "sage" ? ["sage", "phoenix"] : ["phoenix", "sage"];
+  const kinds = picks.slice();
   match = new Match(kinds, { endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
   brain = mode === "solo" ? new Brain(skill) : null;
   effects.clear();
+  for (const fighter of views) fighter.show(false);
   views = kinds.map(kind => cast[kind]);
   views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
   views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", duo: "P2" }[mode], "#7de3ff");
@@ -415,7 +434,42 @@ $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
-for (const name of ["sage", "phoenix"]) $("pick-" + name).onclick = () => { hero = name; showLabels(); };
+// Pick for the slot that's lit up, then the other slot lights up. Pick someone who's taken and you two swap.
+function choose(kind) {
+  const other = 1 - choosing;
+  if (picks[other] === kind) picks[other] = picks[choosing];
+  picks[choosing] = kind; choosing = other; showLabels();
+}
+for (const i of [0, 1]) $("slot" + i).onclick = () => { choosing = i; showLabels(); };
+const portraits = {};
+for (const kind in LOOKS) {
+  const card = document.createElement("button"), name = document.createElement("span"), photo = document.createElement("img");
+  card.id = "pick-" + kind; card.className = "card-pick"; card.style.setProperty("--color", LOOKS[kind].color);
+  photo.alt = ""; name.textContent = KINDS[kind].name; card.append(photo, name); card.onclick = () => choose(kind); $("roster").append(card);
+}
+// Take everyone's picture for the menu
+function takePortraits() {
+  const hidden = scene.children.filter(thing => thing.visible && !thing.isLight), background = scene.background, fog = scene.fog;
+  for (const thing of hidden) thing.visible = false;
+  renderer.setPixelRatio(1); renderer.setSize(256, 256, false); scene.fog = null;
+  const lens = new THREE.PerspectiveCamera(24, 1, 0.1, 50), rules = new Match(["sage", "phoenix"]);
+  for (const kind in LOOKS) {
+    const look = cast[kind], model = new Fighter(rules, 0, kind, 0, 1);
+    look.follow(model, "", "#fff"); look.turn = 0.35;
+    for (let i = 0; i < 70; i++) look.update(STEP);
+    look.pivot.rotation.y = 0.4; look.pivot.updateMatrixWorld(true); look.spot.visible = false;
+    for (const thing of look.body.puppet.swings) if (thing.beforeDraw) thing.beforeDraw();
+    scene.background = new THREE.Color(LOOKS[kind].color).lerp(new THREE.Color("#ffffff"), 0.45);
+    const wide = kind === "sage" || kind === "phoenix" ? 0 : 1;
+    lens.position.set(0, 1.5 - wide * 0.2, wide ? 5.6 : 3.7); lens.lookAt(0, wide ? 1.12 : 1.38, 0);
+    renderer.render(scene, lens);
+    const photo = document.createElement("canvas"); photo.width = photo.height = 256; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 256, 256);
+    portraits[kind] = photo.toDataURL("image/jpeg", 0.9); $("pick-" + kind).firstChild.src = portraits[kind];
+    look.show(false);
+  }
+  for (const thing of hidden) thing.visible = true;
+  scene.background = background; scene.fog = fog;
+}
 for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
 
 
@@ -464,7 +518,8 @@ function loop(now) {
 setTimeout(() => {
   effects = new Effects(scene);
   stage = buildCoachwood(scene);
-  cast = { sage: new FighterView("sage"), phoenix: new FighterView("phoenix") };
+  for (const kind in LOOKS) cast[kind] = new FighterView(kind);
+  takePortraits(); effects.clear();
   setQuality(quality);
   match = new Match(["sage", "phoenix"], { endless: true }); match.idle = true;   // behind the menu
   match.fighters[0].x = -1.6; match.fighters[1].x = 1.6;

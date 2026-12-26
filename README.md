@@ -22,12 +22,12 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 - **Down** drops through platforms and falls faster. **Fall next to an edge** to grab it, then press up to climb.
 - **Grab** goes right through shields. Then press a direction to throw, or attack to tickle. Grabbed? Mash buttons to get out.
 
-| Special + | Sage | Phoenix |
-|---|---|---|
-| nothing | **Glue Bomb** arcs through the air | **Arcane Bolt** flies straight |
-| left/right | **Cartwheel** charges forward | **Arcane Whip** reaches far and yanks them in |
-| up | **Glitter Rocket** shoots up | **Portal** goes any way you hold (up if you hold nothing else) |
-| down | **Glue Trap** waits on the floor to stick someone | **Mirror** sends hits, bombs and bolts right back |
+| Special + | Sage | Phoenix | Uncle Poop |
+|---|---|---|---|
+| nothing | **Glue Bomb** arcs through the air | **Arcane Bolt** flies straight | **Burrito** wraps you up. Wiggle to get out! |
+| left/right | **Cartwheel** charges forward | **Arcane Whip** reaches far and yanks them in | **Knuckle Sandwich** is a big charging punch |
+| up | **Glitter Rocket** shoots up | **Portal** goes any way you hold (up if you hold nothing else) | **Fart Rocket** blasts off and hurts anyone below |
+| down | **Glue Trap** waits on the floor to stick someone | **Mirror** sends hits, bombs and bolts right back | **Egg Crack** swaps their left and right |
 
 Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
 
@@ -41,6 +41,7 @@ Up + special saves you when you fall, but then you can't do anything until you l
 | `puppet.js` | Materials, the skeleton, elbows and knees, swinging hair and capes |
 | `poses.js` | How the kids stand, run and attack. **Edit this to change a move.** |
 | `kids.js` | What Sage and Phoenix look like: colors, hair, faces, clothes |
+| `poops.js` | What Uncle Poop looks like, plus burritos and eggs |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
@@ -59,3 +60,18 @@ Every character and place is made in code. There are no model or image files.
 - [ ] Stages and items
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
+
+## The roster
+| Fighter | Style | None | Left/right | Up | Down | Built |
+|---|---|---|---|---|---|---|
+| Sage | Quick gymnast | Glue Bomb | Cartwheel | Glitter Rocket | Glue Trap | Yes |
+| Phoenix | Floaty wizard | Arcane Bolt | Arcane Whip | Portal | Mirror | Yes |
+| Uncle Poop | Heavy and slow, hits hard | Burrito | Knuckle Sandwich | Fart Rocket | Egg Crack | Yes |
+| Poopiest | Heaviest and slowest, rules the floor. Gold crown | Corn throw | Belly slide | Stink geyser | Stink Slam | Batch 2 |
+| Pooperton | Bouncy and fancy. Top hat | Corn lob | Cane poke | Top hat copter | Bounce Barrage | Batch 2 |
+| Baby Bear | Smallest and lightest, flies far when hit | Honey blob | Tumble roll | Balloon | Plant a flower | Batch 3 |
+| Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Batch 3 |
+| Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Batch 4 |
+| Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Batch 4 |
+
+Uncle Ed unlocks by beating Arcade mode, with a secret code until that mode exists. Redy stays a rare helper item, not a fighter.

@@ -25,7 +25,7 @@ class Brain {
   think(match, me) {
     const foe = match.fighters[1 - me.index];
     this.memory.push({ x: foe.x, y: foe.y, vx: foe.vx, state: foe.state, move: foe.move, moveTime: foe.moveTime, facing: foe.facing,
-      grounded: foe.grounded, percent: foe.percent, safe: foe.safe, charge: foe.charge });
+      grounded: foe.grounded, percent: foe.percent, safe: foe.safe, wide: foe.stats.wide });
     if (this.memory.length > this.level.late) this.memory.shift();
     const seen = this.memory[0];
 
@@ -33,7 +33,7 @@ class Brain {
     if (me.state !== this.lastState) { this.lastState = me.state; this.wait = Math.min(this.wait, 4); if (!["free", "attack", "squat", "land", "shield"].includes(me.state)) this.plan = []; }
     switch (me.state) {
       case "gone": case "entry": this.plan = []; return me.state === "entry" && me.time > 60 ? { down: true } : {};
-      case "held": case "stuck": return this.mash();
+      case "held": case "stuck": case "wrapped": return this.mash();
       case "hurt": return me.x > 0 ? { left: true } : { right: true };
       case "down": return this.getUp(me);
       case "ledge": return this.offTheLedge(me);
@@ -73,9 +73,9 @@ class Brain {
     if (me.vy < 0 && me.state === "free") {
       if (me.airJump && me.y < (far > 3 ? 2 : -0.8)) return Object.assign({ jump: tap }, back);
       if (me.hoverLeft > 0 && !me.airJump && me.y > -2.2) return Object.assign({ jump: true }, back);
-      const drop = me.kind === "phoenix" ? -1.4 : -2;
+      const drop = me.stats.specials.up === "portal" ? -1.4 : -2;
       if (!me.airJump && me.y < drop && far > 0.3 && !(this.home.fumble && me.y > -5)) return Object.assign({ up: true, special: tap }, back);
-      if (!me.airJump && far > 4 && me.kind === "sage" && !me.onceUsed) return Object.assign({ special: tap }, back);
+      if (!me.airJump && far > 4 && MOVES[me.stats.specials.side].dash && !me.onceUsed) return Object.assign({ special: tap }, back);
     }
     // Under the island? Go around, not up into it
     if (me.y < -1 && Math.abs(me.x) < STAGE.half + 0.5) return side > 0 ? { right: true } : { left: true };
@@ -95,12 +95,12 @@ class Brain {
   // ----- Defending -----
   isDanger(me, seen) {
     if (seen.state !== "attack" || !MOVES[seen.move]) return false;
-    const gap = me.x - seen.x, reach = seen.move === "arcaneWhip" ? 3.4 : 2.2;
+    const gap = me.x - seen.x, reach = seen.move === "arcaneWhip" ? 3.4 : MOVES[seen.move].dash ? 3.4 : 1.4 + me.stats.wide + seen.wide;
     return Math.abs(gap) < reach && Math.abs(me.y - seen.y) < 2.4 && (gap * seen.facing > -0.6 || MOVES[seen.move].both);
   }
   behindShield(me, seen) {
     this.wait = 0;
-    const gap = seen.x - me.x, near = Math.abs(gap) < 1.3 && Math.abs(seen.y - me.y) < 0.8;
+    const gap = seen.x - me.x, near = Math.abs(gap) < 0.5 + me.stats.wide + seen.wide && Math.abs(seen.y - me.y) < 0.8;
     if (me.shield < 14) return {};
     if (this.isDanger(me, seen) && me.time < 50) return { shield: true };
     if (near && me.time > 6 && gap * me.facing > 0 && this.chance(this.level.grab)) { this.do([2, { shield: true }], [3, { shield: true, attack: true }]); return { shield: true }; }
@@ -118,6 +118,7 @@ class Brain {
   decide(match, me, seen) {
     const dx = seen.x + seen.vx * 0.08 - me.x, dy = seen.y - me.y, far = Math.abs(dx), way = Math.sign(dx) || 1;
     const go = way > 0 ? "right" : "left", away = way > 0 ? "left" : "right", smart = this.chance(this.level.smart);
+    const close = 0.9 + (me.stats.wide + seen.wide) * 0.75, { side, down: downUse } = me.stats.ai;
     this.hunting = false;
     const shot = match.shots.find(s => s.owner !== me.index && !s.waiting && (me.x - s.x) * s.vx > 0 && Math.abs(me.x - s.x) < 4.5 && Math.abs(me.y + 1 - s.y) < 1.4);
     const trap = match.shots.find(s => s.owner !== me.index && s.waiting && s.y === me.y && (s.x - me.x) * way > 0 && Math.abs(s.x - me.x) < 1.8);
@@ -128,7 +129,7 @@ class Brain {
       return;
     }
     if ((this.isDanger(me, seen) || shot) && this.chance(this.level.block)) {
-      if (me.kind === "phoenix" && this.chance(0.3)) return this.do([3, { down: true, special: true }], [6, {}]);
+      if (downUse === "counter" && this.chance(0.3)) return this.do([3, { down: true, special: true }], [6, {}]);
       if (shot && this.chance(0.4)) return this.do([10, { jump: true, [go]: true }]);
       if (this.chance(0.25)) return this.do([4, { shield: true }], [3, { shield: true, [this.chance(0.5) ? go : away]: true }]);
       return this.do([10, { shield: true }]);
@@ -136,7 +137,7 @@ class Brain {
     if (trap && smart) return this.do([12, { jump: true, [go]: true }]);
 
     // They can't move: wind up a big one!
-    if (["dizzy", "stuck"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
+    if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
 
     // They're off the island. Guard the edge, or go get 'em.
     if (Math.abs(seen.x) > STAGE.half + 0.3 && !seen.grounded) {
@@ -151,9 +152,10 @@ class Brain {
     }
 
     // Close enough to hit
-    if (far < 1.5 && Math.abs(dy) < 1.1) {
+    if (far < close && Math.abs(dy) < 1.1) {
       const turn = me.facing !== way ? [[2, { [go]: true }]] : [];
       if (seen.state === "shield" ? this.chance(this.level.grab) : this.chance(this.level.grab * 0.22)) return this.do(...turn, [1, { shield: true }], [3, { shield: true, attack: true }]);
+      if (downUse === "close" && this.chance(0.1)) return this.do(...turn, [3, { down: true, special: true }]);
       const r = this.random();
       if (seen.percent > 85 && smart && r < 0.55) return this.do([1, { [go]: true }], [8 + Math.floor(this.random() * 24), { [go]: true, attack: true }], [2, {}]);
       if (r < 0.40) return this.do(...turn, [2, { attack: true }], [8, {}], [2, { attack: true }], [8, {}], [2, { attack: true }], [4, {}]);
@@ -173,9 +175,8 @@ class Brain {
     // Too far away: shoot, sneak in, or just run over
     const r = this.random(), face = [2, { [go]: true }];
     if (far > 3 && r < 0.16) return this.do(...(me.facing !== way ? [face] : []), [1, {}], [3, { special: true }], [8, {}]);
-    if (me.kind === "sage" && far < 4.2 && r < 0.24) return this.do([1, { [go]: true }], [3, { [go]: true, special: true }]);
-    if (me.kind === "phoenix" && far > 1.8 && far < 3 && r < 0.40) return this.do([1, { [go]: true }], [3, { [go]: true, special: true }]);
-    if (me.kind === "sage" && far > 4 && r < 0.30 && smart) return this.do([3, { down: true, special: true }]);
+    if (far > side[0] && far < side[1] && r > 0.16 && r < 0.16 + side[2]) return this.do([1, { [go]: true }], [3, { [go]: true, special: true }]);
+    if (downUse === "trap" && far > 4 && r > 0.4 && r < 0.46 && smart) return this.do([3, { down: true, special: true }]);
     if (far > 1.6 && far < 3.6 && r > 0.72) return this.do([5, { jump: true, [go]: true }], [8, { [go]: true }], [3, { [go]: true, attack: true }]);
     this.lastWalk = { [go]: true };
   }

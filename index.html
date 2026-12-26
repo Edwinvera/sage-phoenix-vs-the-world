@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage or Phoenix on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix or Uncle Poop on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -26,7 +26,18 @@
   .row > button { flex: 1 1 140px; } .levels > button { flex: 1 1 80px; min-height: 40px; }
   .go { background: #ffe066; font-size: 1.1rem; min-height: 56px; }
   .hero[aria-pressed=true] { background: #7433d1; color: #fff; }
-  #pick-phoenix[aria-pressed=true] { background: #2a52a8; }
+  #slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; } #slots i { font-weight: bold; font-size: 1.2rem; }
+  .slot { display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; border: 4px solid transparent; min-width: 0; }
+  .slot[aria-pressed=true] { border-color: #7433d1; }
+  .slot img { width: 76px; height: 76px; border-radius: 10px; background: var(--color); flex: none; }
+  .slot small { display: block; font-size: .85rem; } .slot b { font-size: 1.1rem; }
+  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: 14px; }
+  .card-pick { position: relative; padding: 5px 5px 7px; font-size: .9rem; border: 4px solid transparent; }
+  .card-pick img { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; margin-bottom: 4px; background: var(--color); }
+  .card-pick:hover { background: #fff3c4; } .card-pick[aria-pressed=true] { border-color: #7433d1; }
+  .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; line-height: 28px; background: #ff4fa3; color: #1d2440; }
+  .card-pick[data-who="2"]::after { background: #7de3ff; }
+  @media (max-width: 520px) { .slot { flex-direction: column; text-align: center; gap: 4px; } .card-pick { font-size: .8rem; } }
   .label { margin: 0 0 -4px; font-weight: bold; }
   table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .95rem; }
   th, td { text-align: left; padding: 4px 6px; border-top: 1px solid #e6d9b8; } th { font-weight: bold; border: 0; }
@@ -63,7 +74,7 @@
 </head>
 <body class="menu">
 <div id="screen"></div>
-<div id="loading">Sculpting Sage and Phoenix...</div>
+<div id="loading">Sculpting the fighters...</div>
 <div id="scores">
   <div class="card" id="card0"><div id="name0"></div><div class="percent" id="percent0">0%</div><div class="lives" id="lives0"></div></div>
   <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div></div>
@@ -77,8 +88,12 @@
 <div id="menu"><div id="panel">
   <h1 id="title">Sage & Phoenix vs. The World</h1>
   <div class="row"><button class="go" id="resume" hidden>Keep playing</button><button class="go" id="rematch" hidden>Rematch</button></div>
-  <p class="label" style="margin-top:16px">Player 1 is</p>
-  <div class="row"><button class="hero" id="pick-sage">Sage</button><button class="hero" id="pick-phoenix">Phoenix</button></div>
+  <div id="slots">
+    <button class="slot" id="slot0"><img id="slot0-picture" alt=""><span><small>You</small><b id="slot0-name"></b></span></button>
+    <i>vs.</i>
+    <button class="slot" id="slot1"><img id="slot1-picture" alt=""><span><small>Rival</small><b id="slot1-name"></b></span></button>
+  </div>
+  <div id="roster" role="group" aria-label="Choose a fighter"></div>
   <p class="label" style="margin-top:14px">The computer is</p>
   <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
   <div class="row"><button class="go" id="solo">Fight the computer</button><button class="go" id="duo">2 players</button><button class="go" id="practice">Practice</button></div>
@@ -100,6 +115,7 @@
 <script src="puppet.js"></script>
 <script src="poses.js"></script>
 <script src="kids.js"></script>
+<script src="poops.js"></script>
 <script src="effects.js"></script>
 <script src="sounds.js"></script>
 <script src="coachwood.js"></script>

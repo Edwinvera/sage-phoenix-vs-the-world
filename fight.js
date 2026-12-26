@@ -31,12 +31,19 @@ const STAGE = {
   blast: { side: 15.5, top: 13.5, bottom: -9 }                    // fly past here and you're out
 };
 
+// wide and tall = how much room they take up (that's what gets hit)
+// ai = tips for the computer: how far away to use the side special, how often, and what the down one is for
 const KINDS = {
   //        run speed   air speed   heavier = flies less   power = hits harder
   sage:    { name: "Sage",    run: 7.2, air: 5.9, weight: 1.0,  power: 1.03, doubleJump: 15.0, hover: 0,
-             specials: { neutral: "glueBomb", side: "cartwheel", up: "glitterRocket", down: "glueTrap" } },
+             specials: { neutral: "glueBomb", side: "cartwheel", up: "glitterRocket", down: "glueTrap" },
+             wide: 0.4, tall: 1.95, ai: { side: [1.5, 4.2, 0.08], down: "trap" } },
   phoenix: { name: "Phoenix", run: 6.3, air: 5.3, weight: 1.03, power: 1.0,  doubleJump: 13.2, hover: 45,
-             specials: { neutral: "arcaneBolt", side: "arcaneWhip", up: "portal", down: "mirror" } }
+             specials: { neutral: "arcaneBolt", side: "arcaneWhip", up: "portal", down: "mirror" },
+             wide: 0.4, tall: 1.95, ai: { side: [1.8, 3, 0.24], down: "counter" } },
+  unclePoop: { name: "Uncle Poop", run: 5.2, air: 4.5, weight: 1.2, power: 0.97, doubleJump: 13.6, hover: 0,
+             specials: { neutral: "burrito", side: "knuckleSandwich", up: "fartRocket", down: "eggCrack" },
+             wide: 0.6, tall: 2.05, ai: { side: [1.6, 3.8, 0.16], down: "close" } }
 };
 
 
@@ -51,6 +58,9 @@ const KINDS = {
 //   pull      yanks people toward you instead of away
 //   rescue    gets you back to the island, but then you're helpless until you land or grab an edge
 //   once      only once each time you're in the air
+//   dash      zoom forward from one frame to another, at this speed
+//   rise      shoot upward at this frame, at this speed
+//   mix       scrambles left and right for this many frames
 //   counter   from/to = the frames that send an attack right back
 const MOVES = {
   jab1:  { length: 17, next: "jab2", nextAt: 8,  hits: [{ from: 4, to: 7, x: 0.95, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
@@ -68,14 +78,35 @@ const MOVES = {
   airDown:    { length: 40, air: true, hits: [{ from: 11, to: 19, x: 0.05, y: 0.0, r: 0.52 }], damage: 11, base: 8, grow: 16, angle: -78 },
   // Sage's specials
   glueBomb:      { length: 37, shoot: 14 },
-  cartwheel:     { length: 45, once: true, hits: [{ from: 8, to: 21, x: 0.35, y: 0.95, r: 0.62 }], damage: 7, base: 7.5, grow: 10, angle: 50 },
-  glitterRocket: { length: 46, rescue: true, hits: [{ from: 6, to: 20, x: 0.1, y: 1.3, r: 0.6 }], damage: 6, base: 9, grow: 8, angle: 75 },
+  cartwheel:     { length: 45, once: true, dash: { from: 7, to: 21, speed: 12.5 }, hits: [{ from: 8, to: 21, x: 0.35, y: 0.95, r: 0.62 }], damage: 7, base: 7.5, grow: 10, angle: 50 },
+  glitterRocket: { length: 46, rescue: true, rise: { at: 6, speed: 16.5 }, hits: [{ from: 6, to: 20, x: 0.1, y: 1.3, r: 0.6 }], damage: 6, base: 9, grow: 8, angle: 75 },
   glueTrap:      { length: 34, shoot: 12 },
   // Phoenix's specials
   arcaneBolt:    { length: 42, shoot: 15 },
   arcaneWhip:    { length: 42, pull: true, hits: [1.0, 1.8, 2.6].map(x => ({ from: 13, to: 16, x, y: 1.1, r: 0.34 })), damage: 10, base: 9, grow: 13, angle: 55 },
   portal:        { length: 32, rescue: true, both: true, hits: [{ from: 20, to: 23, x: 0, y: 0.95, r: 0.95 }], damage: 9, base: 8, grow: 14, angle: 60 },
-  mirror:        { length: 38, counter: { from: 5, to: 26 } }
+  mirror:        { length: 38, counter: { from: 5, to: 26 } },
+  // Uncle Poop's specials
+  burrito:         { length: 46, shoot: 18 },
+  knuckleSandwich: { length: 54, once: true, dash: { from: 18, to: 28, speed: 11.5 }, hits: [{ from: 18, to: 28, x: 1.05, y: 0.95, r: 0.6 }], damage: 14, base: 10, grow: 19, angle: 40 },
+  fartRocket:      { length: 48, rescue: true, both: true, rise: { at: 8, speed: 17 }, hits: [{ from: 8, to: 18, x: 0, y: 0.3, r: 0.85 }], damage: 7, base: 8, grow: 10, angle: 70 },
+  eggCrack:        { length: 44, hits: [{ from: 14, to: 18, x: 1.0, y: 1.3, r: 0.6 }], damage: 7, base: 5, grow: 4, angle: 55, mix: 150 }
+};
+// Some fighters have their own version of the basic attacks
+const OWN_MOVES = {
+  // Slow and heavy: fists, belly bumps and headbutts
+  unclePoop: {
+    jab1:  { length: 29, next: "jab2", nextAt: 13, hits: [{ from: 8, to: 11, x: 1.2, y: 1.0, r: 0.45 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
+    jab2:  { length: 30, next: "jab3", nextAt: 14, hits: [{ from: 8, to: 11, x: 1.2, y: 1.0, r: 0.45 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
+    jab3:  { length: 45, hits: [{ from: 11, to: 15, x: 0.85, y: 0.9, r: 0.72 }], damage: 5, base: 9.5, grow: 11, angle: 40 },
+    side:  { length: 47, charge: 10, hits: [{ from: 18, to: 23, x: 1.4, y: 0.95, r: 0.6 }], damage: 12, base: 9, grow: 18, angle: 38, full: { damage: 24, base: 13, grow: 31 } },
+    up:    { length: 43, charge: 7, hits: [{ from: 14, to: 20, x: 0.05, y: 2.2, r: 0.8 }], damage: 10, base: 11, grow: 17, angle: 87, full: { damage: 20, base: 13, grow: 29 } },
+    down:  { length: 42, charge: 6, both: true, hits: [{ from: 13, to: 19, x: 0.95, y: 0.35, r: 0.5 }, { from: 13, to: 19, x: -0.95, y: 0.35, r: 0.5 }], damage: 9, base: 9, grow: 13, angle: 32, full: { damage: 18, base: 12, grow: 26 } },
+    airNeutral: { length: 43, air: true, both: true, hits: [{ from: 10, to: 23, x: 0, y: 0.95, r: 1.05 }], damage: 9, base: 7, grow: 13, angle: 45 },
+    airSide:    { length: 45, air: true, hits: [{ from: 14, to: 19, x: 1.15, y: 1.0, r: 0.6 }], damage: 13, base: 8, grow: 19, angle: 38 },
+    airUp:      { length: 39, air: true, hits: [{ from: 10, to: 16, x: 0.05, y: 2.1, r: 0.75 }], damage: 10, base: 8.5, grow: 16, angle: 84 },
+    airDown:    { length: 51, air: true, hits: [{ from: 17, to: 29, x: 0, y: 0.05, r: 0.68 }], damage: 13, base: 8, grow: 17, angle: -78 }
+  }
 };
 const PORTAL_DISTANCE = 4.4;
 // Throws: grab someone, then pick a direction. Attack tickles them instead.
@@ -89,7 +120,9 @@ const SHOTS = {
   glueBomb:   { vx: 9.5, vy: 3.4, fall: 13, r: 0.24, life: 180, damage: 6, base: 5, grow: 5, angle: 55 },
   arcaneBolt: { vx: 12,  vy: 0,   fall: 0,  r: 0.26, life: 45,  damage: 6, base: 5.5, grow: 5, angle: 30 },
   // Drops, then waits on the floor for someone to step in it
-  glueTrap:   { vx: 1.5, vy: 2,   fall: 26, r: 0.5,  life: 480, damage: 3, stick: 34 }
+  glueTrap:   { vx: 1.5, vy: 2,   fall: 26, r: 0.5,  life: 480, damage: 3, stick: 34 },
+  // Wraps you up! Wiggle to get out
+  burrito:    { vx: 8.5, vy: 4.6, fall: 12, r: 0.3, life: 180, damage: 5, base: 5, grow: 5, angle: 45, wrap: 80 }
 };
 const INPUTS = ["left", "right", "up", "down", "jump", "attack", "special", "shield"];
 const limit = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -100,7 +133,7 @@ const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goa
 // state is what they're busy doing:
 //   free, squat (about to jump), attack, land, shield, roll, spotDodge, airDodge,
 //   hurt, down (knocked flat), dizzy (shield broke), ledge, climb, gone (out), entry (coming back),
-//   grab (reaching), holding, throw, held (someone's got you), stuck (in glue), helpless (after a rescue move)
+//   grab (reaching), holding, throw, held (someone's got you), stuck (in glue), wrapped (in a burrito), helpless (after a rescue move)
 class Fighter {
   constructor(match, index, kind, x, facing) {
     Object.assign(this, { match, index, kind, stats: KINDS[kind], x, y: 0, facing, lives: LIVES, percent: 0, kos: 0, falls: 0 });
@@ -110,14 +143,16 @@ class Fighter {
     Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, grounded: this.y === 0, platform: null, state: "free", time: 0, move: null, moveTime: 0,
       charge: 0, freeze: 0, stun: 0, safe: 0, shield: SHIELD_FULL, airJump: true, airDodges: 1, hoverLeft: this.stats.hover, hovering: false,
       ledgeWait: 0, dropThrough: 0, downHeld: 0, fastFall: false, already: [], tumbling: false, flips: 0, rollWay: 0, side: 1, cheering: false,
-      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0 });
+      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0 });
     this.last = this.last || {}; this.buffer = {};
   }
+  moveInfo(name) { const own = OWN_MOVES[this.kind]; return own && own[name] || MOVES[name]; }
   go(state) { this.state = state; this.time = 0; if (state !== "attack") this.move = null; }
   tell(type, more) { this.match.events.push(Object.assign({ type, who: this.index, x: this.x, y: this.y }, more)); }
   pressed(button) { if (this.buffer[button] > 0) { this.buffer[button] = 0; return true; } return false; }
 
   step(input) {
+    if (this.mixed > 0) { this.mixed--; input = Object.assign({}, input, { left: input.right, right: input.left }); }   // egg on your face
     for (const button of INPUTS) {
       if (input[button] && !this.last[button]) this.buffer[button] = BUFFER;
       else if (this.buffer[button] > 0 && !this.freeze) this.buffer[button]--;
@@ -130,6 +165,7 @@ class Fighter {
     if (this.dropThrough > 0) this.dropThrough--;
     if (this.grabSafe > 0) this.grabSafe--;
     if (this.glueSafe > 0) this.glueSafe--;
+    if (this.wrapSafe > 0) this.wrapSafe--;
     if (this.state !== "shield") this.shield = Math.min(SHIELD_FULL, this.shield + SHIELD_HEAL);
     this.downHeld = input.down ? this.downHeld + 1 : 0;
     this.hovering = false;
@@ -196,7 +232,7 @@ class Fighter {
   }
   startSpecial(input, way) {
     const name = this.stats.specials[input.up ? "up" : input.down ? "down" : way ? "side" : "neutral"];
-    if (MOVES[name].once && !this.grounded) { if (this.onceUsed) return false; this.onceUsed = true; }
+    if (this.moveInfo(name).once && !this.grounded) { if (this.onceUsed) return false; this.onceUsed = true; }
     if (way) this.facing = way;
     this.buffer.up = this.buffer.jump = 0; this.fastFall = false;
     this.startMove(name);
@@ -204,7 +240,7 @@ class Fighter {
   }
   float() { this.vy = GRAVITY * FRAME; }              // cancels gravity for one frame
   do_attack(input, way) {
-    const move = MOVES[this.move];
+    const move = this.moveInfo(this.move);
     if (this.grounded) this.vx = toward(this.vx, 0, 34 * FRAME);
     else if (!move.rescue && !move.once) this.drift(way, 0.75);
     if (move.charge && this.moveTime === move.charge && input.attack && this.charge < CHARGE_FRAMES) {
@@ -215,8 +251,8 @@ class Fighter {
     this.moveTime++;
     if (move.charge && this.moveTime === move.charge + 1 && this.charge > 6) this.vx += this.facing * (this.move === "side" ? 4 : 0);
     if (move.shoot === this.moveTime) this.match.shoot(this);
-    if (this.move === "cartwheel") this.doCartwheel();
-    if (this.move === "glitterRocket") this.doRocket(way);
+    if (move.dash) this.doDash(move.dash);
+    if (move.rise) this.doRise(move.rise, way);
     if (this.move === "portal") this.doPortal(input, way);
     if (this.move === "mirror" && !this.grounded && this.moveTime < 26) this.vy = Math.max(this.vy, -3);
     if (move.rescue && !this.grounded && this.moveTime > 12 && this.tryLedge(input, true)) return;
@@ -226,15 +262,15 @@ class Fighter {
     }
     if (this.moveTime >= move.length) this.go(move.rescue && !this.grounded ? "helpless" : "free");
   }
-  doCartwheel() {
-    if (this.moveTime < 7) { if (!this.grounded) { this.vx *= 0.8; this.float(); } }
-    else if (this.moveTime <= 21) { this.vx = this.facing * 12.5; if (!this.grounded) this.float(); }
-    else if (this.moveTime === 22) this.vx = this.facing * 4;
+  doDash({ from, to, speed }) {
+    if (this.moveTime < from) { if (!this.grounded) { this.vx *= 0.8; this.float(); } }
+    else if (this.moveTime <= to) { this.vx = this.facing * speed; if (!this.grounded) this.float(); }
+    else if (this.moveTime === to + 1) this.vx = this.facing * 4;
   }
-  doRocket(way) {
-    if (this.moveTime < 6) { this.vx *= 0.8; if (!this.grounded) this.float(); }
-    if (this.moveTime === 6) { this.grounded = false; this.platform = null; this.vy = 16.5; this.vx = way * 4; }
-    if (this.moveTime > 6) this.vx = toward(this.vx, way * 5, 20 * FRAME);
+  doRise({ at, speed }, way) {
+    if (this.moveTime < at) { this.vx *= 0.8; if (!this.grounded) this.float(); }
+    if (this.moveTime === at) { this.grounded = false; this.platform = null; this.vy = speed; this.vx = way * 4; }
+    if (this.moveTime > at) this.vx = toward(this.vx, way * 5, 20 * FRAME);
   }
   doPortal(input, way) {
     const t = this.moveTime;
@@ -262,6 +298,16 @@ class Fighter {
     this.vx = 0; this.stun--;
     if (["left", "right", "up", "down", "jump", "attack"].some(b => this.pressed(b))) this.stun -= 2;    // wiggle!
     if (this.stun <= 0) { this.stun = 0; this.glueSafe = 90; this.go("free"); }
+  }
+
+  do_wrapped(input, way) {               // you can only hop, slowly
+    this.stun--;
+    if (["left", "right", "attack", "special"].some(b => this.pressed(b))) this.stun -= 4;
+    if (this.grounded) {
+      this.vx = 0;
+      if (this.wantsJump() || (way && this.time % 14 === 0)) { this.grounded = false; this.platform = null; this.vy = 6.5; this.vx = way * 3; }
+    }
+    if (this.stun <= 0) { this.stun = 0; this.wrapSafe = 150; this.tell("unwrap"); this.go("free"); }
   }
 
   // ----- Grabbing and throwing -----
@@ -302,7 +348,7 @@ class Fighter {
     if (by.state !== "holding" && !(by.state === "throw" && by.time <= 10)) { this.grounded = false; this.grabSafe = 50; return this.go("free"); }
     if (by.state === "holding") for (const b of INPUTS) if (this.pressed(b)) by.holdLeft -= 7;          // mash to get away
     const lift = by.state === "throw" && by.throwName === "up" ? by.time * 0.07 : 0;
-    this.x = by.x + by.facing * 0.72; this.y = by.y + 0.12 + lift; this.facing = -by.facing;
+    this.x = by.x + by.facing * (this.stats.wide + by.stats.wide - 0.08); this.y = by.y + 0.12 + lift; this.facing = -by.facing;
     this.vx = this.vy = this.kx = this.ky = 0;
   }
   do_land(input) { this.vx = toward(this.vx, 0, STOPPING * FRAME); if (this.time >= this.landing) this.go("free"); }
@@ -407,7 +453,7 @@ class Fighter {
       // Careful moves stop at the edge. Running and getting hit don't.
       const middle = this.platform ? this.platform.x : 0, half = this.platform ? STAGE.platformHalf : STAGE.half;
       if (Math.abs(this.x - middle) > half) {
-        if (["free", "hurt", "squat", "stuck"].includes(this.state)) { this.grounded = false; this.platform = null; this.vy = 0; if (this.state !== "hurt") this.go("free"); }
+        if (["free", "hurt", "squat", "stuck", "wrapped"].includes(this.state)) { this.grounded = false; this.platform = null; this.vy = 0; if (this.state === "squat" || this.state === "stuck") this.go("free"); }
         else { this.x = limit(this.x, middle - half, middle + half); this.vx = this.kx = 0; }
       }
       return;
@@ -430,7 +476,7 @@ class Fighter {
       return;
     }
     if (this.state === "attack") {
-      if (!MOVES[this.move].air) return;             // specials keep going
+      if (!this.moveInfo(this.move).air) return;             // specials keep going
       this.landing = this.moveTime > 24 ? 5 : 11; this.go("land"); return;
     }
     if (this.state === "helpless") { this.landing = 16; this.go("land"); return; }
@@ -453,11 +499,11 @@ class Fighter {
 
 
 // ----- Part 4. Hitting and flying -----
-// Is a circle touching a kid? (A kid is a tall pill shape.)
+// Is a circle touching a fighter? (A fighter is a tall pill shape.)
 function touches(x, y, r, target) {
-  const low = target.state === "down" ? 0.3 : 0.4, high = target.state === "down" ? 0.4 : 1.55;
+  const { wide, tall } = target.stats, low = target.state === "down" ? 0.3 : wide, high = target.state === "down" ? 0.4 : tall - wide;
   const dx = x - target.x, dy = y - limit(y, target.y + low, target.y + high);
-  return dx * dx + dy * dy < (r + 0.4) ** 2;
+  return dx * dx + dy * dy < (r + wide) ** 2;
 }
 function takeHit(match, attacker, target, hit, way, spot) {
   if (target.safe > 0 || target.state === "gone") return false;
@@ -486,19 +532,20 @@ function takeHit(match, attacker, target, hit, way, spot) {
   target.stun = Math.round(4 + speed * STUN_PER_SPEED);
   if (target.ky > 0.5) { target.grounded = false; target.platform = null; }
   target.vanished = false;
+  if (hit.mix && !target.mixed) { target.mixed = hit.mix; target.tell("mixed"); }
   target.go("hurt");
   target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed, way });
   return pause;
 }
 function countering(f) {
-  const c = f.state === "attack" && MOVES[f.move].counter;
+  const c = f.state === "attack" && f.moveInfo(f.move).counter;
   return c && f.moveTime >= c.from && f.moveTime <= c.to;
 }
 // A move's numbers, with charging and strength mixed in
 function moveStrength(fighter) {
-  const move = MOVES[fighter.move], c = move.full ? fighter.charge / CHARGE_FRAMES : 0, power = fighter.stats.power;
+  const move = fighter.moveInfo(fighter.move), c = move.full ? fighter.charge / CHARGE_FRAMES : 0, power = fighter.stats.power;
   const mix = key => move[key] + (move.full ? (move.full[key] - move[key]) * c : 0);
-  return { damage: Math.round(mix("damage") * power * 10) / 10, base: mix("base"), grow: mix("grow") * power, angle: move.angle };
+  return { damage: Math.round(mix("damage") * power * 10) / 10, base: mix("base"), grow: mix("grow") * power, angle: move.angle, mix: move.mix };
 }
 
 
@@ -526,7 +573,7 @@ class Match {
     const landed = [];      // collect first, so two kids can hit each other at the same moment
     for (const f of this.fighters) {
       if (f.state !== "attack" || f.freeze > 0) continue;
-      const move = MOVES[f.move];
+      const move = f.moveInfo(f.move);
       for (const hit of move.hits || []) {
         if (f.moveTime < hit.from || f.moveTime > hit.to) continue;
         const x = f.x + hit.x * f.facing, y = f.y + hit.y;
@@ -548,7 +595,7 @@ class Match {
       const foe = f.other();
       if (!foe || f.state !== "grab" || f.time < 7 || f.time > 10) return false;
       const ahead = (foe.x - f.x) * f.facing;
-      return ahead > -0.3 && ahead < GRAB_REACH && Math.abs(foe.y - f.y) < 0.9 && !foe.safe && !foe.grabSafe && !foe.vanished &&
+      return ahead > -0.3 && ahead < GRAB_REACH + f.stats.wide + foe.stats.wide - 0.8 && Math.abs(foe.y - f.y) < 0.9 && !foe.safe && !foe.grabSafe && !foe.vanished &&
         !["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw"].includes(foe.state);
     });
     if (caught.length === 2) { for (const f of caught) { f.go("free"); f.kx = -f.facing * 8; f.grabSafe = 20; f.tell("escape"); } return; }
@@ -573,7 +620,7 @@ class Match {
       if (shot.waiting) {                              // glue on the floor
         for (const target of this.fighters) {
           if (target.index === shot.owner || !target.grounded || target.safe || target.glueSafe || target.vanished) continue;
-          if (["held", "holding", "throw", "stuck", "down", "gone"].includes(target.state) || target.y !== shot.y || Math.abs(target.x - shot.x) > s.r) continue;
+          if (["held", "holding", "throw", "stuck", "wrapped", "down", "gone"].includes(target.state) || target.y !== shot.y || Math.abs(target.x - shot.x) > s.r) continue;
           target.percent = Math.min(999, target.percent + s.damage); target.vx = target.kx = 0; target.go("stuck"); target.stun = s.stick;
           target.tell("stuck"); shot.done = "hit"; break;
         }
@@ -587,6 +634,10 @@ class Match {
         if (countering(target)) {                      // bounce it back
           shot.owner = target.index; shot.vx *= -1.25; shot.vy = Math.max(shot.vy, 2 * (s.fall ? 1 : 0)); shot.age = 0;
           target.facing = Math.sign(shot.vx); target.tell("counter", { x: shot.x, y: shot.y }); break;
+        }
+        if (s.wrap && !target.safe && !target.wrapSafe && !["shield", "gone", "held", "holding", "throw", "ledge", "climb", "wrapped"].includes(target.state)) {
+          target.percent = Math.min(999, target.percent + s.damage); target.vx = target.kx = target.ky = 0; target.vanished = false;
+          target.tumbling = false; target.fastFall = false; target.go("wrapped"); target.stun = s.wrap; target.tell("wrapped"); shot.done = "hit"; break;
         }
         if (takeHit(this, owner, target, { damage: s.damage, base: s.base, grow: s.grow, angle: s.angle }, Math.sign(shot.vx), shot)) shot.done = "hit";
       }
@@ -605,8 +656,9 @@ class Match {
     const [a, b] = this.fighters;
     if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "holding", "throw", "held"].includes(f.state) || f.vanished)) return;
     const gap = b.x - a.x;
-    if (Math.abs(gap) > 0.75) return;
-    const push = (0.75 - Math.abs(gap)) * 0.12 * (Math.sign(gap) || 1);
+    const room = (a.stats.wide + b.stats.wide) * 0.94;
+    if (Math.abs(gap) > room) return;
+    const push = (room - Math.abs(gap)) * 0.12 * (Math.sign(gap) || 1);
     for (const [f, way] of [[a, -1], [b, 1]]) {
       const middle = f.platform ? f.platform.x : 0, half = f.platform ? STAGE.platformHalf : STAGE.half;
       f.x = limit(f.x + way * push, middle - half, middle + half);
@@ -630,4 +682,4 @@ class Match {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { Match, MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
+if (typeof module !== "undefined") module.exports = { Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };

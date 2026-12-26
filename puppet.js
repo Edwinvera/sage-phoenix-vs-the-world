@@ -106,6 +106,7 @@ class Puppet {
   // ----- Part 3. Posing -----
   // pose: see poses.js. Hands are placed relative to the chest, feet relative to the floor.
   applyPose(pose) {
+    if (this.adapt) pose = this.adapt(pose);   // poses are made for kids. Other bodies stretch them to fit.
     const { bones, joints } = this;
     bones.hips.position.set(pose.hips[0], joints.hips.at[1] + pose.hips[1], pose.hips[2]);
     bones.hips.rotation.set(...pose.hipsTurn);
