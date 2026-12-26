@@ -36,6 +36,13 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 | up | **Stink Geyser** launches off a stinky blast | **Top Hat Copter** floats up slowly. Steer it! |
 | down | **Stink Slam** leaps, crashes, and sends a wave each way. Jump it! | **Bounce Barrage** is three big hops. Steer them! |
 
+| Special + | Redy |
+|---|---|
+| nothing | **Rainbow Bomb** bursts into a small forcefield. It hurts you as long as you stand in it |
+| left/right | **Slingshot** stretches back like a rubber band, then snaps forward |
+| up | **Puff Up** swells like a balloon and drifts up. Steer it! |
+| down | **Squish Shield** goes flat, and your own hit bounces back at you |
+
 Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
@@ -49,6 +56,7 @@ Up + special saves you when you fall, but then you can't do anything until you l
 | `poses.js` | How the kids stand, run and attack. **Edit this to change a move.** |
 | `kids.js` | What Sage and Phoenix look like: colors, hair, faces, clothes |
 | `poops.js` | What Uncle Poop, Poopiest and Pooperton look like, plus burritos, eggs and corn |
+| `redy.js` | What Redy looks like, her squash and stretch, plus rainbow bombs and forcefields |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
@@ -64,7 +72,7 @@ Every character and place is made in code. There are no model or image files.
 - [x] Look test: Sage and Phoenix on Coachwood
 - [x] Core fight: movement, damage %, knockback, knockouts, and 2 players on one keyboard
 - [x] First real game: all 4 specials each, grabs, and a computer opponent
-- [ ] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Baby Bear, and Uncle Ed (secret)
+- [ ] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
 - [ ] Stages and items
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
@@ -77,9 +85,10 @@ Every character and place is made in code. There are no model or image files.
 | Uncle Poop | Heavy and slow, hits hard | Burrito | Knuckle Sandwich | Fart Rocket | Egg Crack | Yes |
 | Poopiest | Heaviest and slowest, rules the floor. Gold crown | Corn throw | Belly slide | Stink geyser | Stink Slam | Yes |
 | Pooperton | Bouncy and fancy. Top hat | Corn lob | Cane poke | Top hat copter | Bounce Barrage | Yes |
+| Redy | Small, light and stretchy. Hard to hit, easy to launch | Rainbow Bomb | Slingshot | Puff Up | Squish Shield | Yes |
 | Baby Bear | Smallest and lightest, flies far when hit | Honey blob | Tumble roll | Balloon | Plant a flower | Batch 3 |
 | Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Batch 3 |
 | Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Batch 4 |
 | Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Batch 4 |
 
-Uncle Ed unlocks by beating Arcade mode, with a secret code until that mode exists. Redy stays a rare helper item, not a fighter.
+Uncle Ed unlocks by beating Arcade mode, with a secret code until that mode exists.

@@ -12,7 +12,7 @@ const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW };
 
 class Effects {
   constructor(scene) {
@@ -159,6 +159,8 @@ class Effects {
       mesh = new THREE.Mesh(this.burritoShape, this.tortilla); mesh.scale.setScalar(1.35); mesh.castShadow = true;
     } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
       mesh = makeCorn(); mesh.scale.setScalar(shot.type === "cornThrow" ? 1.35 : 1);
+    } else if (shot.type === "rainbowBomb") {
+      mesh = makeRainbowBall(); mesh.scale.setScalar(1.25);
     } else if (shot.type === "stinkWave") {      // a little cloud that rolls along the floor
       this.stinkMaterial = this.stinkMaterial || toyMaterial("#a6d83a", { transparent: true, opacity: 0.72, roughness: 0.6, rim: 1, rimColor: "#eaff9a", depthWrite: false });
       this.cloudShape = this.cloudShape || new THREE.SphereGeometry(1, 18, 14);
@@ -183,6 +185,11 @@ class Effects {
     this.shots = this.shots.filter(seen => {
       const { shot, mesh, hoops } = seen, tumbles = shot.type !== "arcaneBolt" && shot.type !== "stinkWave", sparks = SHOT_SPARKS[shot.type], at = mesh.position;
       at.set(shot.x, shot.y, 0);
+      if (shot.field) {
+        if (!seen.field) { seen.field = makeForcefield(SHOTS[shot.type].field.r); seen.field.position.copy(at); this.scene.remove(mesh); this.scene.add(seen.field); seen.mesh = seen.field; }
+        if (!shot.done) { rippleForcefield(seen.field, shot.age, SHOTS[shot.type].field.life); if (Math.random() < 0.3) this.addBit("star", at.clone().add(V(between(-1, 1), between(-0.6, 0.9), between(0, 0.8))), V(0, 1, 0), RAINBOW, 0.07, 0.5, 0); return true; }
+        this.removeField(seen.field); return false;
+      }
       if (shot.waiting && !shot.done) {                // a puddle of glue, sparkling so you can spot it
         if (mesh.geometry !== this.splatShape) { mesh.geometry = this.splatShape; mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.burst("star", at, 20, 4, GLITTER, 0.07, 0.6, 7); }
         const grow = Math.min(1, shot.age / 8), dry = Math.min(1, (SHOTS.glueTrap.life - shot.age) / 40), wobble = 1 + Math.sin(shot.age * 0.12) * 0.04;
@@ -225,7 +232,9 @@ class Effects {
     });
     this.drawBits(dt);
   }
+  removeField(field) { field.removeFromParent(); field.traverse(thing => { if (thing.isMesh) { thing.geometry.dispose(); thing.material.dispose(); } }); }
   clear() {
+    for (const { field } of this.shots) if (field) this.removeField(field);
     for (const thing of [...this.shots, ...this.splats, ...this.shows]) thing.mesh.removeFromParent();
     this.shots = []; this.splats = []; this.shows = []; this.bits = [];
   }

@@ -133,22 +133,23 @@ const LOOKS = {
   phoenix: { build: buildPhoenix, color: "#ffa726", swoosh: "#ffc04d", sparks: MAGIC },
   unclePoop: { build: buildUnclePoop, color: "#b9772f", swoosh: "#c4e86b", sparks: STINK },
   poopiest: { build: buildPoopiest, color: "#e0a21a", swoosh: "#a6d83a", sparks: STINK },
-  pooperton: { build: buildPooperton, color: "#e0566b", swoosh: "#ffd98a", sparks: CORN }
+  pooperton: { build: buildPooperton, color: "#e0566b", swoosh: "#ffd98a", sparks: CORN },
+  redy: { build: buildRedy, color: "#ff5252", swoosh: "#ff8a80", sparks: RAINBOW }
 };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
 class FighterView {
   constructor(kind) {
-    this.kind = kind; this.look = LOOKS[kind]; this.body = this.look.build(scene);
+    this.kind = kind; this.look = LOOKS[kind]; this.body = this.look.build(scene); this.middle = this.body.middle || MIDDLE;
     this.pivot = new THREE.Group(); this.pivot.rotation.order = "YXZ";
-    this.pivot.add(this.body.puppet.root); this.body.puppet.root.position.y = -MIDDLE;
+    this.pivot.add(this.body.puppet.root); this.body.puppet.root.position.y = -this.middle;
     this.spot = new THREE.Group();      // follows along without spinning: name tag, shield, swooshes
     this.bubble = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), toyMaterial(this.look.color, { transparent: true, opacity: 0.45, roughness: 0.15, rim: 1.1, rimColor: this.look.color, depthWrite: false }));
-    this.bubble.position.y = 0.98;
+    this.bubble.position.y = KINDS[kind].tall / 2;
     this.halo = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.7, 0.12, 40), new THREE.MeshBasicMaterial({ color: "#fff6c9", transparent: true, opacity: 0.85 }));
     this.halo.position.y = -0.07;
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = this.body.top + 0.57;
-    this.wrap = makeWrap(KINDS[kind].wide); this.wrap.position.y = -MIDDLE; this.pivot.add(this.wrap);
+    this.wrap = makeWrap(this.body.wrap ? this.body.wrap[0] : KINDS[kind].wide); this.wrap.position.y = -this.middle; this.pivot.add(this.wrap); this.wrap.scale.y = this.body.wrap ? this.body.wrap[1] : Math.min(1.1, KINDS[kind].tall / 1.95);
     this.yolk = makeYolk(); this.yolk.position.y = this.body.top / (this.body.size || [1, 1])[1] - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
     this.show(false);
     this.spot.add(this.bubble, this.halo, this.tag);
@@ -260,7 +261,7 @@ class FighterView {
     if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
-    pivot.position.set(rule.x + wiggle, rule.y + MIDDLE - this.lie, 0);
+    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (this.middle === MIDDLE ? 1 : 0.2), 0);
     pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
@@ -280,7 +281,7 @@ class FighterView {
     this.bubble.visible = rule.state === "shield";
     this.bubble.scale.setScalar(KINDS[this.kind].wide * 0.95 + 0.07 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
     this.halo.visible = rule.state === "entry";
-    if (rule.state === "dizzy" && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + 2.15, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
+    if (rule.state === "dizzy" && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + this.body.top + 0.2, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
   }
 }
 
@@ -300,7 +301,7 @@ function react(event) {
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
     case "shieldBreak": effects.hit(at.add(V(0, 1, 0)), 0.8, ["#bfe6ff", "#ffffff"]); SOUNDS.shieldBreak(); view.shake = 1; break;
     case "dodge": SOUNDS.dodge(); break;
-    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } break;
+    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } if (event.move === "slingshot") SOUNDS.stretch(); if (event.move === "puffUp" || event.move === "squishShield") SOUNDS[event.move](); break;
     case "reach": SOUNDS.swing(); break;
     case "grab": who.rule.tickles = 0; SOUNDS.grab(); break;
     case "tickle": {
@@ -314,7 +315,9 @@ function react(event) {
     case "wrapped": effects.burst("star", at.add(V(0, 0.9, 0.3)), 24, 4, FOOD, 0.08, 0.6, 7); SOUNDS.wrapped(); bumpPercent(event.who); break;
     case "unwrap": effects.burst("star", at.add(V(0, 0.9, 0.3)), 30, 5, FOOD, 0.09, 0.7, 8); SOUNDS.escape(); break;
     case "mixed": effects.burst("star", at.add(V(0, 1.9, 0.3)), 18, 3, ["#fffdf5", "#ffc21a"], 0.08, 0.6, 7); SOUNDS.mixed(); break;
-    case "counter": effects.portal(at, 0.6); SOUNDS.counter(); view.shake = Math.max(view.shake, 0.8); break;
+    case "field": effects.flash(at, 3, "#fff2b0", 0.2); effects.burst("star", at, 30, 5, RAINBOW, 0.09, 0.6, 3); SOUNDS.field(); break;
+    case "zap": effects.burst("star", at.add(V(0, 0.9, 0.3)), 4, 2.5, RAINBOW, 0.07, 0.35, 1); SOUNDS.zap(); bumpPercent(event.who); break;
+    case "counter": if (who.rule.kind === "redy") { effects.burst("star", at, 30, 6, RAINBOW, 0.09, 0.5, 2); effects.shockwave(at, 1.8, "#ff8a80"); SOUNDS.boing(); } else effects.portal(at, 0.6); SOUNDS.counter(); view.shake = Math.max(view.shake, 0.8); break;
     case "portalIn": case "portalOut": effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
     case "ledge": SOUNDS.ledge(); break;
     case "charging": SOUNDS.charging(); break;
@@ -479,7 +482,7 @@ function takePortrait(kind) {
     scene.background = new THREE.Color(LOOKS[kind].color).lerp(new THREE.Color("#ffffff"), 0.45);
     const wide = kind === "sage" || kind === "phoenix" ? 0 : 1;
     const tall = look.body.top / 2.1;
-    lens.position.set(0, 1.5 - wide * 0.2, wide ? 5.6 * tall : 3.7); lens.lookAt(0, wide ? 1.1 * tall : 1.38, 0);
+    lens.position.set(0, wide ? 1.3 * tall : 1.5, wide ? 5.6 * tall : 3.7); lens.lookAt(0, wide ? 1.1 * tall : 1.38, 0);
     renderer.render(scene, lens);
     const photo = document.createElement("canvas"); photo.width = photo.height = 256; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 256, 256);
     portraits[kind] = photo.toDataURL("image/jpeg", 0.9); $("pick-" + kind).firstChild.src = portraits[kind];

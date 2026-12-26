@@ -198,6 +198,14 @@ const POOP_POSES = {
 };
 Object.assign(POSES, { wrapped: makePose({ hips: [0, -0.03, 0], handL: [0.12, 0.74, 0.10], handR: [-0.12, 0.74, 0.10], footL: [0.07, 0.115, 0.02], footR: [-0.07, 0.115, 0.0] }) });
 
+// Redy borrows the kids' moves. redy.js makes them squishy.
+const REDY_POSES = Object.assign({}, PHOENIX_POSES, {
+  rainbowBomb: { keys: [[9, makePose({ hips: [0, -0.06, -0.06], chestTurn: [-0.2, -0.3, 0], handR: [-0.30, 1.50, -0.10], handL: [0.24, 1.10, 0.25] })], [14, makePose({ hips: [0, 0, 0.12], chestTurn: [0.25, 0.3, 0], handR: [-0.10, 1.10, 0.50], handL: [0.34, 0.90, -0.15] })], [24, null]] },
+  slingshot: { keys: [[17, makePose({ hips: [0, -0.04, -0.12], chestTurn: [-0.25, 0, 0], handL: [0.16, 1.0, 0.60], handR: [-0.16, 1.0, 0.60], footL: [0.12, 0.115, 0.30], footR: [-0.12, 0.115, 0.30] })], [21, makePose({ hips: [0, 0.10, 0.1], hipsTurn: [0.35, 0, 0], handL: [0.30, 0.95, -0.45], handR: [-0.30, 0.95, -0.45], footL: [0.10, 0.30, -0.50], footR: [-0.10, 0.30, -0.50], toeL: 1, toeR: 1 })], [36, null]] },
+  puffUp: { keys: [[10, makePose({ hips: [0, 0.04, 0], handL: [0.42, 1.06, 0.05], handR: [-0.42, 1.06, 0.05], footL: [0.14, 0.12, 0.05], footR: [-0.14, 0.12, 0.05] })], [72, null]] },
+  squishShield: { keys: [[4, makePose({ hips: [0, -0.02, 0], handL: [0.34, 0.82, 0.15], handR: [-0.34, 0.82, 0.15], footL: [0.16, 0.115, 0], footR: [-0.16, 0.115, 0] })], [30, null]] }
+});
+
 // null in a key list means "hold the pose before it"
 function attackPose(kind, moves, name, frame, resting) {
   const { keys } = moves[name], length = (OWN_MOVES[kind] && OWN_MOVES[kind][name] || MOVES[name]).length;

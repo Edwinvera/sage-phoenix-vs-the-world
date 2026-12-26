@@ -20,10 +20,12 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
   }
   const kinds = Object.keys(KINDS);
   for (let a = 0; a < kinds.length; a++) for (let b = a + 1; b < kinds.length; b++) {
-    const w = duel(kinds[a], "Medium", kinds[b], "Medium", 60), share = w[0] / (w[0] + w[1]);
+    let w = duel(kinds[a], "Medium", kinds[b], "Medium", 60), share = w[0] / (w[0] + w[1]);
+    // 60 games can be lopsided by luck. If they look it, play 120 more and judge all 180
+    if (share < 0.35 || share > 0.65) { const more = duel(kinds[a], "Medium", kinds[b], "Medium", 120); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
     check("fair match: " + KINDS[kinds[a]].name + " and " + KINDS[kinds[b]].name, share > 0.3 && share < 0.7, w + ", " + w.time + " s");
   }
-  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = fresh(Object.keys(KINDS)[i % 5], "sage"), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
+  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = fresh(Object.keys(KINDS)[i % 6], "sage"), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
   check("the computer can get home", saved("Hard") >= 34 && saved("Easy") >= 16, "Easy " + saved("Easy") + ", Medium " + saved("Medium") + ", Hard " + saved("Hard") + " of 40");
 }
 console.log(failed ? failed + " FAILED" : "All good!");

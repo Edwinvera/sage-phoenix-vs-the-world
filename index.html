@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest or Pooperton on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton or Redy on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -31,8 +31,8 @@
   .slot[aria-pressed=true] { border-color: #7433d1; }
   .slot img { width: 76px; height: 76px; border-radius: 10px; background: var(--color); flex: none; }
   .slot small { display: block; font-size: .85rem; } .slot b { font-size: 1.1rem; }
-  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; margin-top: 14px; }
-  .card-pick { position: relative; padding: 5px 5px 7px; font-size: .9rem; border: 4px solid transparent; }
+  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; margin-top: 14px; }
+  .card-pick { position: relative; display: flex; flex-direction: column; align-items: center; padding: 5px 5px 7px; font-size: .85rem; border: 4px solid transparent; }
   .card-pick img { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; margin-bottom: 4px; background: var(--color); }
   .card-pick:hover { background: #fff3c4; } .card-pick[aria-pressed=true] { border-color: #7433d1; }
   .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; line-height: 28px; background: #ff4fa3; color: #1d2440; }
@@ -116,6 +116,7 @@
 <script src="poses.js"></script>
 <script src="kids.js"></script>
 <script src="poops.js"></script>
+<script src="redy.js"></script>
 <script src="effects.js"></script>
 <script src="sounds.js"></script>
 <script src="coachwood.js"></script>

@@ -38,10 +38,10 @@ function fitPoop(pose) {
 const POOP_FACE_AREA = { x: [-0.52, 0.52], y: [0.48, 1.44] };
 
 class PoopFace {
-  constructor(puppet, clay, look) {
+  constructor(puppet, clay, look, area = POOP_FACE_AREA) {
     this.look = look; this.picture = document.createElement("canvas"); this.picture.width = 832; this.picture.height = 768;
     this.texture = new THREE.CanvasTexture(this.picture); this.texture.colorSpace = THREE.SRGBColorSpace; this.texture.anisotropy = 8;
-    puppet.addBending(sticker(clay, POOP_FACE_AREA, { boneIndex: puppet.boneIndex, across: 56, up: 52 }), new THREE.MeshStandardMaterial({
+    puppet.addBending(sticker(clay, area, { boneIndex: puppet.boneIndex, across: 56, up: 52 }), new THREE.MeshStandardMaterial({
       map: this.texture, transparent: true, roughness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false })).castShadow = false;
     this.untilBlink = 2; this.painted = "";
   }

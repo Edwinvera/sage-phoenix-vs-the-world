@@ -111,6 +111,21 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   const airTime = kind => { const m = fresh(kind, "sage"); let n = 0; play(m, 90, i => ({ jump: i < 20 }), undefined, m => { if (!m.fighters[0].grounded) n++; }); return n; };
   check("Pooperton is floaty", airTime("pooperton") > airTime("unclePoop"), airTime("pooperton") + " vs " + airTime("unclePoop"));
 }
+// ----- Redy -----
+{
+  const pair = (gap, kind = "sage") => { const m = fresh("redy", kind); m.fighters[0].x = 0; m.fighters[1].x = gap; return m; };
+  const special = dir => i => i < 3 ? { [dir]: true, special: true } : {};
+  let log = seen(), m = play(pair(5), 60, special("none"), undefined, log); check("her bomb bursts into one forcefield", log.list.filter(e => e.type === "field").length === 1);
+  const inside = move => { const m = pair(4.5); play(m, 200, special("none"), move); return m.fighters[1]; };
+  const stayed = inside(undefined), left = inside((i, f) => f.percent > 0 && f.x < 7 ? { right: true } : {});
+  check("standing in it keeps hurting", stayed.percent > 12, stayed.percent.toFixed(1)); check("walking out saves you", left.percent > 0 && left.percent < stayed.percent / 2, left.percent.toFixed(1));
+  check("a shield keeps you safe in it", inside(() => ({ shield: true })).percent < 6, inside(() => ({ shield: true })).percent.toFixed(1));
+  m = pair(4.5); play(m, 60, special("none")); m.fighters[0].x = m.shots[0].x; play(m, 60); check("her own forcefield doesn't hurt her", m.fighters[0].percent === 0);
+  play(m, 120); check("and it goes away", m.shots.length === 0);
+  m = play(pair(3.2), 45, special("right")); check("the slingshot snaps across", m.fighters[1].percent > 11, m.fighters[1].percent);
+  m = pair(6); Object.assign(m.fighters[0], { x: 9.7, y: -3, grounded: false, airJump: false }); play(m, 240, (i, f) => ({ left: true, up: f.state === "attack" || i === 0, special: i === 0 })); check("puffing up is a rescue", m.fighters[0].falls === 0);
+  m = pair(1.1); play(m, 30, special("down"), i => ({ left: i < 9, attack: i === 6 })); check("squishing bounces hits back", m.fighters[0].percent === 0 && m.fighters[1].percent > 0, m.fighters[1].percent);
+}
 // ----- Grabs -----
 {
   const grabbed = (percent = 0, foe = () => ({})) => { const m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; m.fighters[1].percent = percent; return play(m, 14, i => ({ shield: i < 5, attack: i > 1 && i < 5 }), foe); };
@@ -152,7 +167,7 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     return held;
   }; };
   for (let game = 0; game < 200; game++) {
-    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton"][game % 3] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
+    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy"][game % 4] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
     for (let i = 0; i < 60 * 240 && m.winner === null; i++) {
       m.step([a(i, m.fighters[0]), b(i, m.fighters[1])]); frames++;
       m.fighters.forEach((f, k) => {

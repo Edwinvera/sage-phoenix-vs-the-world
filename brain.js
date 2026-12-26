@@ -120,9 +120,15 @@ class Brain {
     const go = way > 0 ? "right" : "left", away = way > 0 ? "left" : "right", smart = this.chance(this.level.smart);
     const close = 0.9 + (me.stats.wide + seen.wide) * 0.75, { side, down: downUse } = me.stats.ai;
     this.hunting = false;
-    const shot = match.shots.find(s => s.owner !== me.index && !s.waiting && (me.x - s.x) * s.vx > 0 && Math.abs(me.x - s.x) < 4.5 && Math.abs(me.y + 1 - s.y) < 1.4);
+    const shot = match.shots.find(s => s.owner !== me.index && !s.waiting && !s.field && (me.x - s.x) * s.vx > 0 && Math.abs(me.x - s.x) < 4.5 && Math.abs(me.y + 1 - s.y) < 1.4);
     const trap = match.shots.find(s => s.owner !== me.index && s.waiting && s.y === me.y && (s.x - me.x) * way > 0 && Math.abs(s.x - me.x) < 1.8);
 
+    // Standing in (or about to walk into) a forcefield? Not today
+    const field = match.shots.find(s => s.owner !== me.index && s.field && Math.abs(me.y + 0.8 - s.y) < 2 && Math.abs(me.x - s.x) < 1.9);
+    if (field && smart) {
+      const out = me.x >= field.x ? 1 : -1, blocked = Math.abs(me.x + out * 1.5) > STAGE.half;
+      this.lastWalk = (blocked ? -out : out) > 0 ? { right: true } : { left: true }; return;
+    }
     if (!me.grounded) return this.airPlan(me, seen, dx, dy, go);
     if (seen.state === "gone" || seen.state === "entry" || seen.safe > 40) {      // can't be hurt: back up to the middle
       if (Math.abs(me.x) > 1.5) this.lastWalk = me.x > 0 ? { left: true } : { right: true };
