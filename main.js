@@ -131,7 +131,9 @@ function updateCamera(dt) {
 const LOOKS = {
   sage:    { build: buildSage, color: "#c77dff", swoosh: "#ff9be0", sparks: GLITTER },
   phoenix: { build: buildPhoenix, color: "#ffa726", swoosh: "#ffc04d", sparks: MAGIC },
-  unclePoop: { build: buildUnclePoop, color: "#b9772f", swoosh: "#c4e86b", sparks: STINK }
+  unclePoop: { build: buildUnclePoop, color: "#b9772f", swoosh: "#c4e86b", sparks: STINK },
+  poopiest: { build: buildPoopiest, color: "#e0a21a", swoosh: "#a6d83a", sparks: STINK },
+  pooperton: { build: buildPooperton, color: "#e0566b", swoosh: "#ffd98a", sparks: CORN }
 };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
@@ -147,7 +149,7 @@ class FighterView {
     this.halo.position.y = -0.07;
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = this.body.top + 0.57;
     this.wrap = makeWrap(KINDS[kind].wide); this.wrap.position.y = -MIDDLE; this.pivot.add(this.wrap);
-    this.yolk = makeYolk(); this.yolk.position.y = this.body.top - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
+    this.yolk = makeYolk(); this.yolk.position.y = this.body.top / (this.body.size || [1, 1])[1] - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
     this.show(false);
     this.spot.add(this.bubble, this.halo, this.tag);
     scene.add(this.pivot, this.spot);
@@ -156,7 +158,7 @@ class FighterView {
   show(on) { this.pivot.visible = this.spot.visible = on; for (const extra of this.body.extras || []) extra.visible = on; }
   follow(rule, label, color) {
     this.show(true);
-    this.rule = rule;
+    this.rule = rule; this.label = label; this.color = color;
     Object.assign(this, { step: 0, lastFoot: 0, turn: rule.facing * 0.8, flip: 0, roll: 0, trick: 1, flipsSeen: 0, swung: null, pose: this.body.idle(0), lie: 0, squash: 0 });
     if (this.tag.material.map) this.tag.material.map.dispose();
     this.tag.material.map = drawnTexture(256, 128, c => {
@@ -254,7 +256,8 @@ class FighterView {
       for (let i = 0; i < 3; i++) effects.addBit("star", V(rule.x + between(-0.5, 0.5), rule.y + between(0.1, 1.6), between(-0.2, 0.4)), V(0, rule.move === "cartwheel" ? 0.5 : -2, 0), this.look.sparks, between(0.05, 0.1), 0.5, 1);
     const charging = move && move.charge === rule.moveTime && rule.charge > 3 ? rule.charge / CHARGE_FRAMES : 0;
     const wiggle = frozen && rule.state === "hurt" ? Math.sin(gameTime * 130) * 0.09 : charging ? Math.sin(gameTime * 90) * 0.03 * charging : 0;
-    if (move && !frozen && move.rise && rule.kind === "unclePoop" && rule.moveTime >= move.rise.at && rule.moveTime < 26) effects.stink(V(rule.x, rule.y + 0.2, 0), rule.moveTime === move.rise.at ? 14 : 2);
+    if (!frozen && (rule.move === "fartRocket" || rule.move === "stinkGeyser") && move && rule.moveTime >= move.rise.at && rule.moveTime < 26) effects.stink(V(rule.x, rule.y + 0.2, 0), rule.moveTime === move.rise.at ? 14 : rule.move === "fartRocket" ? 2 : 4);
+    if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
     pivot.position.set(rule.x + wiggle, rule.y + MIDDLE - this.lie, 0);
@@ -315,7 +318,9 @@ function react(event) {
     case "portalIn": case "portalOut": effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
     case "ledge": SOUNDS.ledge(); break;
     case "charging": SOUNDS.charging(); break;
-    case "shoot": effects.addShot(event.shot); SOUNDS[event.move](); break;
+    case "shoot": effects.addShot(event.shot); if (!event.quiet) SOUNDS[event.move](); break;
+    case "boing": effects.ringDust(at, 0.8); SOUNDS.boing(); break;
+    case "slam": effects.ringDust(at, 2); effects.stink(at.add(V(0, 0.2, 0)), 16, 1.6); SOUNDS.slam(); view.shake = Math.max(view.shake, 1.6); break;
     case "fizzle": SOUNDS.fizzle(); break;
     case "out": effects.outBlast(at, who.look.sparks); SOUNDS.out(); view.shake = 3.2; break;
     case "return": who.unstretch(); SOUNDS.back(); break;
@@ -400,7 +405,7 @@ function startMatch(newMode) {
   brain = mode === "solo" ? new Brain(skill) : null;
   effects.clear();
   for (const fighter of views) fighter.show(false);
-  views = kinds.map(kind => cast[kind]);
+  views = kinds.map(getFighter);
   views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
   views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", duo: "P2" }[mode], "#7de3ff");
   document.body.dataset.mode = mode;
@@ -447,28 +452,43 @@ for (const kind in LOOKS) {
   card.id = "pick-" + kind; card.className = "card-pick"; card.style.setProperty("--color", LOOKS[kind].color);
   photo.alt = ""; name.textContent = KINDS[kind].name; card.append(photo, name); card.onclick = () => choose(kind); $("roster").append(card);
 }
-// Take everyone's picture for the menu
-function takePortraits() {
+// Sculpting takes a moment, so nobody is made until they're needed. The menu
+// opens with two fighters, and the rest get made while you're choosing.
+function getFighter(kind) {
+  return cast[kind] = cast[kind] || new FighterView(kind);
+}
+function makeTheRest() {
+  const kind = Object.keys(LOOKS).find(kind => !portraits[kind]);
+  if (!kind) return;
+  if (!playing) { getFighter(kind); takePortrait(kind); showLabels(); draw(); }          // not during a fight: it would skip
+  setTimeout(makeTheRest, playing ? 1000 : 120);
+}
+// Take their picture for the menu
+function takePortrait(kind) {
   const hidden = scene.children.filter(thing => thing.visible && !thing.isLight), background = scene.background, fog = scene.fog;
   for (const thing of hidden) thing.visible = false;
+  const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
   renderer.setPixelRatio(1); renderer.setSize(256, 256, false); scene.fog = null;
   const lens = new THREE.PerspectiveCamera(24, 1, 0.1, 50), rules = new Match(["sage", "phoenix"]);
-  for (const kind in LOOKS) {
-    const look = cast[kind], model = new Fighter(rules, 0, kind, 0, 1);
+  {
+    const look = cast[kind], model = new Fighter(rules, 0, kind, 0, 1), busy = views.includes(look) ? [look.rule, look.label, look.color] : null;
     look.follow(model, "", "#fff"); look.turn = 0.35;
     for (let i = 0; i < 70; i++) look.update(STEP);
     look.pivot.rotation.y = 0.4; look.pivot.updateMatrixWorld(true); look.spot.visible = false;
     for (const thing of look.body.puppet.swings) if (thing.beforeDraw) thing.beforeDraw();
     scene.background = new THREE.Color(LOOKS[kind].color).lerp(new THREE.Color("#ffffff"), 0.45);
     const wide = kind === "sage" || kind === "phoenix" ? 0 : 1;
-    lens.position.set(0, 1.5 - wide * 0.2, wide ? 5.6 : 3.7); lens.lookAt(0, wide ? 1.12 : 1.38, 0);
+    const tall = look.body.top / 2.1;
+    lens.position.set(0, 1.5 - wide * 0.2, wide ? 5.6 * tall : 3.7); lens.lookAt(0, wide ? 1.1 * tall : 1.38, 0);
     renderer.render(scene, lens);
     const photo = document.createElement("canvas"); photo.width = photo.height = 256; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 256, 256);
     portraits[kind] = photo.toDataURL("image/jpeg", 0.9); $("pick-" + kind).firstChild.src = portraits[kind];
     look.show(false);
+    if (busy) look.follow(...busy);          // back to what you were doing!
   }
   for (const thing of hidden) thing.visible = true;
   scene.background = background; scene.fog = fog;
+  renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
 }
 for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
 
@@ -518,9 +538,8 @@ function loop(now) {
 setTimeout(() => {
   effects = new Effects(scene);
   stage = buildCoachwood(scene);
-  for (const kind in LOOKS) cast[kind] = new FighterView(kind);
-  takePortraits(); effects.clear();
   setQuality(quality);
+  picks.forEach(getFighter); effects.clear();
   match = new Match(["sage", "phoenix"], { endless: true }); match.idle = true;   // behind the menu
   match.fighters[0].x = -1.6; match.fighters[1].x = 1.6;
   views = [cast.sage, cast.phoenix];
@@ -529,5 +548,5 @@ setTimeout(() => {
   openMenu("title"); draw();
   $("loading").remove();
   document.body.classList.add("ready");
-  if (!/[?&]still/.test(location.search)) requestAnimationFrame(now => { lastTime = now; loop(now); });
+  if (!/[?&]still/.test(location.search)) { requestAnimationFrame(now => { lastTime = now; loop(now); }); setTimeout(makeTheRest, 300); }
 }, 60);

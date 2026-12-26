@@ -112,11 +112,18 @@ function box(bone, at, half, round, options = {}) {
 
 // ----- Melting the shapes together -----
 function clayDistance(parts, wobble) {
+  for (const part of parts) {               // the smallest ball that holds each shape, for a quick "too far away?" test
+    part.mid = part.low.map((v, i) => (v + part.high[i]) / 2);
+    part.reach = Math.hypot(...part.low.map((v, i) => (part.high[i] - v) / 2));
+  }
   // nearby (optional) = only check these shapes, to save time
   return function (x, y, z, nearby = parts) {
     let d = 1e3;
     for (let i = 0; i < nearby.length; i++) {
       const part = nearby[i], k = part.melt === undefined ? 0.02 : part.melt;
+      const mx = x - part.mid[0], my = y - part.mid[1], mz = z - part.mid[2];
+      const room = part.reach + (part.cut ? k - d : d + k);
+      if (room < 0 || mx * mx + my * my + mz * mz > room * room) continue;   // too far away to matter
       let p = part.distance(x, y, z);
       if (part.cut) {                       // carve
         p = -p;
@@ -177,10 +184,15 @@ function sculpt(parts, options = {}) {
   const nearbyAt = (i, j, k) => nearbyIn[(i >> 2) + bx * ((j >> 2) + by * (k >> 2))];
   for (let k = 0; k < nz; k += 4) for (let j = 0; j < ny; j += 4) for (let i = 0; i < nx; i += 4) {
     const mx = origin[0] + (i + 1.5) * step, my = origin[1] + (j + 1.5) * step, mz = origin[2] + (k + 1.5) * step;
-    const d = at(mx, my, mz), close = Math.abs(d) < far;
+    // Quick check first: whose box is this block even near? (Phoenix has 400 bits of hair!)
+    const boxed = parts.filter(part => {
+      const x = Math.max(part.low[0] - mx, mx - part.high[0], 0), y = Math.max(part.low[1] - my, my - part.high[1], 0), z = Math.max(part.low[2] - mz, mz - part.high[2], 0);
+      return Math.hypot(x, y, z) < far * 1.3 + (part.melt === undefined ? 0.02 : part.melt);
+    });
+    const d = boxed.some(part => !part.cut) ? at(mx, my, mz, boxed) : 1, close = Math.abs(d) < far;
     let nearby;
     if (close) {
-      nearby = parts.filter(part => part.distance(mx, my, mz) < far * 2.2 + (part.melt === undefined ? 0.02 : part.melt));
+      nearby = boxed.filter(part => part.distance(mx, my, mz) < far * 1.3 + (part.melt === undefined ? 0.02 : part.melt));
       nearbyIn[(i >> 2) + bx * ((j >> 2) + by * (k >> 2))] = nearby;
     }
     for (let c = k; c < Math.min(k + 4, nz); c++) for (let b = j; b < Math.min(j + 4, ny); b++)

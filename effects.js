@@ -7,11 +7,12 @@ const GLITTER = ["#ff4fa3", "#ffe066", "#7df9ff", "#c77dff", "#ffffff"];
 const MAGIC = ["#ffa726", "#ffe066", "#ff7043", "#fff3d0"];
 const STINK = ["#9bd12f", "#7fae22", "#c4e86b"];
 const FOOD = ["#efcf96", "#6cc24a", "#e5533d", "#ffd54f", "#7a4a24"];
+const CORN = ["#ffd42e", "#fff3a0", "#ffb81c", "#6fbf3a"];
 const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK };
 
 class Effects {
   constructor(scene) {
@@ -156,6 +157,13 @@ class Effects {
     if (shot.type === "burrito") {
       this.burritoShape = this.burritoShape || burritoShape(); this.tortilla = this.tortilla || burritoMaterial();
       mesh = new THREE.Mesh(this.burritoShape, this.tortilla); mesh.scale.setScalar(1.35); mesh.castShadow = true;
+    } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
+      mesh = makeCorn(); mesh.scale.setScalar(shot.type === "cornThrow" ? 1.35 : 1);
+    } else if (shot.type === "stinkWave") {      // a little cloud that rolls along the floor
+      this.stinkMaterial = this.stinkMaterial || toyMaterial("#a6d83a", { transparent: true, opacity: 0.72, roughness: 0.6, rim: 1, rimColor: "#eaff9a", depthWrite: false });
+      this.cloudShape = this.cloudShape || new THREE.SphereGeometry(1, 18, 14);
+      mesh = new THREE.Group();
+      for (const [x, y, r] of [[0.12, 0.34, 0.30], [-0.18, 0.22, 0.24], [0.22, 0.14, 0.20], [-0.42, 0.13, 0.15]]) { const puff = new THREE.Mesh(this.cloudShape, this.stinkMaterial); puff.position.set(x * facing, y, 0); puff.scale.setScalar(r); mesh.add(puff); }
     } else if (shot.type !== "arcaneBolt") {
       mesh = new THREE.Mesh(this.bombShape, this.glueMaterial); mesh.castShadow = true;
     } else {
@@ -173,7 +181,7 @@ class Effects {
   }
   update(dt) {
     this.shots = this.shots.filter(seen => {
-      const { shot, mesh, hoops } = seen, glue = shot.type !== "arcaneBolt", sparks = SHOT_SPARKS[shot.type], at = mesh.position;
+      const { shot, mesh, hoops } = seen, tumbles = shot.type !== "arcaneBolt" && shot.type !== "stinkWave", sparks = SHOT_SPARKS[shot.type], at = mesh.position;
       at.set(shot.x, shot.y, 0);
       if (shot.waiting && !shot.done) {                // a puddle of glue, sparkling so you can spot it
         if (mesh.geometry !== this.splatShape) { mesh.geometry = this.splatShape; mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.burst("star", at, 20, 4, GLITTER, 0.07, 0.6, 7); }
@@ -182,7 +190,12 @@ class Effects {
         if (Math.random() < 0.12) this.addBit("star", at.clone().add(V(between(-0.45, 0.45), 0.1, between(-0.2, 0.3))), V(0, 0.9, 0), GLITTER, 0.06, 0.6, 0);
         return true;
       }
-      if (glue) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
+      if (shot.type === "stinkWave") {
+        const fade = Math.min(1, shot.age / 5, (SHOTS.stinkWave.life - shot.age) / 8 + 0.3); mesh.scale.set(fade * (1 + Math.sin(shot.age * 0.5) * 0.08), fade * (1 - Math.sin(shot.age * 0.5) * 0.12), fade);
+        if (shot.age % 3 === 0) this.stink(at.clone().add(V(0, 0.15, 0)), 1, 0.3);
+        if (!shot.done) return true;
+      }
+      if (tumbles) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
       hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));
       seen.trail += dt;
       while (seen.trail > 0.02) {

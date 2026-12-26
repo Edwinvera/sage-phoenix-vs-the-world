@@ -215,3 +215,22 @@ function wholeTurn(turn, frame) {       // how far around a spin or flip is, in 
   const t = Math.min(1, Math.max(0, (frame - turn[0]) / (turn[1] - turn[0])));
   return t >= 1 ? 0 : t * (2 - t) * Math.PI * 2 * turn[2];
 }
+// Poopiest: everything with his whole weight behind it
+const armsUp = makePose({ hips: [0, 0.05, 0], chestTurn: [-0.15, 0, 0], headTurn: [-0.1, 0, 0], handL: [0.38, 1.46, 0.05], handR: [-0.38, 1.46, 0.05], footL: [0.16, 0.2, 0], footR: [-0.16, 0.2, 0] });
+const cannonball = makePose({ hips: [0, -0.10, 0], hipsTurn: [-0.15, 0, 0], handL: [0.46, 1.35, 0], handR: [-0.46, 1.35, 0], footL: [0.22, 0.3, 0.3], footR: [-0.22, 0.3, 0.3], toeL: -0.4, toeR: -0.4 });
+const onBelly = makePose({ hips: [0, 0.10, -0.1], hipsTurn: [1.12, 0, 0], chestTurn: [0.12, 0, 0], headTurn: [-0.35, 0, 0], handL: [0.30, 1.55, 0.10], handR: [-0.30, 1.55, 0.10], footL: [0.16, 0.55, -0.85], footR: [-0.16, 0.55, -0.85], toeL: 1.3, toeR: 1.3 });
+const POOPIEST_POSES = {
+  cornThrow: { keys: [[12, haymakerBack], [17, haymaker], [25, null]] },
+  bellySlide: { keys: [[10, squashed], [14, onBelly], [38, null]], swoosh: [0.3, 0.6, 1.3, -40, 60] },
+  stinkGeyser: { keys: [[9, squashed], [12, armsUp], [32, null]] },
+  stinkSlam: { keys: [[8, squashed], [14, armsUp], [24, POSES.tuck], [28, cannonball], [80, null]], swoosh: [0, 0.75, 1.3, -150, -30] }
+};
+// Pooperton: a gentleman, even while hitting you
+const enGarde = makePose({ hips: [-0.03, 0, -0.10], hipsTurn: [0, -0.3, 0], chestTurn: [-0.05, -0.25, 0], handR: [-0.34, 1.12, -0.10], handL: [0.36, 1.30, -0.20], footL: [0.13, 0.115, 0.14], footR: [-0.13, 0.115, -0.12] });
+const lunge = makePose({ hips: [0, -0.08, 0.20], hipsTurn: [0.10, 0.2, 0], chestTurn: [0.10, 0.1, 0], headTurn: [-0.05, -0.1, 0], handR: [-0.10, 1.05, 0.55], handL: [0.40, 1.32, -0.28], footL: [0.13, 0.115, 0.32], footR: [-0.13, 0.15, -0.30], toeR: 0.5 });
+const POOPERTON_POSES = {
+  cornLob: { keys: [[10, makePose({ hips: [0, -0.10, -0.05], chestTurn: [0.15, -0.4, 0], handR: [-0.35, 0.72, -0.30], handL: [0.32, 1.0, 0.2] })], [15, holdUp], [24, null]] },
+  canePoke: { keys: [[9, enGarde], [12, lunge], [20, null]], swoosh: [1.55, 0.95, 0.95, -28, 28] },
+  hatCopter: { keys: [[7, squashed], [11, makePose({ hips: [0, 0.04, 0], handL: [0.22, 1.60, 0], handR: [-0.22, 1.60, 0], footL: [0.10, 0.16, -0.12], footR: [-0.10, 0.16, -0.12], toeL: 0.8, toeR: 0.8 })], [52, null]] },
+  bounceBarrage: { keys: [[7, squashed], [12, cannonball], [96, null]] }
+};

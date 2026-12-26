@@ -1,0 +1,30 @@
+// Checks the computer opponent, and that every pair of fighters is a fair match.
+// Run it with:  node world/tests/computer.test.js
+const { Match, KINDS } = require("../fight.js");
+const { Brain } = require("../brain.js");
+let failed = 0;
+function check(name, ok, detail = "") { if (!ok) failed++; console.log((ok ? "ok    " : "FAIL  ") + name + (detail !== "" ? "  (" + detail + ")" : "")); }
+const fresh = (a, b) => new Match([a, b], { endless: true });
+function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a(i, match.fighters[0]), {}]); return match; }
+
+{
+  let seed = 11; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const duel = (kindA, a, kindB, b, games) => { const wins = [0, 0, 0]; let frames = 0;
+    for (let g = 0; g < games; g++) { const m = new Match([kindA, kindB]), brains = [new Brain(a, random), new Brain(b, random)];
+      for (let i = 0; i < 60 * 300 && m.winner === null; i++) { m.step(m.fighters.map((f, k) => brains[k].think(m, f))); frames++; }
+      wins[m.winner === null || m.winner < 0 ? 2 : m.winner]++; }
+    wins.time = Math.round(frames / games / 60); return wins; };
+  for (const kind of Object.keys(KINDS)) {
+    let w = duel(kind, "Medium", kind, "Easy", 10); check(kind + ": Medium beats Easy", w[0] >= 8, w + ", " + w.time + " s");
+    w = duel(kind, "Hard", kind, "Medium", 10); check(kind + ": Hard beats Medium", w[0] >= 7, w + ", " + w.time + " s");
+  }
+  const kinds = Object.keys(KINDS);
+  for (let a = 0; a < kinds.length; a++) for (let b = a + 1; b < kinds.length; b++) {
+    const w = duel(kinds[a], "Medium", kinds[b], "Medium", 60), share = w[0] / (w[0] + w[1]);
+    check("fair match: " + KINDS[kinds[a]].name + " and " + KINDS[kinds[b]].name, share > 0.3 && share < 0.7, w + ", " + w.time + " s");
+  }
+  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = fresh(Object.keys(KINDS)[i % 5], "sage"), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
+  check("the computer can get home", saved("Hard") >= 34 && saved("Easy") >= 16, "Easy " + saved("Easy") + ", Medium " + saved("Medium") + ", Hard " + saved("Hard") + " of 40");
+}
+console.log(failed ? failed + " FAILED" : "All good!");
+process.exit(failed ? 1 : 0);

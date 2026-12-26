@@ -1,6 +1,5 @@
 // Checks the rules with no screen. Run it with:  node world/tests/fight.test.js
-const { Match, KINDS, STAGE, INPUTS, MOVES, THROWS, SHOTS } = require("../fight.js");
-const { Brain } = require("../brain.js");
+const { Match, STAGE, INPUTS, MOVES, THROWS, SHOTS } = require("../fight.js");
 let failed = 0;
 function check(name, ok, detail = "") { if (!ok) failed++; console.log((ok ? "ok    " : "FAIL  ") + name + (detail !== "" ? "  (" + detail + ")" : "")); }
 // Run a match for some frames. a and b: (frame, fighter) => buttons
@@ -92,6 +91,26 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   const flies = kind => { const m = fresh("sage", kind); m.fighters[0].x = 0; m.fighters[1].x = 1.1; m.fighters[1].percent = 80; play(m, 60, i => ({ right: i < 2, attack: i < 40 })); return m.fighters[1].x; };
   check("Uncle Poop is harder to launch", flies("unclePoop") < flies("phoenix"), flies("unclePoop").toFixed(1) + " vs " + flies("phoenix").toFixed(1));
 }
+// ----- Poopiest and Pooperton -----
+{
+  const pair = (kind, gap) => { const m = fresh(kind, "sage"); m.fighters[0].x = 0; m.fighters[1].x = gap; return m; };
+  const special = dir => i => i < 3 ? { [dir]: true, special: true } : {};
+  let m = play(pair("poopiest", 5), 50, special("none")); check("corn flies straight", m.fighters[1].percent === 7, m.fighters[1].percent);
+  m = play(pair("poopiest", 3.5), 45, special("right")); check("belly slide", m.fighters[1].percent > 9, m.fighters[1].percent);
+  let log = seen(); m = play(pair("poopiest", 3.5), 80, special("down"), undefined, log);
+  check("Stink Slam sends a wave each way", log.list.filter(e => e.type === "shoot" && e.move === "stinkWave").length === 2 && m.fighters[1].percent === 6, m.fighters[1].percent);
+  m = play(pair("poopiest", 3.5), 80, special("down"), i => ({ jump: i > 42 && i < 60 })); check("and you can jump over it", m.fighters[1].percent === 0, m.fighters[1].percent);
+  m = pair("poopiest", 7); Object.assign(m.fighters[0], { x: 10, y: 3, grounded: false }); play(m, 200, special("down")); check("slamming off the island is a bad idea", m.fighters[0].falls === 1 && m.shots.length === 0);
+  log = seen(); play(pair("pooperton", 4), 20, special("none"), undefined, log); check("Pooperton lobs 3 cobs", log.list.filter(e => e.type === "shoot").length === 3);
+  m = play(pair("pooperton", 2.7), 20, special("right")); check("the cane has long reach", m.fighters[1].percent > 6, m.fighters[1].percent);
+  log = seen(); m = play(pair("pooperton", 1.6), 130, special("down"), undefined, log); check("Bounce Barrage hops 3 times", log.list.filter(e => e.type === "boing").length === 3 && m.fighters[0].state === "free" && m.fighters[1].percent > 5, m.fighters[1].percent);
+  for (const kind of ["poopiest", "pooperton"]) {
+    m = pair(kind, 0); Object.assign(m.fighters[0], { x: 9.7, y: -3.2, grounded: false, airJump: false }); play(m, 200, (i, f) => ({ left: true, up: f.state === "attack" || i === 0, special: i === 0 }));
+    check(kind + "'s up special is a rescue", m.fighters[0].falls === 0);
+  }
+  const airTime = kind => { const m = fresh(kind, "sage"); let n = 0; play(m, 90, i => ({ jump: i < 20 }), undefined, m => { if (!m.fighters[0].grounded) n++; }); return n; };
+  check("Pooperton is floaty", airTime("pooperton") > airTime("unclePoop"), airTime("pooperton") + " vs " + airTime("unclePoop"));
+}
 // ----- Grabs -----
 {
   const grabbed = (percent = 0, foe = () => ({})) => { const m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; m.fighters[1].percent = percent; return play(m, 14, i => ({ shield: i < 5, attack: i > 1 && i < 5 }), foe); };
@@ -106,26 +125,6 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; const both = i => ({ shield: i < 5, attack: i > 1 && i < 5 }); play(m, 14, both, both);
   check("two grabs at once cancel out", m.fighters.every(f => f.state === "free"));
   m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; play(m, 14, both, i => ({ attack: i === 0 })); check("an attack beats a grab", m.fighters[0].percent > 0 && m.fighters[1].state !== "held");
-}
-// ----- The computer opponent -----
-{
-  let seed = 11; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const duel = (kindA, a, kindB, b, games) => { const wins = [0, 0, 0]; let frames = 0;
-    for (let g = 0; g < games; g++) { const m = new Match([kindA, kindB]), brains = [new Brain(a, random), new Brain(b, random)];
-      for (let i = 0; i < 60 * 300 && m.winner === null; i++) { m.step(m.fighters.map((f, k) => brains[k].think(m, f))); frames++; }
-      wins[m.winner === null || m.winner < 0 ? 2 : m.winner]++; }
-    wins.time = Math.round(frames / games / 60); return wins; };
-  for (const kind of Object.keys(KINDS)) {
-    let w = duel(kind, "Medium", kind, "Easy", 16); check(kind + ": Medium beats Easy", w[0] > 12, w + ", " + w.time + " s");
-    w = duel(kind, "Hard", kind, "Medium", 16); check(kind + ": Hard beats Medium", w[0] > 11, w + ", " + w.time + " s");
-  }
-  const kinds = Object.keys(KINDS);
-  for (let a = 0; a < kinds.length; a++) for (let b = a + 1; b < kinds.length; b++) {
-    const w = duel(kinds[a], "Medium", kinds[b], "Medium", 60), share = w[0] / (w[0] + w[1]);
-    check("fair match: " + KINDS[kinds[a]].name + " and " + KINDS[kinds[b]].name, share > 0.3 && share < 0.7, w + ", " + w.time + " s");
-  }
-  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = fresh(Object.keys(KINDS)[i % 3], "sage"), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
-  check("the computer can get home", saved("Hard") >= 34 && saved("Easy") >= 16, "Easy " + saved("Easy") + ", Medium " + saved("Medium") + ", Hard " + saved("Hard") + " of 40");
 }
 // ----- Edges, lives and winning -----
 {
@@ -153,7 +152,7 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     return held;
   }; };
   for (let game = 0; game < 200; game++) {
-    const poop = game > 160 ? "unclePoop" : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
+    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton"][game % 3] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
     for (let i = 0; i < 60 * 240 && m.winner === null; i++) {
       m.step([a(i, m.fighters[0]), b(i, m.fighters[1])]); frames++;
       m.fighters.forEach((f, k) => {

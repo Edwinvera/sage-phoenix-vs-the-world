@@ -95,7 +95,7 @@ class Brain {
   // ----- Defending -----
   isDanger(me, seen) {
     if (seen.state !== "attack" || !MOVES[seen.move]) return false;
-    const gap = me.x - seen.x, reach = seen.move === "arcaneWhip" ? 3.4 : MOVES[seen.move].dash ? 3.4 : 1.4 + me.stats.wide + seen.wide;
+    const gap = me.x - seen.x, reach = seen.move === "arcaneWhip" ? 3.4 : MOVES[seen.move].dash || MOVES[seen.move].bounce ? 3.4 : 1.4 + me.stats.wide + seen.wide;
     return Math.abs(gap) < reach && Math.abs(me.y - seen.y) < 2.4 && (gap * seen.facing > -0.6 || MOVES[seen.move].both);
   }
   behindShield(me, seen) {
@@ -169,6 +169,7 @@ class Brain {
       if (dy < 2.4) return this.do([3, { up: true, attack: true }]);
       return this.do([16, { jump: true }], [3, { up: true, attack: true }]);
     }
+    if (downUse === "zone" && far > 0.8 && far < 3.4 && Math.abs(me.x) < STAGE.half - 2 && this.chance(0.1)) return this.do([3, { down: true, special: true }], [20, { [go]: true }]);
     if (dy < -1.5 && me.platform) return this.do([10, { down: true }]);
     if (dy > 1.8 && far < 4) return this.do([18, { jump: true, [go]: true }]);
 
