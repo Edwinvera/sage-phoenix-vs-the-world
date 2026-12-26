@@ -134,7 +134,9 @@ const LOOKS = {
   unclePoop: { build: buildUnclePoop, color: "#b9772f", swoosh: "#c4e86b", sparks: STINK },
   poopiest: { build: buildPoopiest, color: "#e0a21a", swoosh: "#a6d83a", sparks: STINK },
   pooperton: { build: buildPooperton, color: "#e0566b", swoosh: "#ffd98a", sparks: CORN },
-  redy: { build: buildRedy, color: "#ff5252", swoosh: "#ff8a80", sparks: RAINBOW }
+  redy: { build: buildRedy, color: "#ff5252", swoosh: "#ff8a80", sparks: RAINBOW },
+  babyBear: { build: buildBabyBear, color: "#c98a4b", swoosh: "#ffd35c", sparks: HONEY },
+  uncleEd: { build: buildUncleEd, color: "#8b5cf6", swoosh: "#b35cff", sparks: SWIRL }
 };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
@@ -151,6 +153,7 @@ class FighterView {
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = this.body.top + 0.57;
     this.wrap = makeWrap(this.body.wrap ? this.body.wrap[0] : KINDS[kind].wide); this.wrap.position.y = -this.middle; this.pivot.add(this.wrap); this.wrap.scale.y = this.body.wrap ? this.body.wrap[1] : Math.min(1.1, KINDS[kind].tall / 1.95);
     this.yolk = makeYolk(); this.yolk.position.y = this.body.top / (this.body.size || [1, 1])[1] - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
+    this.honey = makeStickyFeet(KINDS[kind].wide); this.spot.add(this.honey);
     this.show(false);
     this.spot.add(this.bubble, this.halo, this.tag);
     scene.add(this.pivot, this.spot);
@@ -261,7 +264,7 @@ class FighterView {
     if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
-    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (this.middle === MIDDLE ? 1 : 0.2), 0);
+    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (this.middle < 0.9 ? 0.2 : 1), 0);
     pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
@@ -269,7 +272,8 @@ class FighterView {
     const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped"].includes(rule.state), shout = ["attack", "grab", "throw"].includes(rule.state) || rule.cheering;
     body.face.update(dt, ouch ? "ouch" : shout ? "shout" : "smile");
     body.update(dt, charging || (move ? 0.7 : 0), rule);
-    this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0;
+    this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0; this.honey.visible = rule.slowed > 0 && !hidden;
+    if (this.honey.visible) this.honey.scale.setScalar(Math.min(1, rule.slowed / 25));
     if (rule.mixed > 0 && Math.random() < 0.2) { const a = -this.clock * 7; effects.addBit("star", V(rule.x + Math.cos(a) * 0.55, rule.y + body.top + 0.2, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffc21a", "#ffffff"], 0.09, 0.4, 0); }
 
     if (!hidden) for (const thing of body.puppet.swings) thing.update(dt);
@@ -301,7 +305,7 @@ function react(event) {
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
     case "shieldBreak": effects.hit(at.add(V(0, 1, 0)), 0.8, ["#bfe6ff", "#ffffff"]); SOUNDS.shieldBreak(); view.shake = 1; break;
     case "dodge": SOUNDS.dodge(); break;
-    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } if (event.move === "slingshot") SOUNDS.stretch(); if (event.move === "puffUp" || event.move === "squishShield") SOUNDS[event.move](); break;
+    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } if (event.move === "slingshot") SOUNDS.stretch(); if (["puffUp", "squishShield", "beeLift", "sneakySwap"].includes(event.move)) SOUNDS[event.move](); break;
     case "reach": SOUNDS.swing(); break;
     case "grab": who.rule.tickles = 0; SOUNDS.grab(); break;
     case "tickle": {
@@ -312,13 +316,17 @@ function react(event) {
     case "escape": effects.ringDust(at, 0.8); SOUNDS.escape(); break;
     case "trapSet": SOUNDS.trapSet(); break;
     case "stuck": effects.burst("star", at.add(V(0, 0.2, 0)), 24, 4, GLITTER, 0.08, 0.6, 7); SOUNDS.stuck(); bumpPercent(event.who); break;
+    case "honeyed": effects.burst("star", at.add(V(0, 0.5, 0.3)), 22, 4, HONEY, 0.09, 0.6, 9); SOUNDS.honeyed(); break;
+    case "planted": SOUNDS.planted(); break;
+    case "spring": effects.burst("star", at.add(V(0, 0.5, 0)), 14, 4, FLOWERS, 0.08, 0.5, 5); SOUNDS.boing(); break;
+    case "swap": effects.portal(at.add(V(0, 0.95, 0)), 0.35, "#b35cff", SWIRL); who.unstretch(); if (who.rule.move) SOUNDS.swap(); break;
     case "wrapped": effects.burst("star", at.add(V(0, 0.9, 0.3)), 24, 4, FOOD, 0.08, 0.6, 7); SOUNDS.wrapped(); bumpPercent(event.who); break;
     case "unwrap": effects.burst("star", at.add(V(0, 0.9, 0.3)), 30, 5, FOOD, 0.09, 0.7, 8); SOUNDS.escape(); break;
     case "mixed": effects.burst("star", at.add(V(0, 1.9, 0.3)), 18, 3, ["#fffdf5", "#ffc21a"], 0.08, 0.6, 7); SOUNDS.mixed(); break;
     case "field": effects.flash(at, 3, "#fff2b0", 0.2); effects.burst("star", at, 30, 5, RAINBOW, 0.09, 0.6, 3); SOUNDS.field(); break;
     case "zap": effects.burst("star", at.add(V(0, 0.9, 0.3)), 4, 2.5, RAINBOW, 0.07, 0.35, 1); SOUNDS.zap(); bumpPercent(event.who); break;
     case "counter": if (who.rule.kind === "redy") { effects.burst("star", at, 30, 6, RAINBOW, 0.09, 0.5, 2); effects.shockwave(at, 1.8, "#ff8a80"); SOUNDS.boing(); } else effects.portal(at, 0.6); SOUNDS.counter(); view.shake = Math.max(view.shake, 0.8); break;
-    case "portalIn": case "portalOut": effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
+    case "portalIn": case "portalOut": if (who.rule.kind === "uncleEd") effects.portal(at.add(V(0, 0.95, 0)), 0.35, "#b35cff", SWIRL); else effects.portal(at.add(V(0, 0.95, 0)), 0.35); if (event.type === "portalOut") who.unstretch(); SOUNDS[event.type](); break;
     case "ledge": SOUNDS.ledge(); break;
     case "charging": SOUNDS.charging(); break;
     case "shoot": effects.addShot(event.shot); if (!event.quiet) SOUNDS[event.move](); break;
@@ -355,6 +363,10 @@ window.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (playing && GAME_KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat) { down.add(e.code); tapped.add(e.code); } return; }
   if (e.repeat) return;
+  if (!unlocked && !playing) {
+    typed = (typed + (e.key || "").toUpperCase()).slice(-SECRET_CODE.length);
+    if (typed === SECRET_CODE) { unlockSecret(); return; }
+  }
   if (e.code === "Escape" || e.code === "KeyP") { if (playing) openMenu("pause"); else if (match && match.winner === null && !match.idle) closeMenu(); }
   if (e.code === "KeyM") { toggleSound(); showLabels(); }
   if (e.code === "KeyR" && playing && mode === "practice") resetPractice();
@@ -442,8 +454,27 @@ $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
+// ----- The secret fighter -----
+// Type the answer to the riddle on the menu. (No keyboard? Tap the title 7 times.)
+// He stays unlocked on this computer. Later, beating Arcade mode will unlock him too.
+const SECRET = "uncleEd", SECRET_CODE = "SOAP", RIDDLE = "Someone is hiding here! What washes the poop off an uncle? " + (matchMedia("(pointer: coarse)").matches ? "Got it? Then scrub the title: 7 taps." : "Type it.");
+let unlocked = false, typed = "", titleTaps = 0;
+try { unlocked = localStorage.getItem("worldUncleEd") === "yes"; } catch (e) { /* saving is off here, and that's fine */ }
+function unlockSecret() {
+  if (unlocked) return;
+  unlocked = true; try { localStorage.setItem("worldUncleEd", "yes"); } catch (e) { /* same */ }
+  startSound(); SOUNDS.swap(); SOUNDS.win(); hint("Squeaky clean! Uncle Ed joins the fight."); showSecret(); makeTheRest();
+}
+function hint(words) { $("hint").textContent = words; $("hint").hidden = false; }
+function showSecret() {
+  const card = $("pick-" + SECRET); card.classList.toggle("secret", !unlocked); card.lastChild.textContent = unlocked ? KINDS[SECRET].name : "???";
+  card.setAttribute("aria-label", unlocked ? KINDS[SECRET].name : "Secret fighter");
+}
+$("title").onclick = () => { if (++titleTaps >= 7) unlockSecret(); };
+
 // Pick for the slot that's lit up, then the other slot lights up. Pick someone who's taken and you two swap.
 function choose(kind) {
+  if (kind === SECRET && !unlocked) { hint(RIDDLE); return; }
   const other = 1 - choosing;
   if (picks[other] === kind) picks[other] = picks[choosing];
   picks[choosing] = kind; choosing = other; showLabels();
@@ -455,13 +486,14 @@ for (const kind in LOOKS) {
   card.id = "pick-" + kind; card.className = "card-pick"; card.style.setProperty("--color", LOOKS[kind].color);
   photo.alt = ""; name.textContent = KINDS[kind].name; card.append(photo, name); card.onclick = () => choose(kind); $("roster").append(card);
 }
+showSecret();
 // Sculpting takes a moment, so nobody is made until they're needed. The menu
 // opens with two fighters, and the rest get made while you're choosing.
 function getFighter(kind) {
   return cast[kind] = cast[kind] || new FighterView(kind);
 }
 function makeTheRest() {
-  const kind = Object.keys(LOOKS).find(kind => !portraits[kind]);
+  const kind = Object.keys(LOOKS).find(kind => !portraits[kind] && (kind !== SECRET || unlocked));
   if (!kind) return;
   if (!playing) { getFighter(kind); takePortrait(kind); showLabels(); draw(); }          // not during a fight: it would skip
   setTimeout(makeTheRest, playing ? 1000 : 120);
@@ -483,6 +515,7 @@ function takePortrait(kind) {
     const wide = kind === "sage" || kind === "phoenix" ? 0 : 1;
     const tall = look.body.top / 2.1;
     lens.position.set(0, wide ? 1.3 * tall : 1.5, wide ? 5.6 * tall : 3.7); lens.lookAt(0, wide ? 1.1 * tall : 1.38, 0);
+    if (look.body.portrait) { const [high, aim, away] = look.body.portrait; lens.position.set(0, high, away); lens.lookAt(0, aim, 0); }
     renderer.render(scene, lens);
     const photo = document.createElement("canvas"); photo.width = photo.height = 256; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 256, 256);
     portraits[kind] = photo.toDataURL("image/jpeg", 0.9); $("pick-" + kind).firstChild.src = portraits[kind];

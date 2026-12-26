@@ -27,10 +27,10 @@ const HEAD_WITH_EARS = HEAD_CLAY.concat([
   ])
 ]);
 
-function armsAndHands(armSize = 1) {
-  const parts = [limb("chest", [0, 1.04, -0.01], [0, 1.24, 0], 0.085, 0.085)];  // neck
+function armsAndHands(armSize = 1, joints = KID_JOINTS, neck = [1.04, 1.24]) {
+  const parts = [limb("chest", [0, neck[0], -0.01], [0, neck[1], 0], 0.085, 0.085)];  // neck
   for (const [side, s] of SIDES) {
-    const J = KID_JOINTS, arm = J["arm" + side].at, fore = J["fore" + side].at, hand = J["hand" + side].at;
+    const J = joints, arm = J["arm" + side].at, fore = J["fore" + side].at, hand = J["hand" + side].at;
     parts.push(limb("arm" + side, arm, fore, 0.064 * armSize, 0.053 * armSize, { melt: 0.03 }));
     parts.push(limb("fore" + side, fore, hand, 0.055 * armSize, 0.043, { melt: 0.03 }));
     // Hands point down and out, like the arm. d = one step along the arm.
@@ -47,12 +47,12 @@ function armsAndHands(armSize = 1) {
   return parts;
 }
 
-function addShoes(puppet, color, accent) {
+function addShoes(puppet, color, accent, soles = "#fbfaf6") {
   const upper = toyMaterial(color, { roughness: 0.38, rim: 0.4 });
-  const white = toyMaterial("#fbfaf6", { roughness: 0.5 });
+  const white = toyMaterial(soles, { roughness: 0.5 });
   const trim = toyMaterial(accent, { roughness: 0.45 });
   for (const [side] of SIDES) {
-    const foot = "foot" + side, x = KID_JOINTS[foot].at[0];
+    const foot = "foot" + side, x = puppet.joints[foot].at[0];
     puppet.addStiff(sculpt([
       ball(foot, [x, 0.078, 0.105], [0.082, 0.064, 0.098]),
       ball(foot, [x, 0.095, -0.012], [0.074, 0.078, 0.082], { melt: 0.06 }),
@@ -86,7 +86,7 @@ const FACE_AREA = { x: [-0.33, 0.33], y: [1.19, 1.71] };
 const FACE_PIXELS = [1024, 807];
 
 class Face {
-  constructor(puppet, look) {
+  constructor(puppet, look, clay = HEAD_CLAY, area = FACE_AREA) {
     this.look = look;
     this.picture = document.createElement("canvas");
     [this.picture.width, this.picture.height] = FACE_PIXELS;
@@ -96,7 +96,7 @@ class Face {
     const material = new THREE.MeshStandardMaterial({
       map: this.texture, transparent: true, roughness: 0.32, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false
     });
-    const mesh = puppet.addStiff(sticker(HEAD_CLAY, FACE_AREA, { across: 56, up: 48 }), material, "head");
+    const mesh = puppet.addStiff(sticker(clay, area, { across: 56, up: 48 }), material, "head");
     mesh.castShadow = false;
     this.mood = "smile"; this.untilBlink = 1 + Math.random() * 2; this.painted = "";
   }

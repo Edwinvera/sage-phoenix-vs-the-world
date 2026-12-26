@@ -12,7 +12,7 @@ const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS };
 
 class Effects {
   constructor(scene) {
@@ -112,13 +112,13 @@ class Effects {
     this.shows.push({ mesh, age: 0, life: 0.24, shape, draw: (m, t) => { m.material.opacity = 1 - t * t * t; m.scale.setScalar((1 + strength * 0.2) * (0.92 + t * 0.12)); } });
   }
   // A spinning ring of fire you can step through
-  portal(at, turn = 0) {
-    const group = new THREE.Group(), gold = new THREE.MeshBasicMaterial({ color: new THREE.Color("#ffa726").multiplyScalar(1.6), transparent: true, depthWrite: false });
+  portal(at, turn = 0, color = "#ffa726", colors = MAGIC) {
+    const group = new THREE.Group(), gold = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.6), transparent: true, depthWrite: false });
     group.add(new THREE.Mesh(this.portalShape, gold), new THREE.Mesh(this.innerShape, gold));
     group.position.copy(at); group.rotation.y = turn; group.material = gold; this.scene.add(group);
     this.shows.push({ mesh: group, age: 0, life: 0.42, draw: (m, t) => { m.scale.setScalar(Math.max(0.01, Math.sin(Math.min(1, t * 1.15) * Math.PI) ** 0.5)); m.rotation.z = t * 5; gold.opacity = 1 - t * t * t; } });
-    this.flash(at, 2.6, "#ff8c1a", 0.35);
-    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; this.addBit("star", at.clone().add(V(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.1)), V(-Math.sin(a) * 4, Math.cos(a) * 4, 0), MAGIC, 0.07, 0.4, 2); }
+    this.flash(at, 2.6, color, 0.35);
+    for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; this.addBit("star", at.clone().add(V(Math.cos(a) * 1.0, Math.sin(a) * 1.0, 0.1)), V(-Math.sin(a) * 4, Math.cos(a) * 4, 0), colors, 0.07, 0.4, 2); }
   }
   // Phoenix's mirror: a disc of magic held out in front
   mirror(group, facing) {
@@ -159,6 +159,10 @@ class Effects {
       mesh = new THREE.Mesh(this.burritoShape, this.tortilla); mesh.scale.setScalar(1.35); mesh.castShadow = true;
     } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
       mesh = makeCorn(); mesh.scale.setScalar(shot.type === "cornThrow" ? 1.35 : 1);
+    } else if (shot.type === "honeyBlob") { mesh = makeHoneyBlob();
+    } else if (shot.type === "soapThrow") { mesh = makeSoap();
+    } else if (shot.type === "plantFlower") {          // a seed, until it lands
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10).scale(1, 1.3, 1), toyMaterial("#7a4a24"));
     } else if (shot.type === "rainbowBomb") {
       mesh = makeRainbowBall(); mesh.scale.setScalar(1.25);
     } else if (shot.type === "stinkWave") {      // a little cloud that rolls along the floor
@@ -190,6 +194,18 @@ class Effects {
         if (!shot.done) { rippleForcefield(seen.field, shot.age, SHOTS[shot.type].field.life); if (Math.random() < 0.3) this.addBit("star", at.clone().add(V(between(-1, 1), between(-0.6, 0.9), between(0, 0.8))), V(0, 1, 0), RAINBOW, 0.07, 0.5, 0); return true; }
         this.removeField(seen.field); return false;
       }
+      if (shot.waiting && shot.type === "plantFlower") {
+        if (!seen.flower) { this.scene.remove(mesh); seen.flower = seen.mesh = makeFlower(pick(FLOWERS)); seen.flower.position.copy(at); this.scene.add(seen.flower); }
+        // Grows with a wobble. When it springs, the stem shoots up and settles down
+        const f = seen.flower, t = Math.min(1, shot.age / 18), grow = t < 1 ? 1 - Math.cos(t * 5) * (1 - t) : 1, left = Math.min(1, (SHOTS.plantFlower.life - shot.age) / 30);
+        if (shot.done === "hit") seen.boing = 0; else if (shot.sprung && shot.age - shot.sprung < 40) seen.boing = shot.age - shot.sprung;
+        const boing = seen.boing === undefined ? 0 : Math.exp(-seen.boing / 9) * Math.cos(seen.boing * 0.45) * 2.4;
+        f.scale.setScalar(Math.max(0.01, grow * left)); f.stem.scale.y = 1 + boing; f.head.position.y = 0.5 * (1 + boing); f.rotation.z = Math.sin(shot.age * 0.07) * 0.06;
+        if (!shot.done) return true;
+        this.burst("star", at.clone().add(V(0, 0.6, 0)), 26, 5, FLOWERS, 0.10, 0.7, 5); this.scene.remove(f);
+        if (shot.done === "hit") this.shows.push({ mesh: f, age: 0, life: 0.6, draw: (m, t) => { const up = Math.exp(-t * 4) * Math.cos(t * 16) * 2.4; m.stem.scale.y = 1 + up; m.head.position.y = 0.5 * (1 + up); m.scale.setScalar(Math.max(0.01, 1 - Math.max(0, t - 0.6) * 2.5)); } }), f.material = { dispose() {} }, this.scene.add(f);
+        return false;
+      }
       if (shot.waiting && !shot.done) {                // a puddle of glue, sparkling so you can spot it
         if (mesh.geometry !== this.splatShape) { mesh.geometry = this.splatShape; mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.burst("star", at, 20, 4, GLITTER, 0.07, 0.6, 7); }
         const grow = Math.min(1, shot.age / 8), dry = Math.min(1, (SHOTS.glueTrap.life - shot.age) / 40), wobble = 1 + Math.sin(shot.age * 0.12) * 0.04;
@@ -202,7 +218,8 @@ class Effects {
         if (shot.age % 3 === 0) this.stink(at.clone().add(V(0, 0.15, 0)), 1, 0.3);
         if (!shot.done) return true;
       }
-      if (tumbles) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
+      if (shot.sliding) { mesh.rotation.set(0, Math.sin(shot.age * 0.2) * 0.4, 0); if (shot.age % 2 === 0) this.addBit("puff", at, V(-shot.vx * 0.1, between(0.2, 0.9), between(-0.3, 0.3)), SUDS, between(0.04, 0.09), 0.5, -0.3); }
+      else if (tumbles) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
       hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));
       seen.trail += dt;
       while (seen.trail > 0.02) {

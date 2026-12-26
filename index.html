@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton or Redy on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear or a secret fighter on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -31,14 +31,16 @@
   .slot[aria-pressed=true] { border-color: #7433d1; }
   .slot img { width: 76px; height: 76px; border-radius: 10px; background: var(--color); flex: none; }
   .slot small { display: block; font-size: .85rem; } .slot b { font-size: 1.1rem; }
-  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; margin-top: 14px; }
+  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 14px; }
   .card-pick { position: relative; display: flex; flex-direction: column; align-items: center; padding: 5px 5px 7px; font-size: .85rem; border: 4px solid transparent; }
   .card-pick img { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; margin-bottom: 4px; background: var(--color); }
   .card-pick:hover { background: #fff3c4; } .card-pick[aria-pressed=true] { border-color: #7433d1; }
   .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; line-height: 28px; background: #ff4fa3; color: #1d2440; }
   .card-pick[data-who="2"]::after { background: #7de3ff; }
-  @media (max-width: 520px) { .slot { flex-direction: column; text-align: center; gap: 4px; } .card-pick { font-size: .8rem; } }
+  .card-pick.secret img { visibility: hidden; } .card-pick.secret::before { content: "?"; position: absolute; left: 5px; right: 5px; top: 5px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; background: #3b3357; color: #ffe066; font-size: 3rem; }
+  @media (max-width: 520px) { #roster { grid-template-columns: repeat(4, 1fr); gap: 7px; } .slot { flex-direction: column; text-align: center; gap: 4px; } .card-pick { font-size: .8rem; } }
   .label { margin: 0 0 -4px; font-weight: bold; }
+  #hint { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: #3b3357; color: #ffe066; font-weight: bold; text-align: center; }
   table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .95rem; }
   th, td { text-align: left; padding: 4px 6px; border-top: 1px solid #e6d9b8; } th { font-weight: bold; border: 0; }
   #tip { margin: 12px 0 0; font-size: .95rem; line-height: 1.45; }
@@ -94,6 +96,7 @@
     <button class="slot" id="slot1"><img id="slot1-picture" alt=""><span><small>Rival</small><b id="slot1-name"></b></span></button>
   </div>
   <div id="roster" role="group" aria-label="Choose a fighter"></div>
+  <p id="hint" aria-live="polite" hidden></p>
   <p class="label" style="margin-top:14px">The computer is</p>
   <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
   <div class="row"><button class="go" id="solo">Fight the computer</button><button class="go" id="duo">2 players</button><button class="go" id="practice">Practice</button></div>
@@ -117,6 +120,8 @@
 <script src="kids.js"></script>
 <script src="poops.js"></script>
 <script src="redy.js"></script>
+<script src="bear.js"></script>
+<script src="ed.js"></script>
 <script src="effects.js"></script>
 <script src="sounds.js"></script>
 <script src="coachwood.js"></script>

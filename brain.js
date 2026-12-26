@@ -68,12 +68,12 @@ class Brain {
     const side = Math.sign(me.x), back = side > 0 ? { left: true } : { right: true };
     if (this.home === null) this.home = { fumble: !this.chance(0.55 + this.level.smart * 0.45), beat: 0 };
     this.home.beat++;
-    if (!["free", "helpless"].includes(me.state)) return Object.assign({ up: me.move === "portal" }, back);
+    if (!["free", "helpless"].includes(me.state)) return Object.assign({ up: !!(MOVES[me.move] && MOVES[me.move].portal) }, back);
     const far = Math.abs(me.x) - STAGE.half, tap = this.home.beat % 8 < 4;
     if (me.vy < 0 && me.state === "free") {
       if (me.airJump && me.y < (far > 3 ? 2 : -0.8)) return Object.assign({ jump: tap }, back);
       if (me.hoverLeft > 0 && !me.airJump && me.y > -2.2) return Object.assign({ jump: true }, back);
-      const drop = me.stats.specials.up === "portal" ? -1.4 : -2;
+      const drop = MOVES[me.stats.specials.up].portal ? -1.4 : -2;
       if (!me.airJump && me.y < drop && far > 0.3 && !(this.home.fumble && me.y > -5)) return Object.assign({ up: true, special: tap }, back);
       if (!me.airJump && far > 4 && MOVES[me.stats.specials.side].dash && !me.onceUsed) return Object.assign({ special: tap }, back);
     }
@@ -178,6 +178,9 @@ class Brain {
     if (downUse === "zone" && far > 0.8 && far < 3.4 && Math.abs(me.x) < STAGE.half - 2 && this.chance(0.1)) return this.do([3, { down: true, special: true }], [20, { [go]: true }]);
     if (dy < -1.5 && me.platform) return this.do([10, { down: true }]);
     if (dy > 1.8 && far < 4) return this.do([18, { jump: true, [go]: true }]);
+
+    // Uncle Ed: stuck near the edge? Now THEY are
+    if (downUse === "swap" && !me.swapWait && far < 6.5 && Math.abs(me.x) > Math.abs(seen.x) + 2.2 && smart && this.chance(0.35)) return this.do([3, { down: true, special: true }], [18, {}]);
 
     // Too far away: shoot, sneak in, or just run over
     const r = this.random(), face = [2, { [go]: true }];

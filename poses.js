@@ -206,6 +206,22 @@ const REDY_POSES = Object.assign({}, PHOENIX_POSES, {
   squishShield: { keys: [[4, makePose({ hips: [0, -0.02, 0], handL: [0.34, 0.82, 0.15], handR: [-0.34, 0.82, 0.15], footL: [0.16, 0.115, 0], footR: [-0.16, 0.115, 0] })], [30, null]] }
 });
 
+// Baby Bear is Phoenix-sized trouble in a tiny body
+const BEAR_POSES = Object.assign({}, PHOENIX_POSES, {
+  honeyBlob: { keys: [[8, makePose({ hips: [0, -0.04, -0.06], chestTurn: [-0.25, 0, 0], handL: [0.14, 1.42, -0.05], handR: [-0.14, 1.42, -0.05] })], [13, twoHands(1.02, 0.50, 0.35)], [22, null]] },
+  tumbleRoll: { keys: [[7, POSES.squat], [10, POSES.tuck], [32, null], [38, POSES.squat]], flip: [8, 32, 2] },
+  beeLift: { keys: [[7, POSES.squat], [11, makePose({ hips: [0, 0.03, 0], headTurn: [-0.25, 0, 0], handL: [0.15, 1.47, 0.04], handR: [-0.15, 1.47, 0.04], footL: [0.09, 0.18, 0.10], footR: [-0.09, 0.26, -0.08], toeL: 0.7, toeR: 0.9 })], [56, null]] },
+  plantFlower: { keys: [[6, POSES.squat], [13, twoHands(0.62, 0.36, 0.55, 0.10)], [24, null]] }
+});
+// Uncle Ed: big sweeping gestures, like a stage magician who's up to no good
+const snap = (up, forward) => makePose({ hips: [0, -0.03, 0.02], hipsTurn: [0, 0.2, 0], chestTurn: [-0.06, 0.25, 0], headTurn: [0.12, -0.3, 0.08], handR: [-0.22, up, forward], handL: [0.30, 0.84, -0.14], footL: [0.14, 0.115, 0.14], footR: [-0.14, 0.115, -0.12] });
+const ED_POSES = Object.assign({}, PHOENIX_POSES, {
+  soapThrow: { keys: [[8, pullBack], [14, reachR(1.12, 0.48, 0.2)], [22, null]] },
+  blenderDash: { keys: [[12, twoHands(1.02, 0.14, -0.2, 0.13)], [17, twoHands(1.06, 0.48, 0.28, 0.13)], [38, null]] },
+  swirlPortal: { keys: [[7, makePose({ hips: [0, -0.08, 0], chestTurn: [-0.1, 0, 0], handL: [0.44, 1.30, 0.10], handR: [-0.44, 1.30, 0.10] })], [18, POSES.tuck], [21, star], [28, null]] },
+  sneakySwap: { keys: [[10, snap(1.30, 0.20)], [17, snap(1.34, 0.24)], [19, snap(1.18, 0.40)], [32, null]] }
+});
+
 // null in a key list means "hold the pose before it"
 function attackPose(kind, moves, name, frame, resting) {
   const { keys } = moves[name], length = (OWN_MOVES[kind] && OWN_MOVES[kind][name] || MOVES[name]).length;

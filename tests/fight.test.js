@@ -126,6 +126,29 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   m = pair(6); Object.assign(m.fighters[0], { x: 9.7, y: -3, grounded: false, airJump: false }); play(m, 240, (i, f) => ({ left: true, up: f.state === "attack" || i === 0, special: i === 0 })); check("puffing up is a rescue", m.fighters[0].falls === 0);
   m = pair(1.1); play(m, 30, special("down"), i => ({ left: i < 9, attack: i === 6 })); check("squishing bounces hits back", m.fighters[0].percent === 0 && m.fighters[1].percent > 0, m.fighters[1].percent);
 }
+// ----- Baby Bear and Uncle Ed -----
+{
+  const pair = (kind, gap) => { const m = fresh(kind, "sage"); m.fighters[0].x = 0; m.fighters[1].x = gap; return m; };
+  const special = dir => i => i < 3 ? { [dir]: true, special: true } : {};
+  let m = play(pair("babyBear", 3), 70, special("none")); const sticky = m.fighters[1]; check("honey makes you slow", sticky.slowed > 0, sticky.percent);
+  const run = f => { const x = f.x; play(m, 30, undefined, () => ({ right: true })); return f.x - x; };
+  const slowRun = run(sticky); m = pair("babyBear", 3); check("half as fast, in fact", slowRun < run(m.fighters[1]) * 0.65, slowRun.toFixed(1));
+  m = play(pair("babyBear", 3), 45, special("right")); check("tumble roll", m.fighters[1].percent > 6, m.fighters[1].percent);
+  m = play(pair("babyBear", 5), 70, special("down")); check("a planted flower waits", m.shots.length === 1 && m.shots[0].waiting);
+  m.fighters[1].x = m.shots[0].x; let top = 0; play(m, 40, undefined, undefined, m => { top = Math.max(top, m.fighters[1].y); }); check("and springs up under a rival", top > 2 && m.shots.length === 0, top.toFixed(1));
+  m = play(pair("babyBear", 5), 70, special("down")); Object.assign(m.fighters[0], { x: m.shots[0].x, y: 1, grounded: false }); top = 0; play(m, 40, undefined, undefined, m => { top = Math.max(top, m.fighters[0].y); });
+  check("Baby Bear bounces on it", top > 3 && m.fighters[0].percent === 0 && m.shots.length === 1, top.toFixed(1));
+  m = play(pair("uncleEd", 7.2), 100, special("none")); check("soap slides along the floor", m.fighters[1].percent > 5, m.fighters[1].percent);
+  m = play(pair("uncleEd", 3.5), 50, special("right")); check("blender dash", m.fighters[1].percent > 9, m.fighters[1].percent);
+  m = play(pair("uncleEd", 0.9), 30, special("up")); check("his portal hurts whoever he leaves behind", m.fighters[1].percent > 7 && m.fighters[0].y > 2, m.fighters[1].percent);
+  m = pair("uncleEd", 5); play(m, 25, special("down")); check("Sneaky Swap trades places", Math.abs(m.fighters[0].x - 5) < 0.2 && Math.abs(m.fighters[1].x) < 0.2);
+  play(m, 60, special("down")); check("but not again right away", m.fighters[0].x > 4);
+  m = pair("uncleEd", 5); play(m, 25, special("down"), () => ({ shield: true })); check("a shield stops the swap", Math.abs(m.fighters[0].x) < 0.2);
+  m = pair("uncleEd", 3); Object.assign(m.fighters[0], { x: 9, y: 0.5, grounded: false }); play(m, 25, special("down")); check("falling? swap. Now you're falling", m.fighters[1].x > 8 && m.fighters[0].x < 4);
+  for (const kind of ["babyBear", "uncleEd"]) {
+    m = pair(kind, 0); Object.assign(m.fighters[0], { x: 9.6, y: -3, grounded: false, airJump: false }); play(m, 220, (i, f) => ({ left: true, up: f.state === "attack" || i === 0, special: i === 0 })); check(kind + "'s up special is a rescue", m.fighters[0].falls === 0);
+  }
+}
 // ----- Grabs -----
 {
   const grabbed = (percent = 0, foe = () => ({})) => { const m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; m.fighters[1].percent = percent; return play(m, 14, i => ({ shield: i < 5, attack: i > 1 && i < 5 }), foe); };
@@ -167,7 +190,7 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     return held;
   }; };
   for (let game = 0; game < 200; game++) {
-    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy"][game % 4] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
+    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy", "babyBear", "uncleEd"][game % 6] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
     for (let i = 0; i < 60 * 240 && m.winner === null; i++) {
       m.step([a(i, m.fighters[0]), b(i, m.fighters[1])]); frames++;
       m.fighters.forEach((f, k) => {

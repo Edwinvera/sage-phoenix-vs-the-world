@@ -43,6 +43,13 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 | up | **Puff Up** swells like a balloon and drifts up. Steer it! |
 | down | **Squish Shield** goes flat, and your own hit bounces back at you |
 
+| Special + | Baby Bear | Uncle Ed (secret) |
+|---|---|---|
+| nothing | **Honey Blob** sticks to your feet: half speed for 2.5 seconds | **Soap Throw** lands, then keeps sliding |
+| left/right | **Tumble Roll** curls into a ball | **Blender Dash** winds up, then charges |
+| up | **Bee Lift**: four bees carry him. Steer them! | **Swirling Portal** goes any way you hold, and hurts anyone he leaves behind |
+| down | **Plant a Flower** springs rivals into the air. Baby Bear can jump on it to bounce | **Sneaky Swap** trades places with his rival. Shields stop it, and it needs 5 seconds to recharge |
+
 Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
@@ -57,13 +64,15 @@ Up + special saves you when you fall, but then you can't do anything until you l
 | `kids.js` | What Sage and Phoenix look like: colors, hair, faces, clothes |
 | `poops.js` | What Uncle Poop, Poopiest and Pooperton look like, plus burritos, eggs and corn |
 | `redy.js` | What Redy looks like, her squash and stretch, plus rainbow bombs and forcefields |
+| `bear.js` | What Baby Bear looks like, plus honey, bees and flowers |
+| `ed.js` | What Uncle Ed looks like, plus soap and the blender |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
 | `main.js` | Lights, camera, controls, menu and the game loop |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node world/tests/fight.test.js` |
-| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` |
+| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` (add `1 3` for part 1 of 3, to run parts at the same time) |
 | `lib/three.bundle.js` | Three.js 0.180.0, the 3D library (MIT license, in `lib/`) |
 
 Every character and place is made in code. There are no model or image files.
@@ -86,9 +95,9 @@ Every character and place is made in code. There are no model or image files.
 | Poopiest | Heaviest and slowest, rules the floor. Gold crown | Corn throw | Belly slide | Stink geyser | Stink Slam | Yes |
 | Pooperton | Bouncy and fancy. Top hat | Corn lob | Cane poke | Top hat copter | Bounce Barrage | Yes |
 | Redy | Small, light and stretchy. Hard to hit, easy to launch | Rainbow Bomb | Slingshot | Puff Up | Squish Shield | Yes |
-| Baby Bear | Smallest and lightest, flies far when hit | Honey blob | Tumble roll | Balloon | Plant a flower | Batch 3 |
-| Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Batch 3 |
+| Baby Bear | Smallest and lightest, flies far when hit | Honey blob | Tumble roll | Bee lift | Plant a flower | Yes |
+| Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Yes |
 | Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Batch 4 |
 | Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Batch 4 |
 
-Uncle Ed unlocks by beating Arcade mode, with a secret code until that mode exists.
+Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the menu, or tap the title 7 times. He stays unlocked on that computer.
