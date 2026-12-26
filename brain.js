@@ -25,7 +25,7 @@ class Brain {
   think(match, me) {
     const foe = match.fighters[1 - me.index];
     this.memory.push({ x: foe.x, y: foe.y, vx: foe.vx, state: foe.state, move: foe.move, moveTime: foe.moveTime, facing: foe.facing,
-      grounded: foe.grounded, percent: foe.percent, safe: foe.safe, wide: foe.stats.wide });
+      grounded: foe.grounded, percent: foe.percent, safe: foe.safe, wide: foe.stats.wide, brief: foe.dizzyFor < 100 });
     if (this.memory.length > this.level.late) this.memory.shift();
     const seen = this.memory[0];
 
@@ -143,7 +143,7 @@ class Brain {
     if (trap && smart) return this.do([12, { jump: true, [go]: true }]);
 
     // They can't move: wind up a big one!
-    if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
+    if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" && !seen.brief ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
 
     // They're off the island. Guard the edge, or go get 'em.
     if (Math.abs(seen.x) > STAGE.half + 0.3 && !seen.grounded) {

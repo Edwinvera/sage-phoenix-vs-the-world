@@ -59,7 +59,13 @@ const KINDS = {
              wide: 0.33, tall: 1.1, ai: { side: [1.4, 4, 0.14], down: "trap" } },
   uncleEd: { name: "Uncle Ed", run: 6.4, air: 5.3, weight: 1.06, power: 0.98, doubleJump: 14.2, hover: 0,
              specials: { neutral: "soapThrow", side: "blenderDash", up: "swirlPortal", down: "sneakySwap" },
-             wide: 0.42, tall: 2.15, ai: { side: [1.8, 4.4, 0.14], down: "swap" } }
+             wide: 0.42, tall: 2.15, ai: { side: [1.8, 4.4, 0.14], down: "swap" } },
+  otis:    { name: "Otis", run: 6.8, air: 5.2, weight: 1.16, power: 0.99, doubleJump: 13.8, hover: 0, fall: 1.05,
+             specials: { neutral: "bark", side: "chargingTackle", up: "superLeap", down: "bigLick" },
+             wide: 0.6, tall: 1.6, ai: { side: [1.8, 4.6, 0.16], down: "close" } },
+  daisy:   { name: "Daisy", run: 7.8, air: 6.3, weight: 0.93, power: 1.02, doubleJump: 15.0, hover: 0,
+             specials: { neutral: "howlWave", side: "lickChase", up: "earCopter", down: "digPop" },
+             wide: 0.5, tall: 1.4, ai: { side: [1.6, 5, 0.14], down: "zone" } }
 };
 
 
@@ -83,6 +89,10 @@ const KINDS = {
 //   portal    vanish, then pop out in the direction you hold
 //   swap      the frame you trade places with your rival
 //   slow      sticky honey: walk and jump at half speed for this many frames
+//   tough     hits that launch slower than this can't stop the dash
+//   steer     hold the other way during a dash to turn around, once
+//   heal      % you get back when it lands
+//   dig       go underground at one frame, pop up at another. Only works on the ground
 //   counter   from/to = the frames that send an attack right back
 const MOVES = {
   jab1:  { length: 17, next: "jab2", nextAt: 8,  hits: [{ from: 4, to: 7, x: 0.95, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
@@ -137,7 +147,17 @@ const MOVES = {
   soapThrow:   { length: 40, shoot: 14 },
   blenderDash: { length: 58, once: true, dash: { from: 16, to: 34, speed: 11.5 }, hits: [{ from: 16, to: 34, x: 0.9, y: 1.1, r: 0.5 }], damage: 11, base: 9, grow: 15, angle: 50 },
   swirlPortal: { length: 34, rescue: true, portal: true, both: true, hits: [{ from: 7, to: 10, x: 0, y: 1.0, r: 1.0 }], damage: 9, base: 8, grow: 13, angle: 62 },
-  sneakySwap:  { length: 44, once: true, swap: 18 }
+  sneakySwap:  { length: 44, once: true, swap: 18 },
+  // Otis's specials
+  bark:           { length: 42, shoot: 14 },
+  chargingTackle: { length: 58, once: true, tough: 17, dash: { from: 15, to: 33, speed: 12 }, hits: [{ from: 15, to: 33, x: 0.85, y: 0.8, r: 0.6 }], damage: 12, base: 9, grow: 16, angle: 42 },
+  superLeap:      { length: 50, rescue: true, rise: { at: 9, speed: 17.5, across: 7 }, hits: [{ from: 9, to: 22, x: 0.5, y: 1.0, r: 0.7 }], damage: 8, base: 9, grow: 11, angle: 70 },
+  bigLick:        { length: 44, heal: 4, hits: [1.2, 1.9].map(x => ({ from: 13, to: 19, x, y: 1.0, r: 0.42 })), damage: 8, base: 8, grow: 11, angle: 74 },
+  // Daisy's specials
+  howlWave:  { length: 46, shoot: 17 },
+  lickChase: { length: 64, once: true, dash: { from: 10, to: 42, speed: 11, steer: true }, hits: [{ from: 10, to: 42, x: 0.8, y: 0.8, r: 0.5 }], damage: 8, base: 8, grow: 11, angle: 66 },
+  earCopter: { length: 70, rescue: true, both: true, copter: { from: 8, to: 60, speed: 5.4, across: 6.8 }, hits: [{ from: 9, to: 54, x: 0.45, y: 1.35, r: 0.4 }, { from: 9, to: 54, x: -0.45, y: 1.35, r: 0.4 }], damage: 6, base: 8, grow: 8, angle: 70 },
+  digPop:    { length: 84, ground: true, both: true, dig: { down: 15, up: 54, speed: 6.5 }, hits: [{ from: 54, to: 62, x: 0, y: 0.7, r: 0.85 }], damage: 11, base: 10, grow: 14, angle: 80 }
 };
 const SWAP_REACH = 7, SWAP_WAIT = 300;       // how far a Sneaky Swap works, and frames between them
 // Some fighters have their own version of the basic attacks
@@ -181,6 +201,20 @@ for (const name in OWN_MOVES.redy) {
   const move = MOVES[name];
   OWN_MOVES.babyBear[name] = Object.assign({}, move, { length: move.length - 3, hits: move.hits.map(h => Object.assign({}, h, { from: Math.max(3, h.from - 1), x: h.x * 0.86, y: h.y * 0.66 })) });
 }
+// slower = extra frames before each hit.
+// The dogs bite, swipe and headbutt. Their heads are out in front, so they reach farther
+function likeADog(size, slower, damage) {
+  const copy = {};
+  for (const name in OWN_MOVES.redy) {
+    const move = MOVES[name], reach = ["jab1", "jab2", "jab3", "side", "airSide"].includes(name) ? 0.18 : 0, stronger = m => ({ damage: Math.round(m.damage * damage * 10) / 10 });
+    copy[name] = Object.assign({}, move, stronger(move), { length: move.length + slower * 2, hits: move.hits.map(h => ({ from: h.from + slower, to: h.to + slower, x: h.x * size + reach, y: h.y * 0.8 * size, r: h.r * size })) });
+    if (move.full) copy[name].full = Object.assign({}, move.full, stronger(move.full));
+    if (move.nextAt) copy[name].nextAt = move.nextAt + slower;
+  }
+  return copy;
+}
+OWN_MOVES.otis = likeADog(1.08, 5, 1.08);
+OWN_MOVES.daisy = likeADog(0.95, 0, 0.95);
 // Throws: grab someone, then pick a direction. Attack tickles them instead.
 const THROWS = {
   forward: { damage: 8, base: 10, grow: 12, angle: 40 },
@@ -206,7 +240,11 @@ const SHOTS = {
   // Waits like a glue trap, then springs up under whoever steps on it. Baby Bear can bounce on it too!
   plantFlower: { vx: 0.8, vy: 2, fall: 26, r: 0.55, life: 540, damage: 8, base: 16, grow: 9, angle: 86, spring: 17 },
   // Soap flies, lands, and keeps sliding
-  soapThrow:   { vx: 9.5, vy: 3, fall: 14, r: 0.24, life: 100, damage: 6, base: 6, grow: 6, angle: 65, slide: true }
+  soapThrow:   { vx: 9.5, vy: 3, fall: 14, r: 0.24, life: 100, damage: 6, base: 6, grow: 6, angle: 65, slide: true },
+  // WOOF! A short, loud one that leaves you dizzy for a moment
+  bark:       { vx: 11,  vy: 0,   fall: 0,  r: 0.42, life: 22,  damage: 5, base: 6, grow: 5, angle: 40, daze: 48 },
+  // Awooo! Slow, but it gets bigger as it goes
+  howlWave:   { vx: 7,   vy: 0,   fall: 0,  r: 0.26, life: 72,  damage: 7, base: 6.5, grow: 7, angle: 45, widen: 0.008 }
 };
 const INPUTS = ["left", "right", "up", "down", "jump", "attack", "special", "shield"];
 const limit = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -227,7 +265,7 @@ class Fighter {
     Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, grounded: this.y === 0, platform: null, state: "free", time: 0, move: null, moveTime: 0,
       charge: 0, freeze: 0, stun: 0, safe: 0, shield: SHIELD_FULL, airJump: true, airDodges: 1, hoverLeft: this.stats.hover, hovering: false,
       ledgeWait: 0, dropThrough: 0, downHeld: 0, fastFall: false, already: [], tumbling: false, flips: 0, rollWay: 0, side: 1, cheering: false,
-      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0 });
+      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0, dizzyFor: 140, dazeSafe: 0, turned: false });
     this.last = this.last || {}; this.buffer = {};
   }
   moveInfo(name) { const own = OWN_MOVES[this.kind]; return own && own[name] || MOVES[name]; }
@@ -252,6 +290,7 @@ class Fighter {
     if (this.wrapSafe > 0) this.wrapSafe--;
     if (this.slowed > 0) this.slowed--;
     if (this.swapWait > 0) this.swapWait--;
+    if (this.dazeSafe > 0) this.dazeSafe--;
     if (this.state !== "shield") this.shield = Math.min(SHIELD_FULL, this.shield + SHIELD_HEAL);
     this.downHeld = input.down ? this.downHeld + 1 : 0;
     this.hovering = false;
@@ -315,11 +354,12 @@ class Fighter {
     this.tell("jump"); this.go("free");
   }
   startMove(name) {
-    this.go("attack"); this.move = name; this.moveTime = 0; this.charge = 0; this.already = [];
+    this.go("attack"); this.move = name; this.moveTime = 0; this.charge = 0; this.already = []; this.turned = false;
     this.tell("swing", { move: name });
   }
   startSpecial(input, way) {
     const name = this.stats.specials[input.up ? "up" : input.down ? "down" : way ? "side" : "neutral"];
+    if (this.moveInfo(name).ground && !this.grounded) return false;      // can't dig a hole in the sky
     if (this.moveInfo(name).once && !this.grounded) { if (this.onceUsed) return false; this.onceUsed = true; }
     if (way) this.facing = way;
     this.buffer.up = this.buffer.jump = 0; this.fastFall = false;
@@ -339,13 +379,14 @@ class Fighter {
     this.moveTime++;
     if (move.charge && this.moveTime === move.charge + 1 && this.charge > 6) this.vx += this.facing * (this.move === "side" ? 4 : 0);
     if (move.shoot === this.moveTime) this.match.shoot(this);
-    if (move.dash) this.doDash(move.dash);
+    if (move.dash) this.doDash(move.dash, way);
     if (move.rise) this.doRise(move.rise, way);
     if (move.copter) this.doCopter(move.copter, way);
     if (move.slam) this.doSlam(move.slam, way);
     if (move.bounce) this.doBounce(move.bounce, way);
     if (move.portal) this.doPortal(input, way);
     if (move.swap) this.doSwap(move.swap);
+    if (move.dig) this.doDig(move.dig, way);
     if (move.counter && !this.grounded && this.moveTime < move.counter.to) this.vy = Math.max(this.vy, -3);
     if (move.rescue && !this.grounded && this.moveTime > 12 && this.tryLedge(input, true)) return;
     if (move.next && this.moveTime >= move.nextAt && this.pressed("attack")) {
@@ -354,21 +395,22 @@ class Fighter {
     }
     if (this.moveTime >= move.length) this.go(move.rescue && !this.grounded ? "helpless" : "free");
   }
-  doDash({ from, to, speed }) {
+  doDash({ from, to, speed, steer }, way) {
+    if (steer && way === -this.facing && !this.turned && this.moveTime > from + 4 && this.moveTime < to) { this.facing = way; this.turned = true; this.tell("skid"); }
     if (this.moveTime < from) { if (!this.grounded) { this.vx *= 0.8; this.float(); } }
     else if (this.moveTime <= to) { this.vx = this.facing * speed; if (!this.grounded) this.float(); }
     else if (this.moveTime === to + 1) this.vx = this.facing * 4;
   }
-  doRise({ at, speed }, way) {
+  doRise({ at, speed, across = 5 }, way) {
     if (this.moveTime < at) { this.vx *= 0.8; if (!this.grounded) this.float(); }
-    if (this.moveTime === at) { this.grounded = false; this.platform = null; this.vy = speed; this.vx = way * 4; }
-    if (this.moveTime > at) this.vx = toward(this.vx, way * 5, 20 * FRAME);
+    if (this.moveTime === at) { this.grounded = false; this.platform = null; this.vy = speed; this.vx = way * (across - 1); }
+    if (this.moveTime > at) this.vx = toward(this.vx, way * across, 20 * FRAME);
   }
-  doCopter({ from, to, speed }, way) {
+  doCopter({ from, to, speed, across = 5.2 }, way) {
     if (this.moveTime < from) { this.vx *= 0.8; if (!this.grounded) this.float(); return; }
     if (this.moveTime > to) return;
     this.grounded = false; this.platform = null;
-    this.vy = speed + GRAVITY * FRAME; this.vx = toward(this.vx, way * 5.2, 24 * FRAME);
+    this.vy = speed + GRAVITY * FRAME; this.vx = toward(this.vx, way * across, 24 * FRAME);
   }
   doSlam({ at, up, dropAt, down }, way) {
     if (this.moveTime < at) { this.vx *= 0.8; if (!this.grounded) this.float(); return; }
@@ -398,6 +440,15 @@ class Fighter {
       if (this.y === 0 && Math.abs(this.x) <= STAGE.half) { this.vy = 0; this.touchDown(0, null); }
     }
     if (t === 19) { this.vanished = false; this.tell("portalOut"); }
+  }
+  doDig({ down, up, speed }, way) {
+    const t = this.moveTime;
+    if (t === down) { this.vanished = true; this.tell("dig"); }
+    if (t >= down && t < up) {
+      this.vx = way * speed; if (way) this.facing = way;
+      if (t > down + 8 && ["special", "jump", "attack"].some(b => this.pressed(b))) this.moveTime = up - 1;     // pop up early
+    }
+    if (t === up) { this.vanished = false; this.grounded = false; this.platform = null; this.vy = 12.5; this.vx = 0; this.tell("popUp"); }
   }
   doSwap(at) {
     if (!this.grounded && this.moveTime < at) { this.vx *= 0.8; this.float(); }
@@ -484,8 +535,8 @@ class Fighter {
     if (this.wantsJump()) return this.go("squat");
     if (!input.shield && this.time > 5) this.go("free");
   }
-  breakShield() { this.shield = SHIELD_FULL * 0.6; this.vx = 0; this.stun = 0; this.tell("shieldBreak"); this.go("dizzy"); }
-  do_dizzy() { this.vx = toward(this.vx, 0, STOPPING * FRAME); if (this.time > 140) this.go("free"); }
+  breakShield() { this.shield = SHIELD_FULL * 0.6; this.vx = 0; this.stun = 0; this.dizzyFor = 140; this.tell("shieldBreak"); this.go("dizzy"); }
+  do_dizzy() { this.vx = toward(this.vx, 0, STOPPING * FRAME); if (this.time > this.dizzyFor) this.go("free"); }
   do_roll() {
     this.vx = this.rollWay * (this.time < 20 ? 9 : 2);
     if (this.time === 3) this.safe = Math.max(this.safe, 16);
@@ -651,6 +702,14 @@ function takeHit(match, attacker, target, hit, way, spot) {
   }
   target.percent = Math.min(999, target.percent + hit.damage);
   const speed = (hit.base + hit.grow * target.percent / 100) / target.stats.weight;
+  if (toughNow(target) > speed) {                    // Otis doesn't even notice
+    target.freeze = Math.round(pause / 2); target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way }); return pause;
+  }
+  if (hit.daze && !target.dazeSafe && target.grounded) {
+    target.vx = target.kx = target.ky = 0; target.facing = -way; target.freeze = pause; target.vanished = false;
+    target.dizzyFor = hit.daze; target.dazeSafe = 240; target.go("dizzy");
+    target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way }); target.tell("dazed"); return pause;
+  }
   let angle = hit.angle;
   if (angle < 0 && target.grounded) angle = 70;      // can't be knocked down through the floor, so bounce
   const a = angle * Math.PI / 180;
@@ -666,6 +725,10 @@ function takeHit(match, attacker, target, hit, way, spot) {
   target.go("hurt");
   target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed, way });
   return pause;
+}
+function toughNow(f) {
+  const move = f.state === "attack" && f.moveInfo(f.move);
+  return move && move.tough && f.moveTime >= move.dash.from && f.moveTime <= move.dash.to ? move.tough : 0;
 }
 function countering(f) {
   const c = f.state === "attack" && f.moveInfo(f.move).counter;
@@ -718,6 +781,7 @@ class Match {
     for (const [f, target, hit, way, spot] of landed) {
       const pause = takeHit(this, f, target, hit, way, spot);
       if (pause && f.state === "attack") f.freeze = pause;
+      if (pause && f.move && f.moveInfo(f.move).heal && target.state === "hurt") { f.percent = Math.max(0, f.percent - f.moveInfo(f.move).heal); f.tell("lick", { x: spot.x, y: spot.y }); }
     }
   }
   checkGrabs() {
@@ -801,7 +865,7 @@ class Match {
       } else shot.vy -= s.fall * FRAME;
       shot.x += shot.vx * FRAME; shot.y += shot.vy * FRAME;
       for (const target of this.fighters) {
-        if (s.stick || s.spring || target.index === shot.owner || target.vanished || !touches(shot.x, shot.y + (s.wave ? 0.3 : 0), s.r, target)) continue;
+        if (s.stick || s.spring || target.index === shot.owner || target.vanished || !touches(shot.x, shot.y + (s.wave ? 0.3 : 0), s.r + (s.widen || 0) * shot.age, target)) continue;
         const owner = this.fighters[shot.owner];
         if (s.field && target.safe) continue;
         if (countering(target)) {                      // bounce it back
@@ -813,7 +877,7 @@ class Match {
           target.percent = Math.min(999, target.percent + s.damage); target.vx = target.kx = target.ky = 0; target.vanished = false;
           target.tumbling = false; target.fastFall = false; target.go("wrapped"); target.stun = s.wrap; target.tell("wrapped"); shot.done = "hit"; break;
         }
-        if (takeHit(this, owner, target, { damage: s.damage, base: s.base, grow: s.grow, angle: s.angle, slow: s.slow }, Math.sign(shot.vx), shot)) shot.done = "hit";
+        if (takeHit(this, owner, target, { damage: s.damage, base: s.base, grow: s.grow, angle: s.angle, slow: s.slow, daze: s.daze }, Math.sign(shot.vx), shot)) shot.done = "hit";
       }
       if (shot.done || shot.field) continue;
       if (s.wave) {

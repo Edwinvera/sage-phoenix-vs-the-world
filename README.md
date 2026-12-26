@@ -50,6 +50,13 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 | up | **Bee Lift**: four bees carry him. Steer them! | **Swirling Portal** goes any way you hold, and hurts anyone he leaves behind |
 | down | **Plant a Flower** springs rivals into the air. Baby Bear can jump on it to bounce | **Sneaky Swap** trades places with his rival. Shields stop it, and it needs 5 seconds to recharge |
 
+| Special + | Otis | Daisy |
+|---|---|---|
+| nothing | **Bark** hits with a short sound wave that leaves you seeing stars for a moment | **Howl Wave** travels far and gets bigger as it goes |
+| left/right | **Charging Tackle** can't be stopped by small hits | **Lick Chase** gallops tongue first. You can turn around mid-chase! |
+| up | **Super Leap** is one huge jump | **Ear Copter** spins those ears and floats up. Steer it! |
+| down | **Big Lick** hits up close and heals Otis a little | **Dig and Pop Up** tunnels where nobody can hit you. Steer the lump of dirt! |
+
 Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
@@ -66,6 +73,7 @@ Up + special saves you when you fall, but then you can't do anything until you l
 | `redy.js` | What Redy looks like, her squash and stretch, plus rainbow bombs and forcefields |
 | `bear.js` | What Baby Bear looks like, plus honey, bees and flowers |
 | `ed.js` | What Uncle Ed looks like, plus soap and the blender |
+| `dogs.js` | What Otis and Daisy look like, their four-legged skeleton, and all their dog poses |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
@@ -81,7 +89,7 @@ Every character and place is made in code. There are no model or image files.
 - [x] Look test: Sage and Phoenix on Coachwood
 - [x] Core fight: movement, damage %, knockback, knockouts, and 2 players on one keyboard
 - [x] First real game: all 4 specials each, grabs, and a computer opponent
-- [ ] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
+- [x] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
 - [ ] Stages and items
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
@@ -97,7 +105,7 @@ Every character and place is made in code. There are no model or image files.
 | Redy | Small, light and stretchy. Hard to hit, easy to launch | Rainbow Bomb | Slingshot | Puff Up | Squish Shield | Yes |
 | Baby Bear | Smallest and lightest, flies far when hit | Honey blob | Tumble roll | Bee lift | Plant a flower | Yes |
 | Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Yes |
-| Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Batch 4 |
-| Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Batch 4 |
+| Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Yes |
+| Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Yes |
 
 Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the menu, or tap the title 7 times. He stays unlocked on that computer.

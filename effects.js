@@ -12,7 +12,7 @@ const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS, bark: BARK, howlWave: HOWL };
 
 class Effects {
   constructor(scene) {
@@ -70,6 +70,16 @@ class Effects {
   }
   runDust(at, facing) {
     for (let i = 0; i < 4; i++) this.addBit("puff", at, V(-facing * between(0.3, 1.5), between(0.1, 0.7), between(-0.5, 0.5)), DUST, between(0.035, 0.075), between(0.25, 0.4), 0.3);
+  }
+  dirt(at, count, power = 1) {           // digging
+    for (let i = 0; i < count; i++) this.addBit(i % 3 ? "puff" : "star", at, V(between(-2.2, 2.2) * power, between(1, 4) * power, between(-0.6, 1.2)), DIRT, between(0.05, 0.12), between(0.35, 0.7), 11);
+  }
+  hearts(at) {
+    for (let i = 0; i < 3; i++) {
+      const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartPicture(), transparent: true, depthWrite: false })), from = at.clone().add(V((i - 1) * 0.35, 0, 0));
+      heart.position.copy(from); this.scene.add(heart);
+      this.shows.push({ mesh: heart, age: 0, life: 0.8 + i * 0.12, draw: (m, t) => { m.position.set(from.x + Math.sin(t * 6 + i) * 0.1, from.y + t * 0.9, from.z); m.scale.setScalar(0.38 * Math.min(1, t * 5)); m.material.opacity = 1 - t * t; } });
+    }
   }
   stink(at, count, power = 1) {
     for (let i = 0; i < count; i++) this.addBit("puff", at, V(between(-2.4, 2.4) * power, between(-1.5, 0.8) * power, between(-1, 1)), STINK, between(0.12, 0.26), between(0.5, 0.9), -0.8);
@@ -160,6 +170,7 @@ class Effects {
     } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
       mesh = makeCorn(); mesh.scale.setScalar(shot.type === "cornThrow" ? 1.35 : 1);
     } else if (shot.type === "honeyBlob") { mesh = makeHoneyBlob();
+    } else if (shot.type === "bark" || shot.type === "howlWave") { mesh = makeSoundWave(facing, SHOT_SPARKS[shot.type], shot.type === "bark" ? 0.5 : 0.36);
     } else if (shot.type === "soapThrow") { mesh = makeSoap();
     } else if (shot.type === "plantFlower") {          // a seed, until it lands
       mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10).scale(1, 1.3, 1), toyMaterial("#7a4a24"));
@@ -187,7 +198,7 @@ class Effects {
   }
   update(dt) {
     this.shots = this.shots.filter(seen => {
-      const { shot, mesh, hoops } = seen, tumbles = shot.type !== "arcaneBolt" && shot.type !== "stinkWave", sparks = SHOT_SPARKS[shot.type], at = mesh.position;
+      const { shot, mesh, hoops } = seen, tumbles = !["arcaneBolt", "stinkWave", "bark", "howlWave"].includes(shot.type), sparks = SHOT_SPARKS[shot.type], at = mesh.position;
       at.set(shot.x, shot.y, 0);
       if (shot.field) {
         if (!seen.field) { seen.field = makeForcefield(SHOTS[shot.type].field.r); seen.field.position.copy(at); this.scene.remove(mesh); this.scene.add(seen.field); seen.mesh = seen.field; }
@@ -218,6 +229,7 @@ class Effects {
         if (shot.age % 3 === 0) this.stink(at.clone().add(V(0, 0.15, 0)), 1, 0.3);
         if (!shot.done) return true;
       }
+      if (mesh.arcs) mesh.arcs.forEach((arc, i) => { const s = SHOTS[shot.type], left = Math.min(1, (s.life - shot.age) / 10); arc.scale.setScalar((s.r + (s.widen || 0) * shot.age) / s.r * (1 + Math.sin(shot.age * 0.7 + i * 1.7) * 0.10)); arc.material.opacity = 0.9 * left; if (shot.vx * mesh.facing < 0) mesh.scale.x = -1; });
       if (shot.sliding) { mesh.rotation.set(0, Math.sin(shot.age * 0.2) * 0.4, 0); if (shot.age % 2 === 0) this.addBit("puff", at, V(-shot.vx * 0.1, between(0.2, 0.9), between(-0.3, 0.3)), SUDS, between(0.04, 0.09), 0.5, -0.3); }
       else if (tumbles) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
       hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));

@@ -136,7 +136,9 @@ const LOOKS = {
   pooperton: { build: buildPooperton, color: "#e0566b", swoosh: "#ffd98a", sparks: CORN },
   redy: { build: buildRedy, color: "#ff5252", swoosh: "#ff8a80", sparks: RAINBOW },
   babyBear: { build: buildBabyBear, color: "#c98a4b", swoosh: "#ffd35c", sparks: HONEY },
-  uncleEd: { build: buildUncleEd, color: "#8b5cf6", swoosh: "#b35cff", sparks: SWIRL }
+  uncleEd: { build: buildUncleEd, color: "#8b5cf6", swoosh: "#b35cff", sparks: SWIRL },
+  otis: { build: buildOtis, color: "#a05ce0", swoosh: "#d9a8ff", sparks: BARK },
+  daisy: { build: buildDaisy, color: "#d9534f", swoosh: "#ffc27a", sparks: HOWL }
 };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
@@ -152,7 +154,8 @@ class FighterView {
     this.halo.position.y = -0.07;
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); this.tag.scale.set(0.9, 0.45, 1); this.tag.position.y = this.body.top + 0.57;
     this.wrap = makeWrap(this.body.wrap ? this.body.wrap[0] : KINDS[kind].wide); this.wrap.position.y = -this.middle; this.pivot.add(this.wrap); this.wrap.scale.y = this.body.wrap ? this.body.wrap[1] : Math.min(1.1, KINDS[kind].tall / 1.95);
-    this.yolk = makeYolk(); this.yolk.position.y = this.body.top / (this.body.size || [1, 1])[1] - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk);
+    if (this.body.states) { this.wrap.rotation.x = Math.PI / 2; this.wrap.position.set(0, 0, -0.78); }      // a hot dog!
+    this.yolk = makeYolk(); this.yolk.position.y = this.body.top / (this.body.size || [1, 1])[1] - this.body.puppet.joints.head.at[1]; this.body.puppet.bones.head.add(this.yolk); if (this.body.yolk) this.yolk.position.set(...this.body.yolk);
     this.honey = makeStickyFeet(KINDS[kind].wide); this.spot.add(this.honey);
     this.show(false);
     this.spot.add(this.bubble, this.halo, this.tag);
@@ -177,51 +180,54 @@ class FighterView {
 
   // Which pose fits what they're doing? Also: how much body turn, and how fast to get there.
   choosePose(rule) {
-    const idle = this.body.idle(this.clock), speed = Math.abs(rule.vx), T = rule.time;
+    const idle = this.body.idle(this.clock, rule), speed = Math.abs(rule.vx), T = rule.time;
+    const P = this.body.states || POSES;      // dogs have their own
     let pose = idle, turn = 0.72, snap = 16, spin = 0, flip = 0, lie = 0, wheel = 0;
     switch (rule.state) {
       case "free":
-        if (rule.cheering && rule.grounded) { pose = blendPoses(POSES.squat, POSES.cheer, 0.5 + 0.5 * Math.sin(this.clock * 9)); turn = 0.15; break; }
+        if (rule.cheering && rule.grounded) { pose = blendPoses(P.squat, P.cheer, 0.5 + 0.5 * Math.sin(this.clock * 9)); turn = 0.15; break; }
         if (rule.grounded) {
           const running = Math.min(1, speed / 4.5);
           if (running > 0.12) { pose = blendPoses(idle, this.body.run(this.step), Math.min(1, running * 1.3)); turn = 0.72 + running * 0.62; snap = 34; }
-          else if (rule.downHeld) pose = POSES.crouch;
+          else if (rule.downHeld) pose = P.crouch;
         } else {
           turn = 1.05;
-          pose = rule.hovering ? POSES.hover : blendPoses(POSES.fall, POSES.rise, limit(rule.vy / 8 + 0.4, 0, 1));
+          pose = rule.hovering ? P.hover : blendPoses(P.fall, P.rise, limit(rule.vy / 8 + 0.4, 0, 1));
           if (this.trick < 1) {
-            if (this.kind === "sage") { flip = -Math.PI * 2 * this.trick; pose = this.trick < 0.75 ? POSES.tuck : pose; snap = 30; }
+            if (this.kind === "sage") { flip = -Math.PI * 2 * this.trick; pose = this.trick < 0.75 ? P.tuck : pose; snap = 30; }
             else spin = Math.PI * 2 * this.trick;
           }
         }
         break;
-      case "squat": case "land": pose = POSES.squat; snap = 34; turn = 0.95; break;
+      case "squat": case "land": pose = P.squat; snap = 34; turn = 0.95; break;
       case "attack": {
         const moves = this.body.poses, look = moves[rule.move];
-        pose = attackPose(this.kind, moves, rule.move, rule.moveTime, rule.grounded ? idle : POSES.fall);
+        pose = attackPose(this.kind, moves, rule.move, rule.moveTime, rule.grounded ? idle : P.fall);
+        if (look.gallop && rule.moveTime >= look.gallop[0] && rule.moveTime < look.gallop[1]) pose = this.body.run(this.clock * 3.4);
         spin = wholeTurn(look.spin, rule.moveTime); flip = wholeTurn(look.flip, rule.moveTime); turn = 1.3;
         if (look.wheel) { wheel = -wholeTurn(look.wheel, rule.moveTime) * rule.facing; if (wheel) turn = 0.25; } snap = 60;
         break;
       }
-      case "shield": pose = POSES.shield; turn = 0.95; snap = 28; break;
-      case "roll": pose = POSES.tuck; snap = 34; turn = rule.rollWay * rule.facing * 1.45; flip = Math.PI * 2 * Math.min(1, T / 24); lie = Math.sin(Math.min(1, T / 26) * Math.PI) * 0.32; break;
-      case "spotDodge": case "airDodge": pose = rule.grounded ? POSES.dodge : POSES.tuck; snap = 26; turn = 0.9; break;
+      case "shield": pose = P.shield; turn = 0.95; snap = 28; break;
+      case "roll": pose = P.tuck; snap = 34; turn = rule.rollWay * rule.facing * 1.45; flip = Math.PI * 2 * Math.min(1, T / 24); lie = Math.sin(Math.min(1, T / 26) * Math.PI) * 0.32; break;
+      case "spotDodge": case "airDodge": pose = rule.grounded ? P.dodge : P.tuck; snap = 26; turn = 0.9; break;
       case "hurt":
-        pose = rule.tumbling ? POSES.tumble : POSES.hurt; snap = 45; turn = 1.1;
+        pose = rule.tumbling ? P.tumble : P.hurt; snap = 45; turn = 1.1;
         if (rule.tumbling) flip = this.roll;
         break;
-      case "down": pose = POSES.down; turn = 1.35; flip = -Math.PI / 2; lie = 0.66; snap = 20; break;
-      case "grab": pose = T < 5 ? POSES.pullIn : T < 16 ? POSES.reach : idle; turn = 1.3; snap = T < 16 ? 45 : 14; break;
-      case "holding": pose = T < 10 && rule.tickles ? blendPoses(POSES.hold, POSES.throwForward, 0.5 + 0.5 * Math.sin(T * 1.6)) : POSES.hold; turn = 1.35; snap = 35; break;
-      case "throw": pose = T < 7 ? POSES.throwWind : POSES[{ up: "throwUp", down: "throwDown" }[rule.throwName] || "throwForward"]; turn = 1.35; snap = 40; break;
-      case "held": pose = POSES.held; turn = 1.2; spin = Math.sin(this.clock * 24) * 0.09; snap = 30; break;
-      case "stuck": pose = blendPoses(POSES.stuckA, POSES.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 15)); turn = 0.7; snap = 30; break;
-      case "wrapped": pose = POSES.wrapped; turn = 0.5; snap = 30; spin = Math.sin(this.clock * 17) * 0.16; if (!rule.grounded) spin *= 2; break;
-      case "helpless": pose = POSES.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
-      case "dizzy": pose = POSES.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
-      case "ledge": pose = POSES.ledge; turn = 1.45; snap = 30; break;
-      case "climb": pose = T < 9 ? POSES.ledge : POSES.squat; turn = 1.4; snap = 26; break;
+      case "down": pose = P.down; turn = 1.35; if (this.body.states) wheel = -rule.facing * Math.PI / 2; else flip = -Math.PI / 2; lie = 0.66; snap = 20; break;
+      case "grab": pose = T < 5 ? P.pullIn : T < 16 ? P.reach : idle; turn = 1.3; snap = T < 16 ? 45 : 14; break;
+      case "holding": pose = T < 10 && rule.tickles ? blendPoses(P.hold, P.throwForward, 0.5 + 0.5 * Math.sin(T * 1.6)) : P.hold; turn = 1.35; snap = 35; break;
+      case "throw": pose = T < 7 ? P.throwWind : P[{ up: "throwUp", down: "throwDown" }[rule.throwName] || "throwForward"]; turn = 1.35; snap = 40; break;
+      case "held": pose = P.held; turn = 1.2; spin = Math.sin(this.clock * 24) * 0.09; snap = 30; break;
+      case "stuck": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 15)); turn = 0.7; snap = 30; break;
+      case "wrapped": pose = P.wrapped; turn = 0.5; snap = 30; spin = Math.sin(this.clock * 17) * 0.16; if (!rule.grounded) spin *= 2; break;
+      case "helpless": pose = P.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
+      case "dizzy": pose = P.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
+      case "ledge": pose = P.ledge; turn = 1.45; snap = 30; break;
+      case "climb": pose = T < 9 ? P.ledge : P.squat; turn = 1.4; snap = 26; break;
     }
+    if (this.body.states && turn > 0 && rule.state !== "wrapped") turn = limit(turn * 1.25, 0.95, 1.4);        // a dog looks best from the side
     if (this.body.faceYou && !["ledge", "climb", "down"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
     return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
@@ -264,7 +270,7 @@ class FighterView {
     if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
-    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (this.middle < 0.9 ? 0.2 : 1), 0);
+    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (body.sink || (this.middle < 0.9 ? 0.2 : 1)), 0);
     pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
@@ -281,6 +287,10 @@ class FighterView {
     const blink = rule.safe > 30 && rule.state !== "entry" && Math.floor(gameTime * 14) % 2 === 0;
     const show = !hidden && !blink;
     pivot.visible = show; for (const extra of body.extras || []) extra.visible = show;
+    if (body.mound) {                                  // Daisy's under there somewhere
+      const digging = rule.vanished && rule.move === "digPop"; body.mound.visible = digging;
+      if (digging) { body.mound.position.set(rule.x, rule.y, 0); body.mound.scale.setScalar(1 + Math.sin(this.clock * 30) * 0.06); effects.dirt(V(rule.x, rule.y + 0.15, 0.1), 2, 0.7); }
+    }
     this.tag.visible = !hidden;
     this.bubble.visible = rule.state === "shield";
     this.bubble.scale.setScalar(KINDS[this.kind].wide * 0.95 + 0.07 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
@@ -316,6 +326,11 @@ function react(event) {
     case "escape": effects.ringDust(at, 0.8); SOUNDS.escape(); break;
     case "trapSet": SOUNDS.trapSet(); break;
     case "stuck": effects.burst("star", at.add(V(0, 0.2, 0)), 24, 4, GLITTER, 0.08, 0.6, 7); SOUNDS.stuck(); bumpPercent(event.who); break;
+    case "dazed": effects.burst("star", at.add(V(0, who.body.top, 0.2)), 14, 3, ["#ffe066", "#ffffff"], 0.09, 0.6, 1); SOUNDS.dazed(); break;
+    case "lick": effects.burst("puff", at, 8, 3, SLOBBER, 0.09, 0.5, 6); effects.hearts(V(who.rule.x, who.rule.y + who.body.top, 0.3)); SOUNDS.lick(); bumpPercent(event.who); break;
+    case "skid": effects.ringDust(at, 0.8); SOUNDS.dodge(); break;
+    case "dig": effects.dirt(at.add(V(0, 0.1, 0.1)), 26, 1.6); SOUNDS.dig(); break;
+    case "popUp": effects.dirt(at.add(V(0, 0.1, 0.1)), 34, 2.4); effects.ringDust(at, 1.4); SOUNDS.popUp(); view.shake = Math.max(view.shake, 0.6); break;
     case "honeyed": effects.burst("star", at.add(V(0, 0.5, 0.3)), 22, 4, HONEY, 0.09, 0.6, 9); SOUNDS.honeyed(); break;
     case "planted": SOUNDS.planted(); break;
     case "spring": effects.burst("star", at.add(V(0, 0.5, 0)), 14, 4, FLOWERS, 0.08, 0.5, 5); SOUNDS.boing(); break;
