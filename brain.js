@@ -33,7 +33,8 @@ class Brain {
     if (me.state !== this.lastState) { this.lastState = me.state; this.wait = Math.min(this.wait, 4); if (!["free", "attack", "squat", "land", "shield"].includes(me.state)) this.plan = []; }
     switch (me.state) {
       case "gone": case "entry": this.plan = []; return me.state === "entry" && me.time > 60 ? { down: true } : {};
-      case "held": case "stuck": case "wrapped": return this.mash();
+      case "held": case "stuck": case "wrapped": case "clung": return this.mash();
+      case "smash": case "smashed": case "cling": case "slip": this.plan = []; return {};
       case "hurt": return me.x > 0 ? { left: true } : { right: true };
       case "down": return this.getUp(me);
       case "ledge": return this.offTheLedge(me);
@@ -41,6 +42,7 @@ class Brain {
     }
     if (this.inTrouble(me)) { this.plan = []; return this.comeHome(me); }
     this.home = null;
+    if (match.smash && match.smash.who !== me.index) { const run = this.dodgeSmash(match, me); if (run) return run; }
 
     if (this.plan.length) {
       const step = this.plan[0];
@@ -107,6 +109,26 @@ class Brain {
     return {};
   }
 
+  // ----- Final Smashes -----
+  // Decides once per smash whether it's paying attention
+  dodgeSmash(match, me) {
+    const z = match.smash;
+    if (this.sawSmash !== z) { this.sawSmash = z; this.awake = this.chance(0.2 + this.level.smart * 0.6); }
+    if (!this.awake || z.t < this.level.late || !["free", "shield", "squat"].includes(me.state)) return null;
+    this.plan = [];
+    // About to touch you? Block it
+    if (me.grounded && me.shield > 24 && ["rain", "sweep", "meteor", "zoom", "beam"].includes(z.s.type) && z.zones.some(zone => Math.abs(zone.x - me.x) < zone.w + 2)) return { shield: true };
+    const run = x => { const out = me.x >= x ? 1 : -1, blocked = Math.abs(me.x + out * 1.2) > me.place.half; return (blocked ? -out : out) > 0 ? { right: true } : { left: true }; }, { type, lasts } = z.s, jump = { jump: z.t % 26 < 18 };
+    switch (type) {
+      case "burst": case "vortex": case "swarm": return run(z.x);
+      case "meteor": return z.t > lasts - 40 ? Math.abs(me.x - z.x) < z.s.wide + 1 ? run(z.x) : {} : null;
+      case "rain": { const next = z.drops.find(d => d.at > z.t - 12 && Math.abs(d.x - me.x) < 1.6 && d.at < z.t + 22); return next ? run(next.x) : {}; }
+      case "beam": case "vacuum": return Object.assign({ [z.way > 0 ? "left" : "right"]: true }, me.y < z.y + 3 ? jump : {});
+      case "flood": case "sweep": case "zoom": return type === "flood" || Math.abs(me.x - z.x) < 5 ? jump : {};
+    }
+    return null;
+  }
+
   // ----- Fighting -----
   pickThrow(me, foe) {
     if (me.time < 14) return {};
@@ -120,6 +142,10 @@ class Brain {
     const go = way > 0 ? "right" : "left", away = way > 0 ? "left" : "right", smart = this.chance(this.level.smart);
     const close = 0.9 + (me.stats.wide + seen.wide) * 0.75, { side, down: downUse } = me.stats.ai;
     this.hunting = false;
+    // Meter's full! Wait for a good moment
+    if (me.smashReady() && !match.smash && seen.state !== "gone" && seen.state !== "entry" && seen.safe < 10 && smart) {
+      const [near, most] = SMASHES[me.kind].ai; if (far >= near && far <= most && Math.abs(dy) < 3) return this.do(...(me.facing !== way ? [[2, { [go]: true }]] : []), [2, {}], [3, { special: true }]);
+    }
     const shot = match.shots.find(s => s.owner !== me.index && !s.waiting && !s.field && (me.x - s.x) * s.vx > 0 && Math.abs(me.x - s.x) < 4.5 && Math.abs(me.y + 1 - s.y) < 1.4);
     const trap = match.shots.find(s => s.owner !== me.index && s.waiting && s.y === me.y && (s.x - me.x) * way > 0 && Math.abs(s.x - me.x) < 1.8);
 
@@ -147,13 +173,16 @@ class Brain {
     // Got something to throw?
     if (me.item && far > 1.8 && far < 8 && Math.abs(dy) < 1.3 && !["gone", "ledge"].includes(seen.state) && this.chance(0.6)) return this.do(...(me.facing !== way ? [[2, { [go]: true }]] : []), [3, { attack: true }], [4, {}]);
     // Something good on the floor? Finders keepers
-    const prize = !me.item && far > 1.5 && match.items.find(i => Math.abs(i.x - me.x) < 5 && i.y < me.y + 3.2 && !(ITEMS[i.type].heal && me.percent < 25));
+    const prize = !me.item && far > 1.5 && match.items.find(i => !ITEMS[i.type].slip && Math.abs(i.x - me.x) < 5 && i.y < me.y + 3.2 && !(ITEMS[i.type].heal && me.percent < 25));
     if (prize && smart) {
       const to = prize.x > me.x ? "right" : "left", near = Math.abs(prize.x - me.x);
       if (prize.y > me.y + 1 && prize.resting && near < 2.2) return this.do([18, { jump: true, [to]: near > 0.4 }]);
       if (prize.y < me.y - 1 && me.platform && near < 1.5) return this.do([10, { down: true }]);
       this.lastWalk = near > 0.3 ? { [to]: true } : {}; return;
     }
+
+    // Toilet paper on the floor! Hop over it
+    if (match.items.some(i => ITEMS[i.type].slip && i.resting && i.y === me.y && (i.x - me.x) * way > 0 && Math.abs(i.x - me.x) < 1.7) && smart) return this.do([12, { jump: true, [go]: true }]);
 
     // They can't move: wind up a big one!
     if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" && !seen.brief ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
@@ -174,6 +203,7 @@ class Brain {
     if (far < close && Math.abs(dy) < 1.1) {
       const turn = me.facing !== way ? [[2, { [go]: true }]] : [];
       if (seen.state === "shield" ? this.chance(this.level.grab) : this.chance(this.level.grab * 0.22)) return this.do(...turn, [1, { shield: true }], [3, { shield: true, attack: true }]);
+      if (me.stats.ai.neutral === "grab" && this.chance(seen.state === "shield" ? 0.5 : 0.08)) return this.do(...turn, [3, { special: true }]);
       if (downUse === "close" && this.chance(0.1)) return this.do(...turn, [3, { down: true, special: true }]);
       const r = this.random();
       if (seen.percent > 85 && smart && r < 0.55) return this.do([1, { [go]: true }], [8 + Math.floor(this.random() * 24), { [go]: true, attack: true }], [2, {}]);
@@ -197,7 +227,10 @@ class Brain {
 
     // Too far away: shoot, sneak in, or just run over
     const r = this.random(), face = [2, { [go]: true }];
-    if (far > 3 && r < 0.16) return this.do(...(me.facing !== way ? [face] : []), [1, {}], [3, { special: true }], [8, {}]);
+    const neutral = me.stats.ai.neutral;
+    if (neutral === "grab" && far > 1.4 && far < 3.2 && r < 0.12) return this.do([1, { [go]: true }], [1, {}], [3, { special: true }]);
+    if (neutral === "snack" && far > 4 && me.percent > 12 && !me.snackWait && r < 0.4) return this.do([3, { special: true }], [20, {}]);
+    if (!neutral && far > 3 && r < 0.16) return this.do(...(me.facing !== way ? [face] : []), [1, {}], [3, { special: true }], [8, {}]);
     if (far > side[0] && far < side[1] && r > 0.16 && r < 0.16 + side[2]) return this.do([1, { [go]: true }], [3, { [go]: true, special: true }]);
     if (downUse === "trap" && far > 4 && r > 0.4 && r < 0.46 && smart) return this.do([3, { down: true, special: true }]);
     if (far > 1.6 && far < 3.6 && r > 0.72) return this.do([5, { jump: true, [go]: true }], [8, { [go]: true }], [3, { [go]: true, attack: true }]);
@@ -218,6 +251,6 @@ class Brain {
 
 if (typeof module !== "undefined") {
   const rules = require("./fight.js");
-  globalThis.ITEMS = globalThis.ITEMS || rules.ITEMS; globalThis.MOVES = globalThis.MOVES || rules.MOVES;
+  globalThis.ITEMS = globalThis.ITEMS || rules.ITEMS; globalThis.MOVES = globalThis.MOVES || rules.MOVES; globalThis.SMASHES = globalThis.SMASHES || rules.SMASHES;
   module.exports = { Brain, LEVELS_OF_BRAIN };
 }

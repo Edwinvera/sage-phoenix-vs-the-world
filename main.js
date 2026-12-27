@@ -2,8 +2,8 @@
 // main.js: PUTTING IT ALL ON SCREEN
 // fight.js decides what happens. This file shows it and passes along keys.
 //   Part 1. Lights, camera, speed     Part 4. Keys and buttons
-//   Part 2. The fighters on screen    Part 5. Menu and scoreboard
-//   Part 3. Reacting to the fight     Part 6. The game loop
+//   Part 2. The fighters on screen    Part 5. The game loop
+//   Part 3. Reacting to the fight     (The menus are in menu.js)
 // =====================================================================
 
 // ----- Part 1. Lights and camera -----
@@ -102,7 +102,7 @@ function resize() {
   const w = screenBox.clientWidth, h = screenBox.clientHeight;
   renderer.setSize(w, h);
   if (composer) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
-  camera.aspect = w / h; camera.updateProjectionMatrix();
+  camera.aspect = w / (typeof picking !== "undefined" && picking ? $("showdown").clientHeight : h); camera.updateProjectionMatrix();
 }
 window.addEventListener("resize", resize);
 
@@ -113,10 +113,11 @@ function updateCamera(dt) {
   const xs = seen.map(f => limit(f.x, -12, 12)), ys = seen.map(f => limit(f.y, -5, 10));
   if (!xs.length) { xs.push(0); ys.push(0); }
   const left = Math.min(...xs) - 3.2, right = Math.max(...xs) + 3.2, low = Math.min(...ys, 1) - 2.5, high = Math.max(...ys) + 3.4;
-  const tall = Math.max(high - low, (right - left) / camera.aspect, 6.4);
+  const star = match && match.showing > 0 && match.smash ? match.fighters[match.smash.who] : null;    // showing off? Zoom in!
+  const tall = star ? 4.4 : Math.max(high - low, (right - left) / camera.aspect, 6.4);
   const distance = tall / (2 * Math.tan(camera.fov * Math.PI / 360)) * view.zoom;
-  const middle = V((left + right) / 2, (low + high) / 2, 0);
-  const ease = 1 - Math.exp(-dt * 4.5);
+  const middle = star ? V(star.x, star.y + 1.2, 0) : V((left + right) / 2, (low + high) / 2, 0);
+  const ease = 1 - Math.exp(-dt * (star ? 9 : 4.5));
   view.middle.lerp(middle, ease); view.distance += (distance - view.distance) * ease;
   const tilt = THREE.MathUtils.clamp(0.10 + view.tilt, -0.05, 1.2);
   camera.position.set(Math.sin(view.turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(view.turn) * Math.cos(tilt)).multiplyScalar(view.distance).add(view.middle);
@@ -139,8 +140,17 @@ const LOOKS = {
   babyBear: { build: buildBabyBear, color: "#c98a4b", swoosh: "#ffd35c", sparks: HONEY },
   uncleEd: { build: buildUncleEd, color: "#8b5cf6", swoosh: "#b35cff", sparks: SWIRL },
   otis: { build: buildOtis, color: "#a05ce0", swoosh: "#d9a8ff", sparks: BARK },
-  daisy: { build: buildDaisy, color: "#d9534f", swoosh: "#ffc27a", sparks: HOWL }
+  daisy: { build: buildDaisy, color: "#d9534f", swoosh: "#ffc27a", sparks: HOWL },
+  beard: { build: buildBeard, color: "#a9714b", swoosh: "#e0b088", sparks: WHISKERS },
+  bumblebee: { build: buildBumblebee, color: "#ffc21a", swoosh: "#8fe3ff", sparks: BUBBLES },
+  cleanQueen: { build: buildCleanQueen, color: "#19c3b2", swoosh: "#b8fff4", sparks: SPARKLE },
+  blocky: { build: buildBlocky, color: "#2f7bff", swoosh: "#9cc4ff", sparks: BLOCKS },
+  gingy: { build: buildGingy, color: "#c98544", swoosh: "#ffb3d1", sparks: CANDY },
+  butt: { build: buildButt, color: "#ff8fa3", swoosh: "#c4e86b", sparks: STINK }
 };
+const READY = ["#ffe066", "#ff4fa3", "#7df9ff"];
+// What some moves leave behind them: [kind of bit, colors, how many]
+const TRAILS = { fartFart: ["puff", STINK, 2], cheekyCharge: ["puff", STINK, 1], finDash: ["star", BUBBLES, 2], bubbleLift: ["star", BUBBLES, 2], whirlpool: ["star", BUBBLES, 4], broomRide: ["star", SPARKLE, 2], stackUp: ["star", BLOCKS, 1], blockSlide: ["star", BLOCKS, 2], cantCatchMe: ["puff", DUST, 2], candyCaneVault: ["star", CANDY, 2], scuttleSnatch: ["puff", DUST, 1] };
 const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
 class FighterView {
@@ -174,7 +184,7 @@ class FighterView {
       c.lineWidth = 14; c.strokeStyle = "#1d2440"; c.strokeText(label, 128, 66); c.fillStyle = color; c.fillText(label, 128, 66);
       c.beginPath(); c.moveTo(108, 86); c.lineTo(148, 86); c.lineTo(128, 112); c.closePath(); c.fill();
     });
-    this.tag.material.needsUpdate = true;
+    this.tag.material.needsUpdate = true; this.tag.material.visible = !!label;
     this.unstretch();
   }
   unstretch() { for (const thing of this.body.puppet.swings) thing.dots = null; }   // after a big jump in place
@@ -223,13 +233,23 @@ class FighterView {
       case "held": pose = P.held; turn = 1.2; spin = Math.sin(this.clock * 24) * 0.09; snap = 30; break;
       case "stuck": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 15)); turn = 0.7; snap = 30; break;
       case "wrapped": pose = P.wrapped; turn = 0.5; snap = 30; spin = Math.sin(this.clock * 17) * 0.16; if (!rule.grounded) spin *= 2; break;
+      case "cling": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 26)); turn = 0.2; snap = 40; break;
+      case "clung": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 22)); turn = 0.55; snap = 30; spin = Math.sin(this.clock * 19) * 0.3; break;
+      case "slip": pose = T < 16 ? P.tumble : P.down; turn = 1.3; snap = 26; lie = softly(T, 8, 18) * 0.66; if (this.body.states) wheel = -rule.facing * Math.PI / 2 * softly(T, 0, 16); else flip = -Math.PI / 2 * softly(T, 0, 16); break;
+      case "smash":
+        if (match.showing > 0 || !match.smash) { pose = blendPoses(P.squat, P.cheer, softly(SMASH_SHOW - match.showing, 4, 20)); turn = 0.2; }
+        else if (match.smash.s.type === "zoom") { pose = this.body.run(this.clock * 5); turn = 1.4; snap = 60; }
+        else { pose = blendPoses(P.cheer, P.reach || P.cheer, 0.5 + 0.5 * Math.sin(this.clock * 12)); turn = 0.8; }
+        break;
+      case "smashed": pose = P.tumble; turn = 1; flip = this.clock * 13; snap = 40; break;
       case "helpless": pose = P.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
       case "dizzy": pose = P.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
       case "ledge": pose = P.ledge; turn = 1.45; snap = 30; break;
       case "climb": pose = T < 9 ? P.ledge : P.squat; turn = 1.4; snap = 26; break;
     }
-    if (this.body.states && turn > 0 && rule.state !== "wrapped") turn = limit(turn * 1.25, 0.95, 1.4);        // a dog looks best from the side
-    if (this.body.faceYou && !["ledge", "climb", "down"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
+    if ((this.body.states || this.body.sideways) && turn > 0 && !["wrapped", "smash", "cling"].includes(rule.state)) turn = limit(turn * 1.25, 0.95, 1.4);        // a dog looks best from the side
+    if (this.body.sideways && ["down", "slip"].includes(rule.state)) { flip = 0; lie = 0; wheel = Math.PI * (rule.state === "slip" ? softly(T, 0, 16) : 1); turn = 1.3; }      // belly up!
+    if (this.body.faceYou && !["ledge", "climb", "down", "slip"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
     return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
 
@@ -265,18 +285,23 @@ class FighterView {
     // Glitter follows Sage's cartwheel and rocket
     if (move && !frozen && (rule.move === "cartwheel" || rule.move === "glitterRocket") && rule.moveTime > 6 && rule.moveTime < 26)
       for (let i = 0; i < 3; i++) effects.addBit("star", V(rule.x + between(-0.5, 0.5), rule.y + between(0.1, 1.6), between(-0.2, 0.4)), V(0, rule.move === "cartwheel" ? 0.5 : -2, 0), this.look.sparks, between(0.05, 0.1), 0.5, 1);
+    if (move && !frozen && TRAILS[rule.move] && rule.moveTime > 5 && rule.moveTime < 34) {
+      const [kind, colors, much] = TRAILS[rule.move], size = kind === "puff" ? 0.14 : 0.09;
+      for (let i = 0; i < much; i++) effects.addBit(kind, V(rule.x + between(-0.4, 0.4), rule.y + between(0, body.top * 0.6), between(-0.2, 0.4)), V(-rule.facing * 0.6, between(-1.5, 0.3), 0), colors, between(0.6, 1.2) * size, 0.45, 0);
+    }
+    if (rule.meter >= METER_FULL && match.wantSmashes && !hidden && Math.random() < 0.5) { const a = this.clock * 8, r = KINDS[this.kind].wide + 0.25; effects.addBit("star", V(rule.x + Math.cos(a) * r, rule.y + between(0, body.top), Math.sin(a) * r), V(0, 2.2, 0), READY, 0.10, 0.45, 0); }      // glowing = ready!
     const charging = move && move.charge === rule.moveTime && rule.charge > 3 ? rule.charge / CHARGE_FRAMES : 0;
     const wiggle = frozen && rule.state === "hurt" ? Math.sin(gameTime * 130) * 0.09 : charging ? Math.sin(gameTime * 90) * 0.03 * charging : 0;
     if (!frozen && (rule.move === "fartRocket" || rule.move === "stinkGeyser") && move && rule.moveTime >= move.rise.at && rule.moveTime < 26) effects.stink(V(rule.x, rule.y + 0.2, 0), rule.moveTime === move.rise.at ? 14 : rule.move === "fartRocket" ? 2 : 4);
     if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
-    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (body.sink || (this.middle < 0.9 ? 0.2 : 1)), 0);
+    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (body.sink || (this.middle < 0.9 ? 0.2 : 1)), rule.state === "cling" ? 0.38 : 0);      // hugging from the front
     pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
-    const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped"].includes(rule.state), shout = ["attack", "grab", "throw"].includes(rule.state) || rule.cheering;
+    const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped", "clung", "slip", "smashed"].includes(rule.state), shout = ["attack", "grab", "throw", "cling", "smash"].includes(rule.state) || rule.cheering;
     body.face.update(dt, ouch ? "ouch" : shout ? "shout" : "smile");
     body.update(dt, charging || (move ? 0.7 : 0), rule);
     this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0; this.honey.visible = rule.slowed > 0 && !hidden;
@@ -305,6 +330,17 @@ class FighterView {
 function react(event) {
   const who = views[event.who], at = event.x === undefined ? null : V(event.x, event.y, 0);
   switch (event.type) {
+    case "smash": showSmash(event.name, who.look.color); SOUNDS.smash(); view.shake = 1.2; break;
+    case "ready": effects.burst("star", at.add(V(0, 1, 0)), 40, 6, READY, 0.14, 0.7, 0); effects.shockwave(at, 2.4, "#ffe066"); SOUNDS.ready(); break;
+    case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
+    case "smashTick": effects.hit(at.add(V(between(-0.4, 0.4), between(0.5, 1.4), 0)), 0.3, views[1 - event.who].look.sparks); SOUNDS.smashTick(); view.shake = Math.max(view.shake, 0.8); bumpPercent(event.who); break;
+    case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, views[1 - event.who].look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
+    case "smashMissed": effects.burst("puff", at.add(V(0, 0.8, 0)), 16, 4, DUST, 0.14, 0.6, 0); SOUNDS.fizzle(); break;
+    case "latch": effects.burst("star", at.add(V(0, 1, 0.4)), 16, 4, who.look.sparks, 0.09, 0.5, 6); SOUNDS.latch(); break;
+    case "chew": effects.burst("star", at.add(V(0, 1.2, 0.4)), 8, 3, WHISKERS, 0.08, 0.4, 7); SOUNDS.chew(); view.shake = Math.max(view.shake, 0.25); bumpPercent(event.who); break;
+    case "slip": effects.burst("puff", at.add(V(0, 0.1, 0.2)), 12, 3, ["#ffffff", "#dff4ff"], 0.10, 0.5, 0); SOUNDS.slip(); break;
+    case "again": effects.stink(at.add(V(0, 0.3, 0)), 16, 1.2); SOUNDS.again(); break;
+    case "bounced": effects.burst("star", at, 8, 2.5, CANDY, 0.06, 0.3, 4); SOUNDS.bounced(); break;
     case "bubbling": SOUNDS.bubbling(); break;
     case "sploosh": effects.stink(at.add(V(0, 0.4, 0)), 14, 1.5); effects.ringDust(at, 1.4); SOUNDS.sploosh(); view.shake = Math.max(view.shake, 0.7); break;
     case "itemLand": effects.ringDust(at, 0.6); SOUNDS.itemLand(); break;
@@ -322,7 +358,7 @@ function react(event) {
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
     case "shieldBreak": effects.hit(at.add(V(0, 1, 0)), 0.8, ["#bfe6ff", "#ffffff"]); SOUNDS.shieldBreak(); view.shake = 1; break;
     case "dodge": SOUNDS.dodge(); break;
-    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } if (event.move === "slingshot") SOUNDS.stretch(); if (["puffUp", "squishShield", "beeLift", "sneakySwap"].includes(event.move)) SOUNDS[event.move](); break;
+    case "swing": who.rule.tickles = 0; if (event.move === "mirror") { effects.mirror(who.spot, who.rule.facing); SOUNDS.mirror(); } if (event.move === "slingshot") SOUNDS.stretch(); if (["puffUp", "squishShield", "beeLift", "sneakySwap", "eatFlakes", "cookieCrumble"].includes(event.move)) SOUNDS[event.move](); break;
     case "reach": SOUNDS.swing(); break;
     case "grab": who.rule.tickles = 0; SOUNDS.grab(); break;
     case "tickle": {
@@ -353,12 +389,13 @@ function react(event) {
     case "charging": SOUNDS.charging(); break;
     case "shoot": effects.addShot(event.shot); if (!event.quiet) SOUNDS[event.move](); break;
     case "boing": effects.ringDust(at, 0.8); SOUNDS.boing(); break;
-    case "slam": effects.ringDust(at, 2); effects.stink(at.add(V(0, 0.2, 0)), 16, 1.6); SOUNDS.slam(); view.shake = Math.max(view.shake, 1.6); break;
+    case "slam": if (event.wave === "buttWave") effects.shockwave(at, 3, "#ffd9a0"); effects.ringDust(at, 2); effects.stink(at.add(V(0, 0.2, 0)), 16, 1.6); SOUNDS.slam(); view.shake = Math.max(view.shake, 1.6); break;
     case "fizzle": SOUNDS.fizzle(); break;
     case "out": effects.outBlast(at, who.look.sparks); SOUNDS.out(); view.shake = 3.2; break;
     case "return": who.unstretch(); SOUNDS.back(); break;
     case "start": showBig("GO!", 700); SOUNDS.start(); break;
     case "win": {
+      if (mode === "solo" && event.who === 0 && match.fighters[0].kind === "cleanQueen" && match.fighters[1].kind === "unclePoop") unlockSecret();      // she scrubbed him clean!
       showBig(event.who < 0 ? "Tie!" : "Game!", 1500); SOUNDS.win();
       const finished = match;
       setTimeout(() => { if (match === finished) openMenu("over"); }, 2600);
@@ -383,14 +420,15 @@ function readInput(player) {
 const GAME_KEYS = new Set([...SOLO_KEYS, ...DUO_KEYS].flatMap(keys => Object.values(keys).flat()));
 window.addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!playing && e.target.closest && e.target.closest("button") && (e.code === "Space" || e.code === "Enter")) return;
   if (playing && GAME_KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat) { down.add(e.code); tapped.add(e.code); } return; }
   if (e.repeat) return;
   if (!unlocked && !playing) {
     typed = (typed + (e.key || "").toUpperCase()).slice(-SECRET_CODE.length);
     if (typed === SECRET_CODE) { unlockSecret(); return; }
   }
-  if (e.code === "Escape" || e.code === "KeyP") { if (playing) openMenu("pause"); else if (match && match.winner === null && !match.idle) closeMenu(); }
-  if (e.code === "KeyM") { toggleSound(); showLabels(); }
+  if (e.code === "Escape" || (e.code === "KeyP" && !picking)) { if (playing) openMenu("pause"); else if (match && match.winner === null && !match.idle) closeMenu(); }
+  if (e.code === "KeyM" && !picking) { toggleSound(); showLabels(); }
   if (e.code === "KeyR" && playing && mode === "practice") resetPractice();
 });
 window.addEventListener("keyup", e => down.delete(e.code));
@@ -413,189 +451,10 @@ picture.addEventListener("wheel", e => { e.preventDefault(); view.zoom = limit(v
 picture.addEventListener("dblclick", () => { view.turn = view.tilt = 0; view.zoom = 1; });
 
 
-// ----- Part 5. Menu and scoreboard -----
-const $ = id => document.getElementById(id);
-let mode = "solo", skill = "Easy", picks = ["sage", "phoenix"], choosing = 0, playing = false, place = "coachwood", wantItems = true;
-
-function openMenu(why) {
-  playing = false; letGo();
-  const over = why === "over", winner = over && match.winner >= 0 ? match.fighters[match.winner] : null;
-  $("title").textContent = why === "pause" ? "Paused" : over ? (winner ? (mode === "solo" ? (match.winner ? "The computer wins!" : "You win!") : winner.stats.name + " wins!") : "It's a tie!") : "Sage & Phoenix vs. The World";
-  $("resume").hidden = why !== "pause"; $("rematch").hidden = !over;
-  document.body.classList.add("menu"); showLabels();
-  (over ? $("rematch") : why === "pause" ? $("resume") : $("solo")).focus({ preventScroll: true });
-}
-function closeMenu() { document.body.classList.remove("menu"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); }
-function showLabels() {
-  $("sound").textContent = "Sound: " + (soundOn ? "On" : "Off"); $("quality").textContent = "Graphics: " + quality;
-  picks.forEach((kind, i) => {
-    $("slot" + i).setAttribute("aria-pressed", choosing === i); $("slot" + i).style.setProperty("--color", LOOKS[kind].color);
-    $("slot" + i + "-name").textContent = KINDS[kind].name; $("slot" + i + "-picture").src = portraits[kind] || "";
-  });
-  for (const kind in LOOKS) { const card = $("pick-" + kind), who = picks.indexOf(kind); card.setAttribute("aria-pressed", who === choosing); card.dataset.who = who < 0 ? "" : who ? "2" : "1"; }
-  for (const name in LEVELS_OF_BRAIN) $("level-" + name).setAttribute("aria-pressed", skill === name);
-  for (const name in STAGES) $("place-" + name).setAttribute("aria-pressed", place === name);
-  $("items").textContent = "Items: " + (wantItems ? "On" : "Off"); $("items").setAttribute("aria-pressed", wantItems);
-}
-function startMatch(newMode) {
-  mode = newMode; startSound();
-  const kinds = picks.slice();
-  setStage(place);
-  match = new Match(kinds, { stage: place, items: wantItems, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
-  brain = mode === "solo" ? new Brain(skill) : null;
-  effects.clear(); itemShow.clear();
-  for (const fighter of views) fighter.show(false);
-  views = kinds.map(getFighter);
-  views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
-  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", duo: "P2" }[mode], "#7de3ff");
-  document.body.dataset.mode = mode;
-  match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", LOOKS[f.kind].color); });
-  shown = ["", ""]; $("big").className = "";
-  closeMenu();
-}
-function resetPractice() { startMatch("practice"); }
-let shown = ["", ""];
-function updateScores() {
-  match.fighters.forEach((f, i) => {
-    const now = Math.floor(f.percent) + "/" + f.lives + "/" + f.kos + "/" + f.state.startsWith("gone");
-    if (shown[i] === now) return;
-    shown[i] = now;
-    const p = f.percent, heat = limit(p / 150, 0, 1);
-    $("percent" + i).textContent = f.state === "gone" && f.lives <= 0 && !match.endless ? "Out" : Math.floor(p) + "%";
-    $("percent" + i).style.color = "hsl(" + (48 - heat * 48) + " 100% " + (p < 1 ? 100 : 72 - heat * 22) + "%)";
-    $("lives" + i).textContent = match.endless ? "Knockouts: " + f.kos : "●".repeat(Math.max(0, f.lives)) + "○".repeat(Math.max(0, LIVES - f.lives));
-    $("lives" + i).setAttribute("aria-label", match.endless ? "" : f.lives + " lives left");
-  });
-}
-function bumpPercent(i) { const e = $("percent" + i); e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }
-let bigTimer = 0;
-function showBig(words, ms) { const e = $("big"); e.textContent = words; e.className = ""; void e.offsetWidth; e.className = "pop"; clearTimeout(bigTimer); bigTimer = setTimeout(() => { e.className = ""; }, ms); }
-
-$("solo").onclick = () => startMatch("solo");
-$("practice").onclick = () => startMatch("practice");
-$("duo").onclick = () => startMatch("duo");
-$("rematch").onclick = () => startMatch(mode);
-$("resume").onclick = () => { startSound(); closeMenu(); };
-$("pause").onclick = () => openMenu("pause");
-$("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
-$("items").onclick = () => { wantItems = !wantItems; showLabels(); };
-$("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
-// ----- The secret fighter -----
-// Type the answer to the riddle on the menu. (No keyboard? Tap the title 7 times.)
-// He stays unlocked on this computer. Later, beating Arcade mode will unlock him too.
-const SECRET_PLACE = "house", SECRET = "uncleEd", SECRET_CODE = "SOAP", RIDDLE = "Someone is hiding here! What washes the poop off an uncle? " + (matchMedia("(pointer: coarse)").matches ? "Got it? Then scrub the title: 7 taps." : "Type it.");
-let unlocked = false, typed = "", titleTaps = 0;
-try { unlocked = localStorage.getItem("worldUncleEd") === "yes"; } catch (e) { /* saving is off here, and that's fine */ }
-function unlockSecret() {
-  if (unlocked) return;
-  unlocked = true; try { localStorage.setItem("worldUncleEd", "yes"); } catch (e) { /* same */ }
-  startSound(); SOUNDS.swap(); SOUNDS.win(); hint("Squeaky clean! Uncle Ed joins the fight, and you can visit his house."); showSecret(); makeTheRest();
-}
-function hint(words) { $("hint").textContent = words; $("hint").hidden = false; }
-function showSecret() {
-  const card = $("pick-" + SECRET); card.classList.toggle("secret", !unlocked); card.lastChild.textContent = unlocked ? KINDS[SECRET].name : "???";
-  card.setAttribute("aria-label", unlocked ? KINDS[SECRET].name : "Secret fighter");
-  const home = $("place-" + SECRET_PLACE); home.classList.toggle("secret", !unlocked); home.lastChild.textContent = unlocked ? STAGES[SECRET_PLACE].name : "???";
-  home.setAttribute("aria-label", unlocked ? STAGES[SECRET_PLACE].name : "Secret stage");
-}
-$("title").onclick = () => { if (++titleTaps >= 7) unlockSecret(); };
-
-// Pick for the slot that's lit up, then the other slot lights up. Pick someone who's taken and you two swap.
-function choose(kind) {
-  if (kind === SECRET && !unlocked) { hint(RIDDLE); return; }
-  const other = 1 - choosing;
-  if (picks[other] === kind) picks[other] = picks[choosing];
-  picks[choosing] = kind; choosing = other; showLabels();
-}
-for (const i of [0, 1]) $("slot" + i).onclick = () => { choosing = i; showLabels(); };
-const portraits = {};
-for (const kind in LOOKS) {
-  const card = document.createElement("button"), name = document.createElement("span"), photo = document.createElement("img");
-  card.id = "pick-" + kind; card.className = "card-pick"; card.style.setProperty("--color", LOOKS[kind].color);
-  photo.alt = ""; name.textContent = KINDS[kind].name; card.append(photo, name); card.onclick = () => choose(kind); $("roster").append(card);
-}
-for (const name in STAGES) {
-  const card = document.createElement("button"), label = document.createElement("span"), photo = document.createElement("img");
-  card.id = "place-" + name; card.className = "card-pick place"; card.dataset.who = ""; photo.alt = ""; label.textContent = STAGES[name].name; card.append(photo, label); card.onclick = () => choosePlace(name); $("places").append(card);
-}
-function choosePlace(name) {
-  if (name === SECRET_PLACE && !unlocked) { hint("Whose house is that? Find the secret fighter first. " + RIDDLE); return; }
-  place = name; showLabels();
-  if (match.idle) { setStage(name); restBehindMenu(); }                   // have a look around
-}
-showSecret();
-// Sculpting takes a moment, so nobody is made until they're needed. The menu
-// opens with two fighters, and the rest get made while you're choosing.
-function getFighter(kind) {
-  return cast[kind] = cast[kind] || new FighterView(kind);
-}
-function makeTheRest() {
-  const kind = Object.keys(LOOKS).find(kind => !portraits[kind] && (kind !== SECRET || unlocked));
-  const spot = Object.keys(STAGES).find(name => !stagePictures[name] && (name !== SECRET_PLACE || unlocked));
-  if (!kind && !spot) return;
-  if (!playing) { if (kind) { getFighter(kind); takePortrait(kind); } else takeStagePicture(spot); showLabels(); draw(); }          // not during a fight: it would skip
-  setTimeout(makeTheRest, playing ? 1000 : 120);
-}
-// ----- Places -----
-// Like fighters, a place gets built the first time you need it
-const stagesBuilt = {}, stagePictures = {};
-function getStage(name) {
-  if (!stagesBuilt[name]) { const group = new THREE.Group(); stagesBuilt[name] = PLACES[name](group); stagesBuilt[name].group = group; group.visible = false; scene.add(group); }
-  return stagesBuilt[name];
-}
-function setStage(name) {
-  stage = getStage(name);
-  for (const other in stagesBuilt) stagesBuilt[other].group.visible = other === name;
-  const { sun: [color, power], sky: [above, below, soft], back: [cool, edge] } = stage.light;
-  sun.color.set(color); sun.intensity = power; skyLight.color.set(above); skyLight.groundColor.set(below); skyLight.intensity = soft; backLight.color.set(cool); backLight.intensity = edge;
-  scene.fog = stage.fog;
-}
-function takeStagePicture(name) {
-  const before = Object.keys(stagesBuilt).find(other => stagesBuilt[other] === stage), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
-  setStage(name); stage.update(0, 3, new Match(["sage", "phoenix"], { stage: name }));
-  const hidden = scene.children.filter(thing => thing.visible && !thing.isLight && thing !== stage.group); for (const thing of hidden) thing.visible = false;
-  const lens = new THREE.PerspectiveCamera(32, 16 / 9, 0.5, 600); lens.position.set(0, 3.6, 25); lens.lookAt(0, 1.7, 0);
-  renderer.setPixelRatio(1); renderer.setSize(320, 180, false); renderer.render(scene, lens);
-  const photo = document.createElement("canvas"); photo.width = 320; photo.height = 180; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 320, 180);
-  stagePictures[name] = photo.toDataURL("image/jpeg", 0.88); $("place-" + name).firstChild.src = stagePictures[name];
-  for (const thing of hidden) thing.visible = true;
-  renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); setStage(before);
-}
-// Take their picture for the menu
-function takePortrait(kind) {
-  const hidden = scene.children.filter(thing => thing.visible && !thing.isLight), background = scene.background, fog = scene.fog;
-  for (const thing of hidden) thing.visible = false;
-  const size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
-  renderer.setPixelRatio(1); renderer.setSize(256, 256, false); scene.fog = null;
-  const lens = new THREE.PerspectiveCamera(24, 1, 0.1, 50), rules = new Match(["sage", "phoenix"]);
-  {
-    const look = cast[kind], model = new Fighter(rules, 0, kind, 0, 1), busy = views.includes(look) ? [look.rule, look.label, look.color] : null;
-    look.follow(model, "", "#fff"); look.turn = 0.35;
-    for (let i = 0; i < 70; i++) look.update(STEP);
-    look.pivot.rotation.y = 0.4; look.pivot.updateMatrixWorld(true); look.spot.visible = false;
-    for (const thing of look.body.puppet.swings) if (thing.beforeDraw) thing.beforeDraw();
-    scene.background = new THREE.Color(LOOKS[kind].color).lerp(new THREE.Color("#ffffff"), 0.45);
-    const wide = kind === "sage" || kind === "phoenix" ? 0 : 1;
-    const tall = look.body.top / 2.1;
-    lens.position.set(0, wide ? 1.3 * tall : 1.5, wide ? 5.6 * tall : 3.7); lens.lookAt(0, wide ? 1.1 * tall : 1.38, 0);
-    if (look.body.portrait) { const [high, aim, away] = look.body.portrait; lens.position.set(0, high, away); lens.lookAt(0, aim, 0); }
-    renderer.render(scene, lens);
-    const photo = document.createElement("canvas"); photo.width = photo.height = 256; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 256, 256);
-    portraits[kind] = photo.toDataURL("image/jpeg", 0.9); $("pick-" + kind).firstChild.src = portraits[kind];
-    look.show(false);
-    if (busy) look.follow(...busy);          // back to what you were doing!
-  }
-  for (const thing of hidden) thing.visible = true;
-  scene.background = background; scene.fog = fog;
-  renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false);
-}
-for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
-
-
-// ----- Part 6. The game loop -----
+// ----- Part 5. The game loop -----
 // The game always moves in steps of 1/60 second, so it plays the same on every computer.
 const STEP = 1 / 60;
-let match = null, brain = null, views = [], cast = {}, effects, stage, itemShow, gameTime = 0, leftover = 0, lastTime = 0;
+let match = null, brain = null, views = [], cast = {}, effects, stage, itemShow, finalShow, gameTime = 0, leftover = 0, lastTime = 0;
 
 // Your practice pal stands still, but does try to get back to the island
 function palInput(f) {
@@ -611,21 +470,31 @@ function advance() {
   match.events.slice().forEach(react);
   for (const fighter of views) fighter.update(STEP);
   effects.update(STEP);
-  itemShow.update(STEP, match, views);
+  itemShow.update(STEP, match, views); finalShow.update(STEP, match, views);
+  if (picking) cheerUp();
+  if (picking && tab !== "stage") return;                                  // nobody can see the stage
   stage.update(STEP, gameTime, match);
   updateCamera(STEP);
 }
-// Sage and Phoenix hang out behind the menu
-function restBehindMenu() {
-  match = new Match(["sage", "phoenix"], { endless: true, stage: place }); match.idle = true;
-  match.fighters[0].x = -1.6; match.fighters[1].x = 1.6;
-  views = [cast.sage, cast.phoenix];
-  views[0].follow(match.fighters[0], "", "#fff"); views[1].follow(match.fighters[1], "", "#fff");
+// Light up a place: [color, how bright] for the sun and the back light, [above, below, how bright] for the sky
+function setLight({ sun: [color, power], sky: [above, below, soft], back: [cool, edge] }) {
+  sun.color.set(color); sun.intensity = power; skyLight.color.set(above); skyLight.groundColor.set(below); skyLight.intensity = soft; backLight.color.set(cool); backLight.intensity = edge;
+}
+// Like fighters, a place gets built the first time you need it
+const stagesBuilt = {};
+function getStage(name) {
+  if (!stagesBuilt[name]) { const group = new THREE.Group(); stagesBuilt[name] = PLACES[name](group); stagesBuilt[name].group = group; group.visible = false; scene.add(group); }
+  return stagesBuilt[name];
+}
+function setStage(name) {
+  stage = getStage(name);
+  for (const other in stagesBuilt) stagesBuilt[other].group.visible = other === name;
+  setLight(stage.light); scene.fog = stage.fog;
 }
 function draw() {
-  updateScores();
+  if (playing || !picking) updateScores();
   for (const fighter of views) for (const thing of fighter.body.puppet.swings) if (thing.beforeDraw) thing.beforeDraw();
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  if (picking) drawShowdown(); else if (composer) composer.render(); else renderer.render(scene, camera);
 }
 function loop(now) {
   requestAnimationFrame(loop);
@@ -644,13 +513,12 @@ function loop(now) {
 // Let the "Sculpting..." message show before the heavy work starts
 setTimeout(() => {
   effects = new Effects(scene);
-  itemShow = new ItemShow(scene);
+  itemShow = new ItemShow(scene); finalShow = new FinalShow(scene);
   setStage(place);
   setQuality(quality);
-  picks.forEach(getFighter); effects.clear();
-  restBehindMenu();
+  picks.forEach(getFighter); openMenu("pick");
   for (let i = 0; i < 60; i++) advance();   // let the hair and cape settle
-  openMenu("title"); draw();
+  draw();
   $("loading").remove();
   document.body.classList.add("ready");
   if (!/[?&]still/.test(location.search)) { requestAnimationFrame(now => { lastTime = now; loop(now); }); setTimeout(makeTheRest, 300); }

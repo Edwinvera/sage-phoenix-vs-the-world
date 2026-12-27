@@ -12,7 +12,9 @@ const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS, bark: BARK, howlWave: HOWL, itemSoap: SUDS, itemCorn: CORN };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS, bark: BARK, howlWave: HOWL, itemSoap: SUDS, itemCorn: CORN,
+  bubbleNest: BUBBLES, soapSpray: SPARKLE, wetFloor: SPARKLE, miniBlock: BLOCKS, gumdrop: CANDY, buttCannon: STINK, buttWave: STINK };
+const CLOUDS = ["stinkWave", "buttWave"];
 
 class Effects {
   constructor(scene) {
@@ -164,7 +166,9 @@ class Effects {
   addShot(shot) {
     const facing = Math.sign(shot.vx);
     let mesh, hoops = [];
-    if (shot.type === "burrito") {
+    if (oddShots[shot.type]) mesh = oddShots[shot.type]();
+    else if (friendShots[shot.type]) mesh = friendShots[shot.type]();
+    else if (shot.type === "burrito") {
       this.burritoShape = this.burritoShape || burritoShape(); this.tortilla = this.tortilla || burritoMaterial();
       mesh = new THREE.Mesh(this.burritoShape, this.tortilla); mesh.scale.setScalar(1.35); mesh.castShadow = true;
     } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
@@ -178,7 +182,7 @@ class Effects {
       mesh = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10).scale(1, 1.3, 1), toyMaterial("#7a4a24"));
     } else if (shot.type === "rainbowBomb") {
       mesh = makeRainbowBall(); mesh.scale.setScalar(1.25);
-    } else if (shot.type === "stinkWave") {      // a little cloud that rolls along the floor
+    } else if (CLOUDS.includes(shot.type)) {      // a little cloud that rolls along the floor
       this.stinkMaterial = this.stinkMaterial || toyMaterial("#a6d83a", { transparent: true, opacity: 0.72, roughness: 0.6, rim: 1, rimColor: "#eaff9a", depthWrite: false });
       this.cloudShape = this.cloudShape || new THREE.SphereGeometry(1, 18, 14);
       mesh = new THREE.Group();
@@ -200,7 +204,7 @@ class Effects {
   }
   update(dt) {
     this.shots = this.shots.filter(seen => {
-      const { shot, mesh, hoops } = seen, tumbles = !["arcaneBolt", "stinkWave", "bark", "howlWave"].includes(shot.type), sparks = SHOT_SPARKS[shot.type], at = mesh.position;
+      const { shot, mesh, hoops } = seen, tumbles = !["arcaneBolt", ...CLOUDS, "bark", "howlWave", "soapSpray", "wetFloor", "bubbleNest"].includes(shot.type), sparks = SHOT_SPARKS[shot.type], at = mesh.position;
       at.set(shot.x, shot.y, 0);
       if (shot.field) {
         if (!seen.field) { seen.field = makeForcefield(SHOTS[shot.type].field.r); seen.field.position.copy(at); this.scene.remove(mesh); this.scene.add(seen.field); seen.mesh = seen.field; }
@@ -219,6 +223,12 @@ class Effects {
         if (shot.done === "hit") this.shows.push({ mesh: f, age: 0, life: 0.6, draw: (m, t) => { const up = Math.exp(-t * 4) * Math.cos(t * 16) * 2.4; m.stem.scale.y = 1 + up; m.head.position.y = 0.5 * (1 + up); m.scale.setScalar(Math.max(0.01, 1 - Math.max(0, t - 0.6) * 2.5)); } }), f.material = { dispose() {} }, this.scene.add(f);
         return false;
       }
+      if (shot.waiting && (shot.type === "bubbleNest" || shot.type === "wetFloor")) {
+        const grow = Math.min(1, shot.age / 8, (SHOTS[shot.type].life - shot.age) / 30), wobble = Math.sin(shot.age * 0.1) * 0.05; mesh.rotation.set(0, 0, 0);
+        mesh.scale.set(Math.max(0.01, grow * (1 + wobble)), Math.max(0.01, grow * (1 - wobble)), Math.max(0.01, grow));
+        if (Math.random() < 0.08) this.addBit("star", at.clone().add(V(between(-0.5, 0.5), 0.2, 0.3)), V(0, 1, 0), sparks, 0.06, 0.6, 0);
+        if (!shot.done) return true;
+      }
       if (shot.waiting && !shot.done) {                // a puddle of glue, sparkling so you can spot it
         if (mesh.geometry !== this.splatShape) { mesh.geometry = this.splatShape; mesh.rotation.set(0, 0, 0); mesh.receiveShadow = true; this.burst("star", at, 20, 4, GLITTER, 0.07, 0.6, 7); }
         const grow = Math.min(1, shot.age / 8), dry = Math.min(1, (SHOTS.glueTrap.life - shot.age) / 40), wobble = 1 + Math.sin(shot.age * 0.12) * 0.04;
@@ -226,13 +236,15 @@ class Effects {
         if (Math.random() < 0.12) this.addBit("star", at.clone().add(V(between(-0.45, 0.45), 0.1, between(-0.2, 0.3))), V(0, 0.9, 0), GLITTER, 0.06, 0.6, 0);
         return true;
       }
-      if (shot.type === "stinkWave") {
-        const fade = Math.min(1, shot.age / 5, (SHOTS.stinkWave.life - shot.age) / 8 + 0.3); mesh.scale.set(fade * (1 + Math.sin(shot.age * 0.5) * 0.08), fade * (1 - Math.sin(shot.age * 0.5) * 0.12), fade);
+      if (CLOUDS.includes(shot.type)) {
+        const fade = Math.min(1, shot.age / 5, (SHOTS[shot.type].life - shot.age) / 8 + 0.3); mesh.scale.set(fade * (1 + Math.sin(shot.age * 0.5) * 0.08), fade * (1 - Math.sin(shot.age * 0.5) * 0.12), fade);
         if (shot.age % 3 === 0) this.stink(at.clone().add(V(0, 0.15, 0)), 1, 0.3);
         if (!shot.done) return true;
       }
+      if (shot.type === "wetFloor") mesh.scale.setScalar(0.45);      // still in the air
       if (mesh.arcs) mesh.arcs.forEach((arc, i) => { const s = SHOTS[shot.type], left = Math.min(1, (s.life - shot.age) / 10); arc.scale.setScalar((s.r + (s.widen || 0) * shot.age) / s.r * (1 + Math.sin(shot.age * 0.7 + i * 1.7) * 0.10)); arc.material.opacity = 0.9 * left; if (shot.vx * mesh.facing < 0) mesh.scale.x = -1; });
       if (shot.sliding) { mesh.rotation.set(0, Math.sin(shot.age * 0.2) * 0.4, 0); if (shot.age % 2 === 0) this.addBit("puff", at, V(-shot.vx * 0.1, between(0.2, 0.9), between(-0.3, 0.3)), SUDS, between(0.04, 0.09), 0.5, -0.3); }
+      else if (shot.type === "soapSpray") mesh.scale.setScalar(0.7 + Math.min(1, shot.age / 12) * 0.7 + Math.sin(shot.age * 0.6) * 0.06);
       else if (tumbles) { mesh.rotation.z -= dt * 9 * Math.sign(shot.vx); mesh.rotation.x += dt * 4; }
       hoops.forEach((hoop, i) => hoop.scale.setScalar(1 + Math.sin(shot.age * 0.4 + i * 2) * 0.12));
       seen.trail += dt;
@@ -241,7 +253,7 @@ class Effects {
         this.addBit("star", at.clone().add(V(between(-0.08, 0.08), between(-0.1, 0.1), between(-0.1, 0.1))), V(shot.vx * 0.12, 0, 0), sparks, between(0.03, 0.075), 0.4, 1);
       }
       if (!shot.done) return true;
-      if (shot.waiting) { this.burst("star", at, 16, 2.5, GLITTER, 0.06, 0.4, 3); this.scene.remove(mesh); return false; }
+      if (shot.waiting) { this.burst("star", at, 16, 2.5, sparks, 0.06, 0.4, 3); this.scene.remove(mesh); return false; }
       if (shot.done === "floor" && shot.type === "glueBomb") this.splat(at.clone());
       else this.burst("star", at, 24, 3.6, sparks, 0.075, 0.5, 2);
       this.scene.remove(mesh);

@@ -1,5 +1,5 @@
 // Checks the rules with no screen. Run it with:  node world/tests/fight.test.js
-const { Match, STAGE, STAGES, INPUTS, MOVES, THROWS, SHOTS } = require("../fight.js");
+const { Match, STAGE, STAGES, INPUTS, MOVES, THROWS, SHOTS, KINDS, SMASHES, METER_FULL } = require("../fight.js");
 let failed = 0;
 function check(name, ok, detail = "") { if (!ok) failed++; console.log((ok ? "ok    " : "FAIL  ") + name + (detail !== "" ? "  (" + detail + ")" : "")); }
 // Run a match for some frames. a and b: (frame, fighter) => buttons
@@ -213,8 +213,45 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   m = give("corn"); play(m, 200, i => ({ attack: i % 20 === 0 })); check("corn pops 6 times", !m.fighters[0].item && m.fighters[1].percent >= 9, m.fighters[1].percent);
   m = at("coachwood"); m.fighters[0].percent = 50; m.fighters[0].x = 0; m.addItem("burrito", 0, 0.4); play(m, 12); check("a burrito heals 15%", m.fighters[0].percent === 35 && !m.items.length, m.fighters[0].percent);
   m = give("soap", 1.1); m.fighters[0].percent = 120; play(m, 60, undefined, i => ({ left: i < 2, attack: i < 40 })); check("a big hit makes you drop it", !m.fighters[0].item && m.items.length === 1, m.items.length);
-  let seed = 3; m = at("coachwood", { items: true, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 }); let most = 0, kinds = {}; play(m, 20000, undefined, undefined, m => { most = Math.max(most, m.items.length); m.items.forEach(i => { kinds[i.type] = 1; }); }); check("items keep dropping, 2 at most", most === 2 && Object.keys(kinds).length === 3, most + ", " + Object.keys(kinds));
+  let seed = 3; m = at("coachwood", { items: true, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 }); let most = 0, kinds = {}; play(m, 20000, undefined, undefined, m => { most = Math.max(most, m.items.length); m.items.forEach(i => { kinds[i.type] = 1; }); }); check("items keep dropping, 2 at most", most === 2 && Object.keys(kinds).length === 4, most + ", " + Object.keys(kinds));
   m = at("coachwood"); play(m, 3000, undefined, undefined, m => { most = m.items.length; }); check("no items when they're off", most === 0);
+}
+// ----- The six new fighters -----
+{
+  const face = (kind, gap, more = {}) => { const m = new Match([kind, "sage"], Object.assign({ endless: true }, more)); m.fighters[0].x = 0; m.fighters[1].x = gap; return m; };
+  const special = (kind, gap, dirs, more, foe) => { const log = seen(), m = face(kind, gap, more); play(m, 130, i => Object.assign({ special: i < 3 }, i < 3 ? dirs : {}), foe, log); m.log = log.list; return m; };
+  for (const [name, gap, dirs] of [["faceHugger", 2, {}], ["scuttleSnatch", 3, { right: true }], ["whiskerLasso", 0.6, { up: true }], ["rugTrap", 0.6, { down: true }]]) {
+    let m = special("beard", gap, dirs); check("My Beard latches on: " + name, m.log.some(e => e.type === "latch") && m.fighters[1].percent > 5, m.fighters[1].percent.toFixed(1) + "%");
+    m = special("beard", gap, dirs, {}, () => ({ shield: true })); check("... even through a shield", m.log.some(e => e.type === "latch"));
+  }
+  const clung = percent => { let mash = 0; const m = face("beard", 2); m.fighters[1].percent = percent; play(m, 130, i => ({ special: i < 3 }), (i, f) => f.state === "clung" ? { left: i % 4 < 2, right: i % 4 > 1, attack: i % 4 === 1 } : {}, m => { if (m.fighters[1].state === "clung") mash++; }); return mash; };
+  check("mashing shakes the beard off", clung(0) < 40 && clung(0) > 3, clung(0) + " frames");
+  let m = face("bumblebee", 6); m.fighters[0].percent = 40; play(m, 200, i => ({ special: i % 70 < 3 })); check("Bumblebee eats flakes, then has to wait", m.fighters[0].percent === 35, m.fighters[0].percent);
+  m = special("bumblebee", 1, { down: true }, { stage: "tank" }); check("the whirlpool works in his tank", m.fighters[1].percent === 13, m.fighters[1].percent);
+  m = special("bumblebee", 5, { down: true }); check("and it's a bubble nest anywhere else", m.shots.length === 1 && m.shots[0].type === "bubbleNest");
+  m = special("cleanQueen", 1.2, { down: true }); check("the wet floor makes you slip", m.log.some(e => e.type === "slip"));
+  m = special("butt", 6, { up: true }); check("Fart Fart farts twice", m.log.filter(e => e.type === "again").length === 1);
+  const top = kind => { let high = 0; play(face(kind, 6), 90, i => ({ up: i < 3, special: i < 3 }), undefined, m => { high = Math.max(high, m.fighters[0].y); }); return high; };
+  for (const kind of ["beard", "bumblebee", "cleanQueen", "blocky", "gingy", "butt"]) check(kind + "'s up special climbs", top(kind) > 2.6 && top(kind) < 6, top(kind).toFixed(2));
+}
+// ----- Toilet paper -----
+{
+  const drop = (more = {}) => { const m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 6; m.addItem("toiletPaper", 1.5, 0.3); play(m, 10); return m; }, log = seen();
+  let m = drop(); play(m, 60, i => ({ right: i < 20 }), undefined, log); check("stepping on toilet paper: slip!", log.list.some(e => e.type === "slip") && !m.items.length && m.fighters[0].state === "dizzy", m.fighters[0].state);
+  let frames = 60; while (m.fighters[0].state !== "free" && frames < 400) { m.step([{}, {}]); frames++; } check("dizzy for a couple of seconds", frames > 130 && frames < 220, frames + " frames");
+  m = drop(); play(m, 45, i => ({ right: true, jump: i > 2 && i < 14 })); check("jump over it and you're fine", m.items.length === 1 && m.fighters[0].x > 2, m.fighters[0].x.toFixed(1));
+}
+// ----- Final Smashes -----
+{
+  const ready = (kind, gap, foe) => { const m = new Match([kind, "phoenix"], { endless: true, smashes: true }), log = seen(); m.fighters[0].x = -2; m.fighters[1].x = -2 + gap; m.fighters[0].meter = METER_FULL; play(m, 420, i => ({ special: i > 2 && i < 6 }), foe, log); m.log = log.list; return m; };
+  let m = new Match(["sage", "phoenix"], { endless: true, smashes: true }); m.fighters[0].x = 0; m.fighters[1].x = 1.1; play(m, 40, i => ({ attack: i % 10 === 0 })); check("hitting and getting hit fill the meter", m.fighters[0].meter > 0 && m.fighters[1].meter > 0, m.fighters[0].meter.toFixed(1) + ", " + m.fighters[1].meter.toFixed(1));
+  m = fresh(); m.fighters[0].x = 0; m.fighters[1].x = 1.1; play(m, 40, i => ({ attack: i % 10 === 0 })); check("no meter when they're off", m.fighters[0].meter === 0);
+  check("everyone has one", Object.keys(KINDS).every(kind => SMASHES[kind]));
+  for (const kind in SMASHES) {
+    m = ready(kind, 2.6); const foe = m.fighters[1], hit = m.log.filter(e => e.type === "smashCaught").length;
+    check(SMASHES[kind].name + " hits once, then everyone's free", hit === 1 && foe.percent > 20 && foe.percent < 50 && !m.smash && m.fighters.every(f => !f.state.startsWith("smash")) && m.fighters[0].meter < 5, foe.percent + "%");
+  }
+  m = ready("phoenix", 2.6, () => ({ shield: true })); check("a shield can take a little of one", !m.log.some(e => e.type === "smashCaught") || m.fighters[1].shield < 60, m.fighters[1].shield.toFixed(0));
 }
 // ----- Chaos: thousands of random button mashes -----
 {
@@ -232,22 +269,22 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     return held;
   }; };
   for (let game = 0; game < 200; game++) {
-    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy", "babyBear", "uncleEd", "otis", "daisy"][game % 8] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"], { stage: Object.keys(STAGES)[game % 4], items: game % 3 > 0, random }), a = robot(), b = robot(), same = [0, 0];
+    const poop = game > 145 ? Object.keys(KINDS).slice(2)[game % 14] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"], { stage: poop === "bumblebee" && game > 170 ? "tank" : Object.keys(STAGES)[game % 17], items: game % 3 > 0, smashes: game % 2 > 0, random }), a = robot(), b = robot(), same = [0, 0];
     for (let i = 0; i < 60 * 240 && m.winner === null; i++) {
       m.step([a(i, m.fighters[0]), b(i, m.fighters[1])]); frames++;
       m.fighters.forEach((f, k) => {
         states[f.state] = 1; if (f.move) used[f.move] = 1;
         if (![f.x, f.y, f.vx, f.vy, f.kx, f.ky, f.percent, f.shield].every(Number.isFinite)) bad++;
         if (f.grounded && f.y !== 0 && !(f.platform && f.platform.y === f.y)) bad++;
-        if (f.y < -0.1 && f.y > -1 && Math.abs(f.x) < 7.5 && !["gone", "climb", "ledge"].includes(f.state)) bad++;
+        if (f.y < -0.1 && f.y > -1 && Math.abs(f.x) < 7.2 && !["gone", "climb", "ledge", "cling"].includes(f.state)) bad++;
         same[k] = f.state === "free" || f.state === "gone" ? 0 : f.time > 400 ? same[k] + 1 : 0; if (same[k] === 1) stuck.push(f.state);
       });
     }
-    if (m.winner !== null) { finished++; if (m.winner >= 0 && game <= 160) wins[m.fighters[m.winner].kind === "sage" ? 0 : 1]++; }
+    if (m.winner !== null) { finished++; if (m.winner >= 0 && game <= 145) wins[m.fighters[m.winner].kind === "sage" ? 0 : 1]++; }
   }
   check("no broken numbers or kids inside the ground", bad === 0, bad);
   check("nobody gets stuck", stuck.length === 0, stuck.join());
-  check("every state and move was tried", Object.keys(states).length >= 20 && Object.keys(used).length === Object.keys(MOVES).length, Object.keys(states).length + " states, " + Object.keys(used).length + " moves");
+  check("every state and move was tried", Object.keys(states).length >= 27 && Object.keys(used).length === Object.keys(MOVES).length, Object.keys(states).length + " states, " + Object.keys(used).length + " moves, missing: " + Object.keys(MOVES).filter(m => !used[m]));
   check("robot matches end", finished > 150, finished + " of 200, average " + Math.round(frames / 200 / 60) + " s");
   const share = wins[0] / (wins[0] + wins[1]);
   check("Sage and Phoenix are a fair match", share > 0.35 && share < 0.65, "Sage won " + wins[0] + ", Phoenix " + wins[1]);

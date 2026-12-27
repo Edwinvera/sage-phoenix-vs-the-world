@@ -4,14 +4,22 @@
 // Here's what they look like: on the floor, in your hand, and flying.
 // =====================================================================
 
-const ITEM_COLORS = { soap: "#ff9ecb", corn: "#ffd42e", burrito: "#8be04e" };
+const ITEM_COLORS = { soap: "#ff9ecb", corn: "#ffd42e", burrito: "#8be04e", toiletPaper: "#7fd4ff" };
 function makeItem(type) {
   const item = new THREE.Group();
-  const thing = type === "soap" ? makeSoap() : type === "corn" ? makeCorn() : makeSnack();
-  thing.scale.setScalar({ soap: 1.35, corn: 1.25, burrito: 1.5 }[type]); thing.traverse(part => { part.castShadow = true; }); item.add(thing); item.thing = thing;
+  const thing = type === "soap" ? makeSoap() : type === "corn" ? makeCorn() : type === "toiletPaper" ? makePaper() : makeSnack();
+  thing.scale.setScalar({ soap: 1.35, corn: 1.25, burrito: 1.5, toiletPaper: 1.3 }[type]); thing.traverse(part => { part.castShadow = true; }); item.add(thing); item.thing = thing;
   // A glowing ring, so you can tell it's yours for the taking
   item.ring = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.03, 8, 36), new THREE.MeshBasicMaterial({ color: new THREE.Color(ITEM_COLORS[type]).multiplyScalar(1.4), transparent: true, opacity: 0.85, depthWrite: false })); item.ring.rotation.x = Math.PI / 2; item.add(item.ring);
   return item;
+}
+
+// Toilet paper. Looks harmless. Isn't
+function makePaper() {
+  const roll = new THREE.Group(), paper = toyMaterial("#ffffff", { roughness: 0.9, rim: 0.6, rimColor: "#bfe6ff" }), tube = toyMaterial("#b98a5a", { roughness: 0.8, side: THREE.DoubleSide });
+  roll.add(new THREE.Mesh(turned([[0.07, -0.13], [0.20, -0.13], [0.21, -0.11], [0.21, 0.11], [0.20, 0.13], [0.07, 0.13]], 26).rotateX(Math.PI / 2), paper), new THREE.Mesh(cylinder(0.072, 0.27, 18).rotateX(Math.PI / 2), tube));
+  for (const [x, y, lean] of [[0.215, -0.10, 0.1], [0.25, -0.26, 0.35]]) { const sheet = new THREE.Mesh(roundBox(0.012, 0.19, 0.24, 0.005), paper); sheet.position.set(x, y, 0); sheet.rotation.z = lean; roll.add(sheet); }      // the loose end
+  return roll;
 }
 
 // A burrito half wrapped in foil, with the good stuff showing
@@ -37,7 +45,7 @@ class ItemShow {
     for (const [item, mesh] of this.seen) if (!now.has(item)) { mesh.removeFromParent(); this.seen.delete(item); }
     for (const item of match.items) {
       const mesh = this.meshFor(item), left = match.items.includes(item) ? ITEM_LIFE - item.age : 999, bob = item.resting ? Math.sin(this.time * 3 + item.x) * 0.06 : 0;
-      mesh.position.set(item.x, item.y + 0.42 + bob, 0.1); mesh.rotation.set(0, 0, 0); mesh.thing.rotation.set(0.35, Math.sin(this.time * 1.8) * 0.7, 0.25); mesh.ring.visible = true; mesh.ring.scale.setScalar(1 + Math.sin(this.time * 5) * 0.08); mesh.ring.position.y = -0.36 - bob;
+      mesh.position.set(item.x, item.y + 0.42 + bob, 0.1); mesh.rotation.set(0, 0, 0); mesh.thing.rotation.set(0.35, Math.sin(this.time * 1.8) * 0.7, 0.25); if (item.type === "toiletPaper") mesh.thing.rotation.set(0.15, 0.5, item.resting ? 0 : -this.time * 6); mesh.ring.visible = true; mesh.ring.scale.setScalar(1 + Math.sin(this.time * 5) * 0.08); mesh.ring.position.y = -0.36 - bob;
       mesh.visible = left > 180 || Math.floor(left / 8) % 2 === 0; mesh.scale.setScalar(1);                     // blinks when it's about to go
     }
     for (const view of views) if (view.rule && view.rule.item) {

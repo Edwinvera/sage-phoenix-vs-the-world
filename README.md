@@ -5,6 +5,7 @@ A 3D platform fighter spun off from *Sage & Phoenix vs. Uncle Poop*, with rounde
 
 ## How to play
 Double-click `index.html`. It takes a few seconds to sculpt everything.
+On the showdown screen, point at a fighter to see them step up, and click to pick. Then pick the other side, choose a stage, and press **Fight!**
 Hits raise your %. The higher it is, the farther you fly. Knock the other kid off the screen to take a life.
 
 | | 1 player | Player 1 | Player 2 |
@@ -57,17 +58,69 @@ Hits raise your %. The higher it is, the farther you fly. Knock the other kid of
 | up | **Super Leap** is one huge jump | **Ear Copter** spins those ears and floats up. Steer it! |
 | down | **Big Lick** hits up close and heals Otis a little | **Dig and Pop Up** tunnels where nobody can hit you. Steer the lump of dirt! |
 
+| Special + | My Beard | Bumblebee | Clean Queen (bonus) |
+|---|---|---|---|
+| nothing | **Face Hugger** leaps onto your face and chews. Mash buttons to shake it off! | **Eat Flakes** heals him a little, if nobody interrupts | **Soap Spray** squirts three bubbles in a fan |
+| left/right | **Scuttle Snatch** runs along the floor and grabs your legs | **Fin Dash** darts forward | **Vacuum Charge** plows ahead |
+| up | **Whisker Lasso** grabs you in midair | **Bubble Lift** floats up. Steer it! | **Broom Ride** flies up on a broom |
+| down | **Rug Trap** lies flat and wraps up whoever's close | **Bubble Nest** waits, and traps whoever swims in. **In the Fish Tank it becomes the Whirlpool!** | **Wet Floor** leaves a puddle. Whoops! |
+
+| Special + | Blocky | Gingy | My Butt |
+|---|---|---|---|
+| nothing | **Mini Block** slides along the floor | **Gumdrop** bounces once | **Butt Cannon** fires. Don't ask what |
+| left/right | **Block Slide** shoves you | **Can't Catch Me!** is a very fast run | **Cheeky Charge** is slow but strong |
+| up | **Stack Up** builds a tower under him | **Candy Cane Vault** pole-vaults up | **Fart Fart** is two jumps. One per fart |
+| down | **Heavy Block** drops like a rock | **Cookie Crumble**: hit her now and you'll be sorry | **Butt Slam** crashes down and sends a wave each way |
+
 Up + special saves you when you fall, but then you can't do anything until you land or grab an edge.
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
 
+## Final Smashes
+Hitting and getting hit fills the bar under your score. When you're glowing, let go of the directions and press **special**.
+Everyone's can be dodged, and a shield can take a little of it. A button under Rules turns them off.
+
+| Fighter | Final Smash | How to survive it |
+|---|---|---|
+| Sage | Glitter Supernova | Run! It grows around her |
+| Phoenix | Portal Storm | Beams land one after another. Watch for the glow |
+| Uncle Poop | The Big Flush | A giant toilet pulls you in. Run the other way |
+| Poopiest | King Corn | The target follows you, then stops. Leave! |
+| Pooperton | Hat Trick | Same, but it's a hat |
+| Redy | Mega Rainbow Field | Run! |
+| Baby Bear | Call the Bees! | Bees are slower than you |
+| Uncle Ed | The Big Blend | A giant blender pulls you in |
+| Otis | MEGA WOOF | Get above him or behind him |
+| Daisy | The Zoomies | Jump over her, three times |
+| My Beard | Full Beard | Hair covers the floor. Get on a platform |
+| Bumblebee | Tidal Wave | Dodge right as it arrives |
+| Clean Queen | Spotless! | Get behind her giant vacuum |
+| Blocky | Block Party | Falling blocks. Watch for the red light |
+| Gingy | Run, Run, Cookie Army | Jump over her classmates |
+| My Butt | Full Moon | The target stops before it lands. Don't be there |
+
 ## The stages
+Everyone has a home arena.
+
 | Stage | What to watch for |
 |---|---|
 | Coachwood | Nothing moves. A good place to learn |
 | Uncle Poop's Bathroom | You're on planks across a giant bathtub. The two bars of soap slide back and forth |
 | Twisted Sewer | The pipes go up and down. When a grate bubbles, get off it: slime is about to launch you! |
 | Uncle Ed's House (secret) | You're on his dining table during a storm. The chandelier swings. It unlocks along with Uncle Ed |
+| Sage's Gym | Two swings and a balance beam |
+| Phoenix's Arcane Arcade | Three floating rune rings that circle around |
+| Pooperton's Ballroom | Silver trays balanced on top hats. Nothing moves, he hates surprises |
+| Redy's Toy Shelf | Letter blocks, a book and a drum, at three heights |
+| Honey Hollow | Baby Bear's. A leaf drifts across the top |
+| Otis's Backyard | The widest floor, with a plank and a frisbee |
+| Daisy's Beach | Two surfboards bob up and down |
+| The Barber Shop | My Beard's. Combs, and snapping scissors that slide |
+| The Fish Tank | Bumblebee's. Everyone floats! There's a pineapple house, and Bumblebee gets his Whirlpool |
+| The Sparkling Laundry Room | Clean Queen's. Two laundry baskets slide on the line |
+| Block World | Blocky's. Two elevators and a slider |
+| Gingy's Classroom | You're on the teacher's desk. A ruler and stacks of books |
+| Couch Canyon | My Butt's natural habitat |
 
 ## Items
 They drop from above, 2 at most. Touch one to pick it up. The **Items** button in the menu turns them off.
@@ -76,6 +129,7 @@ They drop from above, 2 at most. Touch one to pick it up. The **Items** button i
 | Soap | Attack to throw it. It hits hard and slides along the floor |
 | Corn | Attack to pop kernels at them, 6 per cob |
 | Burrito | You eat it right away and heal 15% |
+| Toilet Paper | Step on it and you slip, fall, and see stars for 2 seconds. Jump over it, or shove someone at it |
 
 A big hit makes you drop what you're holding. Up and down attacks still work while you hold something.
 
@@ -92,18 +146,24 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `bear.js` | What Baby Bear looks like, plus honey, bees and flowers |
 | `ed.js` | What Uncle Ed looks like, plus soap and the blender |
 | `dogs.js` | What Otis and Daisy look like, their four-legged skeleton, and all their dog poses |
+| `oddballs.js` | What My Beard, Bumblebee, Blocky and My Butt look like |
+| `friends.js` | What Clean Queen and Gingy look like, plus the cleaning cupboard |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
 | `stages.js` | The other stages: the bathroom, the sewer and Uncle Ed's house |
-| `items.js` | What soap, corn and burritos look like |
+| `homes.js` | Everybody's home arena, all 13 of them |
+| `items.js` | What soap, corn, burritos and toilet paper look like |
+| `finals.js` | What Final Smashes look like. The rules for them are in `fight.js`, in `SMASHES` |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
-| `main.js` | Lights, camera, controls, menu and the game loop |
+| `main.js` | Lights, camera, controls and the game loop |
+| `menu.js` | The showdown screen, the pause panel and the scoreboard |
+| `pictures/` | Pictures for the cards. `tests/pictures.js` takes them again if you change how someone looks |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node world/tests/fight.test.js` |
-| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` (add `1 3` for part 1 of 3, to run parts at the same time) |
+| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` (add `1 4` for part 1 of 4, to run parts at the same time) |
 | `lib/three.bundle.js` | Three.js 0.180.0, the 3D library (MIT license, in `lib/`) |
 
-Every character and place is made in code. There are no model or image files.
+Every character and place is made in code. The only image files are the photos on the menu cards, and the game took those itself.
 
 ## The plan
 - [x] Look test: Sage and Phoenix on Coachwood
@@ -111,6 +171,7 @@ Every character and place is made in code. There are no model or image files.
 - [x] First real game: all 4 specials each, grabs, and a computer opponent
 - [x] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
 - [x] Stages and items
+- [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper and the showdown screen
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
 
@@ -127,5 +188,11 @@ Every character and place is made in code. There are no model or image files.
 | Uncle Ed (secret) | Tricky all-rounder | Soap throw | Blender dash | Swirling portal | Sneaky swap | Yes |
 | Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Yes |
 | Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Yes |
+| My Beard | A grabber. Every special latches on | Face Hugger | Scuttle Snatch | Whisker Lasso | Rug Trap | Yes |
+| Bumblebee | Small and floaty. Strongest at home | Eat Flakes | Fin Dash | Bubble Lift | Bubble Nest (Whirlpool at home) | Yes |
+| Clean Queen (bonus) | Keeps you away with soap and puddles | Soap Spray | Vacuum Charge | Broom Ride | Wet Floor | Yes |
+| Blocky | Solid. No arms, no legs, no mouth, no problem | Mini Block | Block Slide | Stack Up | Heavy Block | Yes |
+| Gingy | Quick and tricky | Gumdrop | Can't Catch Me! | Candy Cane Vault | Cookie Crumble | Yes |
+| My Butt | Short, heavy hitter | Butt Cannon | Cheeky Charge | Fart Fart | Butt Slam | Yes |
 
-Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the menu, or tap the title 7 times. He and his house stay unlocked on that computer.
+Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the showdown screen, or tap the game's name 7 times. Beating Uncle Poop with Clean Queen works too, because she scrubs him clean. He and his house stay unlocked on that computer.

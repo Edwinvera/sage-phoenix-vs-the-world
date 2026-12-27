@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy or a secret fighter on a floating island, a giant bathtub, a slimy sewer or a secret stage: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy, a runaway beard, Bumblebee the betta fish, Clean Queen, Blocky, Gingy the gingerbread girl, a butt, or a secret fighter, each with a home arena and a Final Smash. Jab, charge big hits, grab and throw, cast specials, slip on toilet paper, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -13,36 +13,42 @@
   #screen { position: fixed; inset: 0; }
   #screen canvas { display: block; touch-action: none; }
   #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; color: #1d2440; }
-  body:not(.ready) :is(#menu, #scores, #touch, #pause) { display: none; }
+  body:not(.ready) :is(#menu, #select, #scores, #touch, #pause) { display: none; }
   button { font: inherit; font-weight: bold; color: inherit; background: #fff; border: 0; border-radius: 14px; min-height: 46px; padding: 8px 16px; cursor: pointer; box-shadow: 0 4px 0 rgba(20, 30, 70, .28); }
   button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(20, 30, 70, .28); }
   button:focus-visible { outline: 3px solid #ff4fa3; outline-offset: 2px; }
 
-  #menu { position: fixed; inset: 0; display: none; padding: 16px; overflow-y: auto; background: rgba(24, 40, 90, .34); }
-  .menu #menu { display: grid; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; } .row > button { flex: 1 1 140px; } .levels > button { flex: 1 1 80px; }
+  .go { background: #ffe066; font-size: 1.1rem; min-height: 52px; } [aria-pressed=true].hero { background: #7433d1; color: #fff; }
+  .label { margin: 14px 0 -4px; font-weight: bold; }
+
+  /* The showdown: fighters up top, choices below */
+  #select { position: fixed; inset: 0; display: none; grid-template-rows: 50% 1fr; } .picking #select { display: grid; }
+  #showdown { position: relative; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; border-bottom: 6px solid #1d2440; }
+  .side { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding: 14px 24px; border-radius: 0; background: none; box-shadow: none; color: #fff; text-align: left; min-width: 0; } .side:active { transform: none; box-shadow: none; } #slot1 { text-align: right; align-items: flex-end; } #slot0 { align-items: flex-start; }
+  .side small { font-size: 1rem; padding: 4px 14px; border-radius: 99px; background: #1d2440; } .side[aria-pressed=true] small { background: #ffe066; color: #1d2440; } .side:focus-visible { outline-offset: -6px; }
+  .touring #vs { display: none; }
+  .side b { max-width: 100%; font-size: clamp(1.5rem, 4.6vw, 3.9rem); line-height: .95; -webkit-text-stroke: .12em #1d2440; paint-order: stroke fill; }
+  #vs { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: clamp(2.6rem, 8vw, 6.4rem); font-weight: bold; font-style: italic; color: #ffe066; -webkit-text-stroke: .14em #1d2440; paint-order: stroke fill; pointer-events: none; }
+  #logo { position: absolute; left: 50%; top: 10px; translate: -50% 0; min-height: 0; padding: 5px 18px; border-radius: 99px; background: #1d2440; color: #fff; font-size: 1rem; white-space: nowrap; box-shadow: none; }
+  #hint { position: absolute; left: 50%; top: 52px; translate: -50% 0; width: min(560px, 92%); margin: 0; padding: 10px 16px; border-radius: 12px; background: #3b3357; color: #ffe066; font-weight: bold; text-align: center; }
+  #picker { display: flex; flex-direction: column; gap: 12px; min-height: 0; padding: 12px clamp(10px, 2vw, 28px) 14px; background: #fff8e6; }
+  #bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; } #bar button { min-height: 44px; } #bar .gap { flex: 1; } #bar .set { display: flex; gap: 8px; } #go { min-width: 132px; background: #ff4fa3; color: #1d2440; }
+  .cards { flex: 1; min-height: 0; overflow-y: auto; display: grid; gap: 8px; padding: 4px; } #roster { grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(74px, 1fr); } #places { grid-template-columns: repeat(6, 1fr); grid-auto-rows: minmax(84px, 1fr); }
+  .card-pick { position: relative; overflow: hidden; padding: 0; min-height: 0; border: 4px solid #fff; background: var(--color); }
+  .card-pick img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; } .card-pick span { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 4px; background: rgba(29, 36, 64, .84); color: #fff; font-size: .85rem; line-height: 1.1; }
+  .card-pick:hover, .card-pick:focus-visible { border-color: #ffb300; } .card-pick[aria-pressed=true] { border-color: #7433d1; }
+  .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; line-height: 26px; background: #ff4fa3; color: #1d2440; } .card-pick[data-who="2"]::after { background: #7de3ff; }
+  .card-pick.secret img { visibility: hidden; } .card-pick.secret::before { content: "?"; position: absolute; inset: 0 0 18px; display: grid; place-items: center; background: #3b3357; color: #ffe066; font-size: 2.6rem; } .card-pick.secret { background: #3b3357; }
+  .card-pick.bonus::before { content: "Bonus"; position: absolute; z-index: 1; top: 0; left: 0; padding: 2px 8px; border-radius: 0 0 9px 0; background: #ffe066; color: #1d2440; font-size: .8rem; }
+  #rules-tab { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 4px; } #rules-tab #rules { max-width: 900px; margin: 0 auto; }
+  @media (max-width: 760px) { #select { grid-template-rows: 40% 1fr; } #roster { grid-template-columns: repeat(4, 1fr); } #places { grid-template-columns: repeat(3, 1fr); } .side { padding: 10px; } .side small { font-size: .85rem; padding: 3px 10px; } #bar .gap { display: none; } #bar .set { flex: 1 1 100%; } #bar .set button, #go { flex: 1 1 auto; padding: 6px 8px; font-size: .95rem; } #picker { padding: 10px; gap: 8px; } }
+  @media (max-height: 500px) and (min-width: 600px) { #select { grid-template-rows: 44% 1fr; } #roster { grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(56px, 1fr); } #picker { gap: 6px; padding: 8px 12px; } #bar .set { flex: 0 1 auto; } #bar button { min-height: 40px; padding: 4px 10px; font-size: .9rem; } }
+
+  /* Pause, and the end of a fight */
+  #menu { position: fixed; inset: 0; display: none; padding: 16px; overflow-y: auto; background: rgba(24, 40, 90, .34); } .menu:not(.picking) #menu { display: grid; }
   #panel { margin: auto; width: min(620px, 100%); background: #fff8e6; border-radius: 24px; padding: 24px; box-shadow: 0 8px 0 rgba(20, 30, 70, .35); }
   h1 { margin: 0 0 16px; font-size: clamp(1.6rem, 5vw, 2.4rem); line-height: 1.05; text-align: center; text-wrap: balance; color: #7433d1; }
-  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
-  .row > button { flex: 1 1 140px; } .levels > button { flex: 1 1 80px; min-height: 40px; }
-  .go { background: #ffe066; font-size: 1.1rem; min-height: 56px; }
-  .hero[aria-pressed=true] { background: #7433d1; color: #fff; }
-  #slots { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; } #slots i { font-weight: bold; font-size: 1.2rem; }
-  .slot { display: flex; align-items: center; gap: 12px; padding: 8px; text-align: left; border: 4px solid transparent; min-width: 0; }
-  .slot[aria-pressed=true] { border-color: #7433d1; }
-  .slot img { width: 76px; height: 76px; border-radius: 10px; background: var(--color); flex: none; }
-  .slot small { display: block; font-size: .85rem; } .slot b { font-size: 1.1rem; }
-  #roster { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; margin-top: 14px; }
-  .card-pick { position: relative; display: flex; flex-direction: column; align-items: center; padding: 5px 5px 7px; font-size: .85rem; border: 4px solid transparent; }
-  .card-pick img { display: block; width: 100%; aspect-ratio: 1; border-radius: 8px; margin-bottom: 4px; background: var(--color); }
-  .card-pick:hover { background: #fff3c4; } .card-pick[aria-pressed=true] { border-color: #7433d1; }
-  .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: -8px; right: -8px; width: 28px; height: 28px; border-radius: 50%; line-height: 28px; background: #ff4fa3; color: #1d2440; }
-  .card-pick[data-who="2"]::after { background: #7de3ff; }
-  .card-pick.secret img { visibility: hidden; } .card-pick.secret::before { content: "?"; position: absolute; left: 5px; right: 5px; top: 5px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; background: #3b3357; color: #ffe066; font-size: 3rem; }
-  @media (max-width: 520px) { #roster { grid-template-columns: repeat(4, 1fr); gap: 7px; } .slot { flex-direction: column; text-align: center; gap: 4px; } .card-pick { font-size: .8rem; } }
-  #places { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; } .place img, .place.secret::before { aspect-ratio: 16 / 9; background: #cfe3ee; } .place { line-height: 1.15; }
-  @media (max-width: 520px) { #places { grid-template-columns: 1fr 1fr; gap: 7px; } }
-  .label { margin: 0 0 -4px; font-weight: bold; }
-  #hint { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: #3b3357; color: #ffe066; font-weight: bold; text-align: center; }
   table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .95rem; }
   th, td { text-align: left; padding: 4px 6px; border-top: 1px solid #e6d9b8; } th { font-weight: bold; border: 0; }
   #tip { margin: 12px 0 0; font-size: .95rem; line-height: 1.45; }
@@ -55,6 +61,11 @@
   .percent.bump { animation: bump .28s; }
   .lives { font-size: .95rem; letter-spacing: 1px; }
   @keyframes bump { 0% { transform: scale(1.5) rotate(-4deg); } 60% { transform: scale(.94); } }
+  .meter { position: relative; height: 10px; margin: 5px 0 2px; border-radius: 99px; background: rgba(255, 255, 255, .2); } .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff4fa3, #ffe066); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; }
+  .meter b { display: none; } .full .meter { height: 24px; } .full .meter b { display: grid; place-items: center; position: absolute; inset: 0; color: #1d2440; font-size: .85rem; white-space: nowrap; } .full { animation: glow .5s infinite alternate; } .full .meter i { background: #ffe066; }
+  @keyframes glow { to { box-shadow: 0 0 26px 6px #ffe066; } }
+  #smash-name { position: fixed; left: -5%; right: -5%; top: 15%; display: none; padding: .25em 0; rotate: -4deg; background: var(--color); border: solid #1d2440; border-width: 7px 0; text-align: center; pointer-events: none; } #smash-name.go-by { display: block; animation: slide-by .3s ease-out; }
+  #smash-name b { font-size: clamp(2rem, 7.4vw, 6rem); line-height: 1; font-style: italic; color: #fff; -webkit-text-stroke: .12em #1d2440; paint-order: stroke fill; } @keyframes slide-by { 0% { transform: translateX(-100%); } }
   #big { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; font-size: clamp(4rem, 16vw, 10rem); font-weight: bold; color: #ffe066; -webkit-text-stroke: .05em #1d2440; paint-order: stroke fill; }
   #big.pop { opacity: 1; animation: pop .3s; }
   @keyframes pop { 0% { transform: scale(2); opacity: 0; } }
@@ -68,52 +79,64 @@
     #steer { left: 12px; grid-template: "u u" "l r" "d d"; } #steer button { width: 64px; height: 52px; }
     #steer [data-hold=up], #steer [data-hold=down] { width: 100%; }
     #fight { right: 12px; grid-template-columns: 1fr 1fr; } #fight button { width: 82px; }
-    #fight [data-hold=attack] { background: #ffe066; }
+    #fight [data-hold=attack] { background: #ffe066; } .smash-ready #fight [data-hold=special] { background: #ff4fa3; opacity: 1; }
     #scores { bottom: auto; top: 12px; justify-content: flex-start; left: 12px; gap: 10px; }
     .card { min-width: 104px; padding: 4px 10px; } .percent { font-size: 1.6rem; }
     #duo { display: none; } .keys { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .percent.bump, #big.pop { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .percent.bump, #big.pop, .full, #smash-name.go-by { animation: none; } }
 </style>
 </head>
 <body class="menu">
 <div id="screen"></div>
 <div id="loading">Sculpting the fighters...</div>
 <div id="scores">
-  <div class="card" id="card0"><div id="name0"></div><div class="percent" id="percent0">0%</div><div class="lives" id="lives0"></div></div>
-  <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div></div>
+  <div class="card" id="card0"><div id="name0"></div><div class="percent" id="percent0">0%</div><div class="lives" id="lives0"></div><div class="meter"><i id="meter0"></i><b id="ready0"></b></div></div>
+  <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div><div class="meter"><i id="meter1"></i><b id="ready1"></b></div></div>
 </div>
 <div id="big" aria-live="polite"></div>
+<div id="smash-name"><b></b></div>
 <button id="pause">Pause</button>
 <div id="touch">
   <div id="steer"><button data-hold="up" style="grid-area:u">↑</button><button data-hold="left" style="grid-area:l">←</button><button data-hold="right" style="grid-area:r">→</button><button data-hold="down" style="grid-area:d">↓</button></div>
   <div id="fight"><button data-hold="shield">Shield</button><button data-hold="special">Special</button><button data-hold="jump">Jump</button><button data-hold="attack">Attack</button></div>
 </div>
-<div id="menu"><div id="panel">
-  <h1 id="title">Sage & Phoenix vs. The World</h1>
-  <div class="row"><button class="go" id="resume" hidden>Keep playing</button><button class="go" id="rematch" hidden>Rematch</button></div>
-  <div id="slots">
-    <button class="slot" id="slot0"><img id="slot0-picture" alt=""><span><small>You</small><b id="slot0-name"></b></span></button>
-    <i>vs.</i>
-    <button class="slot" id="slot1"><img id="slot1-picture" alt=""><span><small>Rival</small><b id="slot1-name"></b></span></button>
+<div id="select">
+  <div id="showdown">
+    <button class="side" id="slot0"><small id="who0">You</small><b id="slot0-name"></b></button>
+    <button class="side" id="slot1"><small id="who1">Computer</small><b id="slot1-name"></b></button>
+    <i id="vs">VS</i>
+    <button id="logo">Sage & Phoenix vs. The World</button>
+    <p id="hint" aria-live="polite" hidden></p>
   </div>
-  <div id="roster" role="group" aria-label="Choose a fighter"></div>
-  <p id="hint" aria-live="polite" hidden></p>
-  <p class="label" style="margin-top:14px">Where</p>
-  <div id="places" role="group" aria-label="Choose a stage"></div>
-  <p class="label" style="margin-top:14px">The computer is</p>
-  <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
-  <div class="row"><button class="go" id="solo">Fight the computer</button><button class="go" id="duo">2 players</button><button class="go" id="practice">Practice</button></div>
-  <table class="keys">
-    <tr><th></th><th>1 player</th><th>Player 1</th><th>Player 2</th></tr>
-    <tr><td>Move, jump, duck</td><td>Arrows or WASD</td><td>WASD</td><td>Arrows</td></tr>
-    <tr><td>Attack (hold to charge)</td><td>J</td><td>F</td><td>J</td></tr>
-    <tr><td>Special</td><td>K</td><td>G</td><td>K</td></tr>
-    <tr><td>Shield</td><td>L</td><td>H</td><td>L</td></tr>
-    <tr><td>Grab (shield + attack)</td><td>L + J</td><td>H + F</td><td>L + J</td></tr>
-  </table>
-  <p id="tip">Hold a direction with attack or special for a different move. Up + special saves you when you fall. After a grab, pick a direction to throw, or attack to tickle. Touch soap or corn to pick it up, then attack to use it. Touch a burrito to eat it and heal.</p>
-  <div class="row"><button id="items">Items: On</button><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
+  <div id="picker">
+    <div id="bar">
+      <div class="set"><button class="hero" id="tab-fighters">Fighters</button><button class="hero" id="tab-stage">Stage</button><button class="hero" id="tab-rules">Rules</button></div>
+      <span class="gap"></span>
+      <div class="set"><button class="hero" id="solo">1 player</button><button class="hero" id="duo">2 players</button><button class="hero" id="practice">Practice</button><button class="go" id="go">Fight!</button></div>
+    </div>
+    <div id="roster" class="cards" role="group" aria-label="Choose a fighter"></div>
+    <div id="places" class="cards" role="group" aria-label="Choose a stage" hidden></div>
+    <div id="rules-tab" hidden></div>
+  </div>
+</div>
+<div id="menu"><div id="panel">
+  <h1 id="title">Paused</h1>
+  <div class="row"><button class="go" id="resume">Keep playing</button><button class="go" id="rematch" hidden>Rematch</button><button class="go" id="change">Change fighters</button></div>
+  <div id="rules">
+    <p class="label">The computer is</p>
+    <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
+    <div class="row"><button id="smashes">Final Smashes: On</button><button id="items">Items: On</button><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
+    <table class="keys">
+      <tr><th></th><th>1 player</th><th>Player 1</th><th>Player 2</th></tr>
+      <tr><td>Move, jump, duck</td><td>Arrows or WASD</td><td>WASD</td><td>Arrows</td></tr>
+      <tr><td>Attack (hold to charge)</td><td>J</td><td>F</td><td>J</td></tr>
+      <tr><td>Special</td><td>K</td><td>G</td><td>K</td></tr>
+      <tr><td>Shield</td><td>L</td><td>H</td><td>L</td></tr>
+      <tr><td>Grab (shield + attack)</td><td>L + J</td><td>H + F</td><td>L + J</td></tr>
+    </table>
+    <p id="tip"><b>Final Smash:</b> hitting and getting hit fills the bar under your score. When you glow, let go of the arrows and press special. Hold a direction with attack or special for a different move. Up + special saves you when you fall. After a grab, pick a direction to throw, or attack to tickle. Touch soap or corn to pick it up, then attack to use it. Touch a burrito to eat it and heal. Never, ever step on the toilet paper.</p>
+  </div>
 </div></div>
 <script src="lib/three.bundle.js"></script>
 <script src="fight.js"></script>
@@ -127,11 +150,16 @@
 <script src="bear.js"></script>
 <script src="ed.js"></script>
 <script src="dogs.js"></script>
+<script src="oddballs.js"></script>
+<script src="friends.js"></script>
 <script src="effects.js"></script>
 <script src="sounds.js"></script>
 <script src="coachwood.js"></script>
 <script src="stages.js"></script>
+<script src="homes.js"></script>
 <script src="items.js"></script>
+<script src="finals.js"></script>
 <script src="main.js"></script>
+<script src="menu.js"></script>
 </body>
 </html>

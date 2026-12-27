@@ -40,17 +40,41 @@ const STAGES = {
     slime: { spots: [-2.6, 5.2, 0, -5.2, 2.6], every: 660, warning: 110, lasts: 45, r: 0.62, high: 5.2, damage: 8, base: 17, grow: 4, angle: 86 } },
   // Two floating books and a chandelier that swings
   house: { name: "Uncle Ed's House", half: 8.4, blast: BLAST,
-    platforms: [{ x: -5.0, y: 2.4, half: 1.5 }, { x: 5.0, y: 2.4, half: 1.5 }, { half: 1.5, path: t => { const a = Math.sin(t * 0.9) * 0.36; return [Math.sin(a) * 7, 11.7 - Math.cos(a) * 7]; } }] }
+    platforms: [{ x: -5.0, y: 2.4, half: 1.5 }, { x: 5.0, y: 2.4, half: 1.5 }, { half: 1.5, path: t => { const a = Math.sin(t * 0.9) * 0.36; return [Math.sin(a) * 7, 11.7 - Math.cos(a) * 7]; } }] },
+  // ----- Everybody's home. home = who lives there -----
+  gym: { name: "Sage's Gym", home: "sage", half: 7.9, blast: BLAST,                                  // a balance beam up top, two swings that aren't quite in step
+    platforms: [{ half: 1.3, path: t => { const a = Math.sin(t * 1.1) * 0.3; return [-4.4 + Math.sin(a) * 6, 8.6 - Math.cos(a) * 6]; } }, { half: 1.3, path: t => { const a = Math.sin(t * 1.1 + 1) * 0.3; return [4.4 + Math.sin(a) * 6, 8.6 - Math.cos(a) * 6]; } }, { x: 0, y: 4.9, half: 1.9 }] },
+  arcade: { name: "Phoenix's Arcane Arcade", home: "phoenix", half: 7.6, blast: BLAST,               // three rings that circle slowly
+    platforms: [0, 1, 2].map(i => ({ half: 1.25, path: t => { const a = t * 0.35 + i * Math.PI * 2 / 3; return [Math.cos(a) * 4.4, 3.6 + Math.sin(a) * 1.2]; } })) },
+  ballroom: { name: "Pooperton's Ballroom", home: "pooperton", half: 8.2, blast: BLAST, platforms: [{ x: -4.8, y: 2.6, half: 1.7 }, { x: 4.8, y: 2.6, half: 1.7 }] },
+  toyShelf: { name: "Redy's Toy Shelf", home: "redy", half: 7.6, blast: BLAST, platforms: [{ x: -4.6, y: 2.2, half: 1.3 }, { x: -1.5, y: 3.9, half: 1.2 }, { x: 4.0, y: 2.8, half: 1.7 }] },
+  honeyHollow: { name: "Honey Hollow", home: "babyBear", half: 7.8, blast: BLAST,                    // a leaf that floats up and down
+    platforms: [{ x: -4.3, y: 2.4, half: 1.5 }, { x: 4.3, y: 2.4, half: 1.5 }, { half: 1.4, path: t => [Math.sin(t * 0.5) * 1.2, 4.6 + Math.sin(t) * 0.4] }] },
+  backyard: { name: "Otis's Backyard", home: "otis", half: 8.4, blast: BLAST, platforms: [{ x: -4.6, y: 2.7, half: 1.7 }, { x: 3.6, y: 2.4, half: 1.5 }] },
+  beach: { name: "Daisy's Beach", home: "daisy", half: 8.4, blast: BLAST,                            // surfboards bobbing on the waves
+    platforms: [{ half: 1.7, path: t => [-4.4 + Math.sin(t * 0.6) * 0.8, 2.5 + Math.sin(t * 1.2) * 0.25] }, { half: 1.7, path: t => [4.4 - Math.sin(t * 0.6) * 0.8, 2.5 - Math.sin(t * 1.2) * 0.25] }] },
+  barber: { name: "The Barber Shop", home: "beard", half: 7.6, blast: BLAST, platforms: [{ x: -4.2, y: 2.4, half: 1.6 }, { x: 4.2, y: 2.4, half: 1.6 }, { half: 1.5, path: t => [Math.sin(t * 0.6) * 2.4, 4.7] }] },
+  // Underwater! float = how strong gravity is (1 = normal), so everyone sinks slowly
+  tank: { name: "The Fish Tank", home: "bumblebee", half: 7.9, float: 0.86, blast: BLAST,
+    platforms: [{ x: -4.4, y: 2.6, half: 1.6 }, { x: 4.4, y: 2.6, half: 1.6 }, { half: 1.2, path: t => [Math.sin(t * 0.4) * 1.5, 4.9 + Math.sin(t * 0.9) * 0.3] }] },
+  laundry: { name: "The Sparkling Laundry Room", home: "cleanQueen", half: 7.9, blast: BLAST,        // baskets on a clothesline
+    platforms: [{ half: 1.5, path: t => [-4.2 + Math.sin(t * 0.55) * 1.2, 2.6] }, { half: 1.5, path: t => [4.2 + Math.sin(t * 0.55) * 1.2, 2.6] }, { x: 0, y: 4.8, half: 1.4 }] },
+  blockWorld: { name: "Block World", home: "blocky", half: 7.6, blast: BLAST,                        // blocks that slide along a grid, stopping at each end
+    platforms: [{ half: 1.2, path: t => [-4.2, 2.9 + limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [4.2, 2.9 - limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [limit(Math.sin(t * 0.5) * 2.4, -1.3, 1.3), 4.9] }] },
+  classroom: { name: "Gingy's Classroom", home: "gingy", half: 8.0, blast: BLAST, platforms: [{ x: -4.6, y: 2.3, half: 1.5 }, { x: 0, y: 3.9, half: 1.9 }, { x: 4.6, y: 2.3, half: 1.5 }] },
+  couch: { name: "Couch Canyon", home: "butt", half: 8.2, blast: BLAST, platforms: [{ x: -5.0, y: 2.5, half: 1.6 }, { x: 5.0, y: 2.5, half: 1.6 }, { x: 0, y: 4.4, half: 1.5 }] }
 };
+STAGES.bathroom.home = "unclePoop"; STAGES.sewer.home = "poopiest"; STAGES.house.home = "uncleEd";
 const STAGE = STAGES.coachwood;
 
 // Things that drop from above. Touch one to pick it up. uses = how many times attack uses it.
 const ITEMS = {
   soap:    { uses: 1, move: "itemThrow", shot: "itemSoap" },
   corn:    { uses: 6, move: "itemPop", shot: "itemCorn" },
-  burrito: { heal: 15 }                                           // you eat it right away. Yum
+  burrito: { heal: 15 },                                          // you eat it right away. Yum
+  toiletPaper: { slip: 130 }                                      // don't step on it! Whoever does slips, then sees stars for this many frames
 };
-const ITEM_LUCK = ["soap", "soap", "corn", "corn", "burrito"];    // what might drop. Too many burritos and fights never end!
+const ITEM_LUCK = ["soap", "soap", "corn", "corn", "burrito", "toiletPaper"];    // what might drop. Too many burritos and fights never end!
 const ITEM_WAIT = [420, 840], ITEM_LIFE = 900, ITEMS_AT_ONCE = 2; // frames until the next one, and until it disappears
 
 // wide and tall = how much room they take up (that's what gets hit)
@@ -67,7 +91,7 @@ const KINDS = {
              specials: { neutral: "burrito", side: "knuckleSandwich", up: "fartRocket", down: "eggCrack" },
              wide: 0.6, tall: 2.05, ai: { side: [1.6, 3.8, 0.16], down: "close" } },
   // fall = how fast they come down (1 = normal, less = floaty)
-  poopiest: { name: "Poopiest", run: 4.7, air: 4.1, weight: 1.31, power: 1.04, doubleJump: 13.2, hover: 0, fall: 1.1,
+  poopiest: { name: "Poopiest", run: 4.7, air: 4.1, weight: 1.28, power: 0.99, doubleJump: 13.2, hover: 0, fall: 1.1,
              specials: { neutral: "cornThrow", side: "bellySlide", up: "stinkGeyser", down: "stinkSlam" },
              wide: 0.66, tall: 2.2, ai: { side: [1.8, 4.2, 0.14], down: "zone" } },
   pooperton: { name: "Pooperton", run: 5.9, air: 5.8, weight: 1.08, power: 0.98, doubleJump: 15.6, hover: 0, fall: 0.86,
@@ -87,7 +111,27 @@ const KINDS = {
              wide: 0.6, tall: 1.6, ai: { side: [1.8, 4.6, 0.16], down: "close" } },
   daisy:   { name: "Daisy", run: 7.8, air: 6.3, weight: 0.93, power: 1.02, doubleJump: 15.0, hover: 0,
              specials: { neutral: "howlWave", side: "lickChase", up: "earCopter", down: "digPop" },
-             wide: 0.5, tall: 1.4, ai: { side: [1.6, 5, 0.14], down: "zone" } }
+             wide: 0.5, tall: 1.4, ai: { side: [1.6, 5, 0.14], down: "zone" } },
+  // ai.neutral = the no-direction special isn't something to shoot: "grab" up close, or "snack" when it's safe
+  beard:   { name: "My Beard", run: 7.0, air: 5.7, weight: 0.86, power: 1.0, doubleJump: 15.2, hover: 0,
+             specials: { neutral: "faceHugger", side: "scuttleSnatch", up: "whiskerLasso", down: "rugTrap" },
+             wide: 0.5, tall: 1.1, ai: { side: [1.6, 4.4, 0.2], down: "zone", neutral: "grab" } },
+  // atHome = moves that only work in his own arena
+  bumblebee: { name: "Bumblebee", run: 6.6, air: 6.3, weight: 0.88, power: 1.0, doubleJump: 14.6, hover: 0, fall: 0.86,
+             specials: { neutral: "eatFlakes", side: "finDash", up: "bubbleLift", down: "bubbleNest" }, atHome: { down: "whirlpool" },
+             wide: 0.42, tall: 1.35, ai: { side: [1.5, 4, 0.16], down: "trap", neutral: "snack" } },
+  cleanQueen: { name: "Clean Queen", run: 6.5, air: 5.4, weight: 1.03, power: 1.0, doubleJump: 14.2, hover: 0,
+             specials: { neutral: "soapSpray", side: "vacuumCharge", up: "broomRide", down: "wetFloor" },
+             wide: 0.42, tall: 2.1, ai: { side: [1.7, 4.2, 0.15], down: "trap" } },
+  blocky:  { name: "Blocky", run: 5.9, air: 5.2, weight: 1.12, power: 0.97, doubleJump: 14.2, hover: 0, fall: 1.05,
+             specials: { neutral: "miniBlock", side: "blockSlide", up: "stackUp", down: "heavyBlock" },
+             wide: 0.55, tall: 1.3, ai: { side: [1.7, 4.2, 0.15], down: "zone" } },
+  gingy:   { name: "Gingy", run: 7.5, air: 6.0, weight: 0.95, power: 1.03, doubleJump: 15.0, hover: 0, fall: 0.95,
+             specials: { neutral: "gumdrop", side: "cantCatchMe", up: "candyCaneVault", down: "cookieCrumble" },
+             wide: 0.42, tall: 1.9, ai: { side: [1.6, 4.8, 0.15], down: "counter" } },
+  butt:    { name: "My Butt", run: 5.5, air: 5.0, weight: 1.12, power: 0.97, doubleJump: 14.0, hover: 0,
+             specials: { neutral: "buttCannon", side: "cheekyCharge", up: "fartFart", down: "buttSlam" },
+             wide: 0.58, tall: 1.4, ai: { side: [1.7, 4, 0.16], down: "zone" } }
 };
 
 
@@ -116,6 +160,10 @@ const KINDS = {
 //   heal      % you get back when it lands
 //   dig       go underground at one frame, pop up at another. Only works on the ground
 //   counter   from/to = the frames that send an attack right back
+//   cling     latch on instead of hitting! It goes through shields. ticks = how many bites, every = frames
+//             between them, damage = for each one, end = the launch when it lets go. Mash to shake it off
+//   snack     at = the frame you eat, heal = % you get back, wait = frames until you're hungry again
+//   again     a second burst upward in the middle of the move
 const MOVES = {
   jab1:  { length: 17, next: "jab2", nextAt: 8,  hits: [{ from: 4, to: 7, x: 0.95, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
   jab2:  { length: 18, next: "jab3", nextAt: 9,  hits: [{ from: 4, to: 7, x: 0.98, y: 1.15, r: 0.42 }], damage: 3, base: 3.5, grow: 2, angle: 35 },
@@ -182,7 +230,38 @@ const MOVES = {
   howlWave:  { length: 46, shoot: 17 },
   lickChase: { length: 64, once: true, dash: { from: 10, to: 42, speed: 11, steer: true }, hits: [{ from: 10, to: 42, x: 0.8, y: 0.8, r: 0.5 }], damage: 8, base: 8, grow: 11, angle: 66 },
   earCopter: { length: 70, rescue: true, both: true, copter: { from: 8, to: 60, speed: 5.4, across: 6.8 }, hits: [{ from: 9, to: 54, x: 0.45, y: 1.35, r: 0.4 }, { from: 9, to: 54, x: -0.45, y: 1.35, r: 0.4 }], damage: 6, base: 8, grow: 8, angle: 70 },
-  digPop:    { length: 84, ground: true, both: true, dig: { down: 15, up: 54, speed: 6.5 }, hits: [{ from: 54, to: 62, x: 0, y: 0.7, r: 0.85 }], damage: 11, base: 10, grow: 14, angle: 80 }
+  digPop:    { length: 84, ground: true, both: true, dig: { down: 15, up: 54, speed: 6.5 }, hits: [{ from: 54, to: 62, x: 0, y: 0.7, r: 0.85 }], damage: 11, base: 10, grow: 14, angle: 80 },
+  // My Beard's specials: every one is a grab
+  faceHugger:    { length: 56, once: true, dash: { from: 14, to: 24, speed: 10.5 }, hits: [{ from: 14, to: 24, x: 0.45, y: 0.8, r: 0.42 }], cling: { at: "face", ticks: 4, every: 10, damage: 1.8, end: { damage: 4, base: 9, grow: 11, angle: 50 } } },
+  scuttleSnatch: { length: 64, once: true, dash: { from: 17, to: 35, speed: 11.5 }, hits: [{ from: 17, to: 35, x: 0.45, y: 0.35, r: 0.36 }], cling: { at: "legs", ticks: 2, every: 9, damage: 1.5, end: { damage: 6, base: 9, grow: 15, angle: 38 } } },
+  whiskerLasso:  { length: 50, rescue: true, rise: { at: 8, speed: 16.4 }, hits: [{ from: 8, to: 20, x: 0.1, y: 1.3, r: 0.5 }], cling: { at: "face", ticks: 2, every: 8, damage: 1.5, end: { damage: 5, base: 10, grow: 10, angle: 82 } } },
+  rugTrap:       { length: 72, ground: true, both: true, hits: [{ from: 14, to: 48, x: 0, y: 0.15, r: 0.65 }], cling: { at: "wrap", ticks: 4, every: 9, damage: 1.8, end: { damage: 5, base: 10, grow: 13, angle: 75 } } },
+  // Bumblebee's specials. The whirlpool only works in his Fish Tank
+  eatFlakes:  { length: 52, snack: { at: 26, heal: 5, wait: 420 } },
+  finDash:    { length: 48, once: true, dash: { from: 11, to: 26, speed: 13 }, hits: [{ from: 11, to: 26, x: 0.5, y: 0.75, r: 0.58 }], damage: 10, base: 8.5, grow: 14, angle: 44 },
+  bubbleLift: { length: 72, rescue: true, both: true, copter: { from: 9, to: 60, speed: 5.4 }, hits: [{ from: 10, to: 52, x: 0, y: 0.9, r: 0.72 }], damage: 6, base: 8, grow: 9, angle: 75 },
+  bubbleNest: { length: 34, shoot: 13 },
+  whirlpool:  { length: 62, both: true, hits: [{ from: 16, to: 40, x: 0, y: 0.9, r: 1.55 }], damage: 13, base: 9.5, grow: 15, angle: 78 },
+  // Clean Queen's specials
+  soapSpray:    { length: 40, shoot: 13 },
+  vacuumCharge: { length: 54, once: true, dash: { from: 15, to: 31, speed: 11.5 }, hits: [{ from: 15, to: 31, x: 0.92, y: 0.6, r: 0.55 }], damage: 10, base: 9, grow: 15, angle: 46 },
+  broomRide:    { length: 66, rescue: true, copter: { from: 9, to: 54, speed: 6, across: 6 }, hits: [{ from: 10, to: 46, x: 0.6, y: 0.9, r: 0.5 }], damage: 6, base: 8, grow: 9, angle: 72 },
+  wetFloor:     { length: 36, shoot: 14 },
+  // Blocky's specials. No arms, no legs, no problem
+  miniBlock:  { length: 40, shoot: 14 },
+  blockSlide: { length: 56, once: true, tough: 15, dash: { from: 15, to: 32, speed: 11.5 }, hits: [{ from: 15, to: 32, x: 0.5, y: 0.65, r: 0.62 }], damage: 11, base: 9, grow: 15, angle: 40 },
+  stackUp:    { length: 50, rescue: true, both: true, rise: { at: 9, speed: 17.4 }, hits: [{ from: 9, to: 20, x: 0, y: 1.1, r: 0.75 }], damage: 8, base: 9, grow: 10, angle: 82 },
+  heavyBlock: { length: 90, both: true, slam: { at: 8, up: 11, dropAt: 26, down: 22, wave: null }, hits: [{ from: 26, to: 90, x: 0, y: 0.2, r: 0.8 }], damage: 13, base: 9, grow: 16, angle: 55 },
+  // Gingy's specials
+  gumdrop:        { length: 38, shoot: 13 },
+  cantCatchMe:    { length: 60, once: true, dash: { from: 10, to: 38, speed: 12, steer: true }, hits: [{ from: 10, to: 38, x: 0.45, y: 0.9, r: 0.55 }], damage: 9, base: 8, grow: 12, angle: 52 },
+  candyCaneVault: { length: 48, rescue: true, rise: { at: 8, speed: 17, across: 6 }, hits: [{ from: 8, to: 20, x: 0.35, y: 1.5, r: 0.65 }], damage: 8, base: 9, grow: 10, angle: 78 },
+  cookieCrumble:  { length: 40, counter: { from: 5, to: 25 } },
+  // My Butt's specials
+  buttCannon:   { length: 46, shoot: 18 },
+  cheekyCharge: { length: 56, once: true, dash: { from: 16, to: 30, speed: 12 }, hits: [{ from: 16, to: 30, x: 0.5, y: 0.7, r: 0.65 }], damage: 13, base: 9.5, grow: 17, angle: 42 },
+  fartFart:     { length: 60, rescue: true, both: true, rise: { at: 8, speed: 13 }, again: { at: 28, speed: 14.5 }, hits: [{ from: 8, to: 16, x: 0, y: 0.2, r: 0.8 }, { from: 28, to: 36, x: 0, y: 0.2, r: 0.8 }], damage: 6, base: 8, grow: 9, angle: 72 },
+  buttSlam:     { length: 90, both: true, slam: { at: 9, up: 12, dropAt: 28, down: 22, wave: "buttWave" }, hits: [{ from: 28, to: 90, x: 0, y: 0.2, r: 0.78 }], damage: 12, base: 9, grow: 14, angle: 62 }
 };
 const SWAP_REACH = 7, SWAP_WAIT = 300;       // how far a Sneaky Swap works, and frames between them
 // Some fighters have their own version of the basic attacks
@@ -240,6 +319,80 @@ function likeADog(size, slower, damage) {
 }
 OWN_MOVES.otis = likeADog(1.08, 5, 1.08);
 OWN_MOVES.daisy = likeADog(0.95, 0, 0.95);
+// Everyone else borrows the kids' attacks. high, reach and size stretch where they hit
+function likeAKid({ high = 1, reach = 0, size = 1, slower = 0, damage = 1 }) {
+  const copy = {};
+  for (const name in OWN_MOVES.redy) {
+    const move = MOVES[name], more = m => ({ damage: Math.round(m.damage * damage * 10) / 10 });
+    copy[name] = Object.assign({}, move, more(move), { length: move.length + slower * 2, hits: move.hits.map(h => ({ from: h.from + slower, to: h.to + slower, x: h.x + Math.sign(h.x) * (Math.abs(h.x) > 0.5 ? reach : 0), y: h.y * high, r: h.r * size })) });
+    if (move.full) copy[name].full = Object.assign({}, move.full, more(move.full));
+    if (move.nextAt) copy[name].nextAt = move.nextAt + slower;
+  }
+  return copy;
+}
+OWN_MOVES.beard = likeAKid({ high: 0.62, damage: 0.92 });
+OWN_MOVES.bumblebee = likeAKid({ high: 0.74 });
+OWN_MOVES.blocky = likeAKid({ high: 0.72, reach: 0.03, size: 1.08, slower: 4, damage: 1.1 });
+OWN_MOVES.gingy = likeAKid({ reach: 0.04, size: 1.02 });
+OWN_MOVES.butt = likeAKid({ high: 0.72, size: 1.09, slower: 4, damage: 1.08 });
+
+// ----- Final Smashes -----
+// Hitting and getting hit fills your meter. When it's full, press special with no direction.
+// First everything stops while they show off. Then danger zones appear, and if one touches
+// you, you're caught: SMASH_HOLD frames of damage, then a huge launch. Dodge, jump or run!
+//   type    how the danger zones move (see smashZones)
+//   lasts   frames until it gives up      free = the frame the show-off can move again
+//   ai      how close the computer wants to be: [nearest, farthest]
+const METER_FULL = 100, METER_HITTING = 0.42, METER_HURT = 0.36, SMASH_SHOW = 54, SMASH_HOLD = 72;
+const SMASH_HIT = { tick: 2, damage: 12, base: 14, grow: 14, angle: 46 };
+const SMASHES = {
+  sage:       { name: "Glitter Supernova",     type: "burst",  r: 4.2, lasts: 60, ai: [0, 4] },
+  phoenix:    { name: "Portal Storm",          type: "rain",   count: 9, gap: 9, wide: 0.75, lasts: 118, ai: [1, 12] },
+  unclePoop:  { name: "The Big Flush",         type: "vortex", away: 3.4, reach: 6, pull: 5.2, r: 1.2, lasts: 120, ai: [1, 6] },
+  poopiest:   { name: "King Corn",             type: "meteor", wide: 1.9, lasts: 96, ai: [0, 14] },
+  pooperton:  { name: "Hat Trick",             type: "meteor", wide: 1.7, lasts: 90, ai: [0, 14] },
+  redy:       { name: "Mega Rainbow Field",    type: "burst",  r: 4.2, lasts: 66, ai: [0, 4] },
+  babyBear:   { name: "Call the Bees!",        type: "swarm",  speed: 5.2, r: 0.7, lasts: 160, free: 60, ai: [0, 14] },
+  uncleEd:    { name: "The Big Blend",         type: "vortex", away: 3.6, reach: 6, pull: 5.2, r: 1.15, lasts: 120, ai: [1, 6] },
+  otis:       { name: "MEGA WOOF",             type: "beam",   long: 11, high: 1.5, lasts: 52, ai: [0, 9] },
+  daisy:      { name: "The Zoomies",           type: "zoom",   passes: 3, speed: 21, lasts: 150, ai: [0, 14] },
+  beard:      { name: "Full Beard",            type: "flood",  speed: 11, high: 0.8, lasts: 96, ai: [0, 10] },
+  bumblebee:  { name: "Tidal Wave",            type: "sweep",  speed: 13, wide: 0.9, high: 3.2, lasts: 110, ai: [0, 14] },
+  cleanQueen: { name: "Spotless!",             type: "vacuum", long: 8.5, pull: 7.4, lasts: 100, ai: [0, 7] },
+  blocky:     { name: "Block Party",           type: "rain",   count: 8, gap: 10, wide: 0.85, lasts: 118, ai: [1, 12] },
+  gingy:      { name: "Run, Run, Cookie Army", type: "sweep",  speed: 14, wide: 1.5, high: 1.8, lasts: 110, ai: [0, 14] },
+  butt:       { name: "Full Moon",             type: "meteor", wide: 2.1, lasts: 100, ai: [0, 14] }
+};
+// Where is it dangerous right now? A list of boxes: x, y = the middle, w, h = half the width and height
+function smashZones(z, match) {
+  const { s, t, x, y, way } = z, me = match.fighters[z.who], foe = match.fighters[1 - z.who], half = match.stage.half;
+  switch (s.type) {
+    case "burst": { const r = s.r * limit((t - 14) / 26, 0, 1); z.size = r; return r > 0.1 ? [{ x, y: y + 1, w: r * 0.9, h: r * 0.85 }] : []; }
+    case "beam": return t > 10 && t < s.lasts - 8 ? [{ x: x + way * (s.long / 2 + 0.3), y: y + 1, w: s.long / 2, h: s.high }] : [];
+    // One after another, from one side to the other
+    case "rain": return z.drops.filter(d => t >= d.at && t < d.at + 12).map(d => ({ x: d.x, y: 5, w: s.wide, h: 6 }));
+    case "vortex": pullIn(foe, z.x, z.y + 0.5, s.reach, s.pull * limit(t / 30, 0, 1)); return t > 24 ? [{ x: z.x, y: z.y + 1.2, w: s.r, h: 1.5 }] : [];
+    case "vacuum": { const ahead = (foe.x - x) * way; if (ahead > 0 && ahead < s.long && Math.abs(foe.y - y) < 3.4) pullIn(foe, x + way * 0.8, y + 0.4, 20, s.pull * limit(t / 20, 0, 1)); return t > 12 ? [{ x: x + way * 1.0, y: y + 0.8, w: 0.55, h: 0.9 }] : []; }
+    // Follows you, then stops. That's your chance to get out
+    case "meteor": { const lock = s.lasts - 42; if (t < lock) { const go = 9 * FRAME; z.x = limit(z.x + limit(foe.x - z.x, -go, go), -half, half); z.y = Math.max(0, foe.platform ? foe.y : 0); } return t > s.lasts - 20 ? [{ x: z.x, y: z.y + 1.2, w: s.wide, h: 1.6 }] : []; }
+    case "swarm": { const dx = foe.x - z.x, dy = foe.y + foe.stats.tall / 2 - z.y, far = Math.hypot(dx, dy) || 1, go = Math.min(far, s.speed * limit(t / 40, 0, 1) * FRAME); z.x += dx / far * go; z.y += dy / far * go; return t > 30 ? [{ x: z.x, y: z.y, w: s.r, h: s.r }] : []; }
+    case "zoom": {
+      if (t < 16) return [];
+      me.x += z.way * s.speed * FRAME; me.facing = z.way;
+      if (me.x * z.way > half + 1.5) { if (++z.pass >= s.passes) { me.x = limit(me.x, 0.5 - half, half - 0.5); me.y = Math.max(0, me.y); z.t = s.lasts; return []; } z.way = -z.way; me.y = limit(foe.y, 0, 6); me.grounded = false; me.platform = null; }
+      z.x = me.x; z.y = me.y; return [{ x: me.x, y: me.y + 0.7, w: 0.7, h: 0.7 }];
+    }
+    case "flood": z.size = Math.min(half + 0.4, Math.max(0, t - 12) * s.speed * FRAME); return z.size > 0.3 && t < s.lasts - 10 ? [{ x: limit(x, z.size - half - 0.4, half + 0.4 - z.size), y: 0, w: z.size, h: s.high }] : [];
+    case "sweep": z.x = way * (-half - 5 + t * s.speed * FRAME); return [{ x: z.x, y: s.high - 0.3, w: s.wide, h: s.high }];
+  }
+  return [];
+}
+function pullIn(foe, x, y, reach, speed) {
+  if (foe.safe || foe.vanished || ["gone", "entry", "ledge", "climb", "roll", "spotDodge"].includes(foe.state)) return;
+  const dx = x - foe.x, dy = y - foe.y; if (Math.hypot(dx, dy) > reach) return;
+  const slower = foe.state === "shield" ? 0.4 : 1, half = foe.platform ? foe.platform.half : foe.place.half, middle = foe.platform ? foe.platform.x : 0;
+  foe.x += limit(dx, -speed * FRAME, speed * FRAME) * slower; if (foe.grounded) { if (Math.abs(foe.x - middle) > half && !foe.platform) foe.x = limit(foe.x, middle - half, middle + half); } else foe.y += limit(dy, -speed * FRAME, speed * FRAME) * 0.5;
+}
 // Throws: grab someone, then pick a direction. Attack tickles them instead.
 const THROWS = {
   forward: { damage: 8, base: 10, grow: 12, angle: 40 },
@@ -272,7 +425,15 @@ const SHOTS = {
   itemSoap:   { vx: 13,  vy: 2.6, fall: 14, r: 0.32, life: 110, damage: 13, base: 10, grow: 12, angle: 60, slide: true },
   itemCorn:   { vx: 15,  vy: 0.8, fall: 3,  r: 0.18, life: 40,  damage: 3,  base: 5, grow: 3, angle: 35 },
   // Awooo! Slow, but it gets bigger as it goes
-  howlWave:   { vx: 7,   vy: 0,   fall: 0,  r: 0.26, life: 72,  damage: 7, base: 6.5, grow: 7, angle: 45, widen: 0.008 }
+  howlWave:   { vx: 7,   vy: 0,   fall: 0,  r: 0.26, life: 72,  damage: 7, base: 6.5, grow: 7, angle: 45, widen: 0.008 },
+  // Whoever swims into it is stuck for a moment
+  bubbleNest: { vx: 1.2, vy: 2, fall: 16, r: 0.5, life: 420, damage: 4, stick: 36 },
+  soapSpray:  { vx: 0, vy: 0, fall: 1.5, r: 0.24, life: 40, damage: 3.2, base: 5, grow: 4, angle: 45, fan: [[10, 2.2], [11, 0.4], [10, -1.2]] },
+  wetFloor:   { vx: 1.0, vy: 2, fall: 26, r: 0.5, life: 420, damage: 2, slip: 46 },
+  miniBlock:  { vx: 9.5, vy: 3.6, fall: 14, r: 0.28, life: 110, damage: 7, base: 6, grow: 6, angle: 45, slide: true },
+  gumdrop:    { vx: 9, vy: 4.2, fall: 15, r: 0.24, life: 110, damage: 6, base: 5.5, grow: 5.5, angle: 50, bounce: 6.5 },
+  buttCannon: { vx: 11, vy: 0.6, fall: 1, r: 0.34, life: 46, damage: 9, base: 7, grow: 8, angle: 38 },
+  buttWave:   { vx: 8, vy: 0, fall: 0, r: 0.3, life: 16, damage: 5, base: 7, grow: 6, angle: 72, wave: true }
 };
 const INPUTS = ["left", "right", "up", "down", "jump", "attack", "special", "shield"];
 const limit = (v, low, high) => Math.min(high, Math.max(low, v));
@@ -283,17 +444,18 @@ const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goa
 // state is what they're busy doing:
 //   free, squat (about to jump), attack, land, shield, roll, spotDodge, airDodge,
 //   hurt, down (knocked flat), dizzy (shield broke), ledge, climb, gone (out), entry (coming back),
+//   cling (latched onto someone), clung, slip (whoops!), smash (showing off), smashed (caught in one),
 //   grab (reaching), holding, throw, held (someone's got you), stuck (in glue), wrapped (in a burrito), helpless (after a rescue move)
 class Fighter {
   constructor(match, index, kind, x, facing) {
-    Object.assign(this, { match, place: match.stage, index, kind, stats: KINDS[kind], x, y: 0, facing, lives: LIVES, percent: 0, kos: 0, falls: 0 });
+    Object.assign(this, { match, place: match.stage, index, kind, stats: KINDS[kind], x, y: 0, facing, lives: LIVES, percent: 0, meter: 0, kos: 0, falls: 0 });
     this.reset();
   }
   reset() {
     Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, grounded: this.y === 0, platform: null, state: "free", time: 0, move: null, moveTime: 0,
       charge: 0, freeze: 0, stun: 0, safe: 0, shield: SHIELD_FULL, airJump: true, airDodges: 1, hoverLeft: this.stats.hover, hovering: false,
       ledgeWait: 0, dropThrough: 0, downHeld: 0, fastFall: false, already: [], tumbling: false, flips: 0, rollWay: 0, side: 1, cheering: false,
-      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0, dizzyFor: 140, dazeSafe: 0, turned: false, item: null });
+      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0, dizzyFor: 140, dazeSafe: 0, snackWait: 0, clingLeft: 0, clingMove: null, turned: false, item: null });
     this.last = this.last || {}; this.buffer = {};
   }
   moveInfo(name) { const own = OWN_MOVES[this.kind]; return own && own[name] || MOVES[name]; }
@@ -319,12 +481,13 @@ class Fighter {
     if (this.slowed > 0) this.slowed--;
     if (this.swapWait > 0) this.swapWait--;
     if (this.dazeSafe > 0) this.dazeSafe--;
+    if (this.snackWait > 0) this.snackWait--;
     if (this.state !== "shield") this.shield = Math.min(SHIELD_FULL, this.shield + SHIELD_HEAL);
     this.downHeld = input.down ? this.downHeld + 1 : 0;
     this.hovering = false;
     const way = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     this["do_" + this.state](input, way);
-    if (!["gone", "entry", "ledge", "climb", "held"].includes(this.state)) this.travel(input);
+    if (!["gone", "entry", "ledge", "climb", "held", "cling", "smash", "smashed"].includes(this.state)) this.travel(input);
   }
 
   pace() { return this.slowed > 0 ? 0.5 : 1; }         // honey on your feet
@@ -386,7 +549,9 @@ class Fighter {
     this.tell("swing", { move: name });
   }
   startSpecial(input, way) {
-    const name = this.stats.specials[input.up ? "up" : input.down ? "down" : way ? "side" : "neutral"];
+    const which = input.up ? "up" : input.down ? "down" : way ? "side" : "neutral", { specials, atHome } = this.stats;
+    if (which === "neutral" && this.smashReady() && !this.match.smash) { this.match.startSmash(this); return true; }
+    const name = atHome && atHome[which] && this.place.home === this.kind ? atHome[which] : specials[which];
     if (this.moveInfo(name).ground && !this.grounded) return false;      // can't dig a hole in the sky
     if (this.moveInfo(name).once && !this.grounded) { if (this.onceUsed) return false; this.onceUsed = true; }
     if (way) this.facing = way;
@@ -394,6 +559,7 @@ class Fighter {
     this.startMove(name);
     return true;
   }
+  smashReady() { return this.meter >= METER_FULL; }
   float() { this.vy = GRAVITY * FRAME; }              // cancels gravity for one frame
   do_attack(input, way) {
     const move = this.moveInfo(this.move);
@@ -414,6 +580,10 @@ class Fighter {
     if (move.bounce) this.doBounce(move.bounce, way);
     if (move.portal) this.doPortal(input, way);
     if (move.swap) this.doSwap(move.swap);
+    if (move.again && this.moveTime === move.again.at) { this.vy = move.again.speed; this.already = []; this.tell("again"); }
+    if (move.snack && this.moveTime === move.snack.at) {
+      if (this.snackWait) this.tell("fizzle"); else { this.snackWait = move.snack.wait; this.percent = Math.max(0, this.percent - move.snack.heal); this.tell("eat"); }
+    }
     if (move.dig) this.doDig(move.dig, way);
     if (move.counter && !this.grounded && this.moveTime < move.counter.to) this.vy = Math.max(this.vy, -3);
     if (move.rescue && !this.grounded && this.moveTime > 12 && this.tryLedge(input, true)) return;
@@ -509,6 +679,33 @@ class Fighter {
     }
     if (this.stun <= 0) { this.stun = 0; this.wrapSafe = 150; this.tell("unwrap"); this.go("free"); }
   }
+
+  // ----- Latching on, slipping, and getting smashed -----
+  do_cling() {
+    const foe = this.other(), { cling } = this.moveInfo(this.clingMove); this.safe = Math.max(this.safe, 2);
+    if (foe.state !== "clung") { this.airJump = true; this.vy = 6; this.vx = 0; return this.go("free"); }
+    const on = { face: foe.stats.tall * 0.62, legs: 0.05, wrap: foe.stats.tall * 0.25 }[cling.at];
+    this.x = foe.x; this.y = foe.y + on; this.vx = this.vy = this.kx = this.ky = 0;
+    if (this.time % cling.every === 0) { foe.percent = Math.min(999, foe.percent + cling.damage); foe.tell("chew"); }
+    const finished = this.time >= cling.every * cling.ticks || foe.y < -3;
+    if (!finished && this.clingLeft > 0) return;
+    foe.safe = 0; foe.grabSafe = 60; this.y = foe.y + on; this.grounded = false; this.airJump = true; this.onceUsed = false; this.vy = 7; this.vx = -this.facing * 3; this.go("free");
+    if (!finished) { foe.go("free"); foe.vy = 3; foe.grounded = false; foe.platform = null; foe.tell("escape"); return; }
+    takeHit(this.match, this, foe, Object.assign({}, cling.end, { grow: cling.end.grow * this.stats.power }), this.facing, { x: foe.x, y: foe.y + 1 });
+  }
+  do_clung() {
+    const by = this.other(); this.vx = 0; this.safe = 2;
+    if (by.state !== "cling") { this.grabSafe = 50; return this.go("free"); }
+    for (const b of INPUTS) if (this.pressed(b)) by.clingLeft -= 6;                 // mash to shake it off!
+  }
+  slipOn(frames) {                       // feet up, head down
+    if (this.item) this.match.dropItem(this);
+    this.vx = this.facing * 3; this.dizzyFor = frames; this.dazeSafe = 240; this.tell("slip"); this.go("slip");
+  }
+  canSlip() { return this.grounded && !this.safe && !this.vanished && !this.dazeSafe && ["free", "attack", "land", "squat", "roll", "shield", "grab", "hurt"].includes(this.state); }
+  do_slip() { this.vx = toward(this.vx, 0, 8 * FRAME); if (this.time >= 34) { this.go("dizzy"); this.tell("dazed"); } }
+  do_smash() { this.safe = 2; this.vx = this.vy = this.kx = this.ky = 0; if (!this.match.smash) this.go("free"); }
+  do_smashed() { this.safe = 2; this.vx = this.vy = this.kx = this.ky = 0; if (!this.match.smash) this.go("free"); }
 
   // ----- Grabbing and throwing -----
   // Shield + attack. It goes right through shields.
@@ -638,7 +835,7 @@ class Fighter {
   travel(input) {
     if (!this.grounded) {
       const slamming = this.state === "attack" && this.moveInfo(this.move).slam;
-      const fall = this.stats.fall || 1, falling = this.fastFall || slamming ? FAST_FALL_SPEED : FALL_SPEED * fall;
+      const fall = (this.stats.fall || 1) * (this.place.float || 1), falling = this.fastFall || slamming ? FAST_FALL_SPEED : FALL_SPEED * fall;
       const pull = this.state === "hurt" ? 24 : this.state === "airDodge" ? 14 : this.state === "free" || this.state === "helpless" ? GRAVITY * fall : GRAVITY;
       this.vy = Math.max(this.vy - pull * FRAME, -falling);
       if (this.fastFall && this.vy < 0) this.vy = -FAST_FALL_SPEED;
@@ -678,7 +875,7 @@ class Fighter {
     }
     if (this.state === "attack") {
       const move = this.moveInfo(this.move);
-      if (move.slam) { this.match.sendWaves(this); this.vx = 0; this.landing = 24; this.go("land"); return; }
+      if (move.slam) { this.match.sendWaves(this, move.slam.wave === undefined ? "stinkWave" : move.slam.wave); this.vx = 0; this.landing = 24; this.go("land"); return; }
       if (move.bounce) {
         if (this.moveTime <= move.bounce.at) return;
         if (this.hopsLeft-- > 0) return this.hop(move.bounce.up);
@@ -729,6 +926,9 @@ function takeHit(match, attacker, target, hit, way, spot) {
     return pause;
   }
   target.percent = Math.min(999, target.percent + hit.damage);
+  if (match.wantSmashes && !hit.smash && attacker) for (const [f, share] of [[attacker, METER_HITTING], [target, METER_HURT]]) {
+    const before = f.smashReady(); f.meter = Math.min(METER_FULL, f.meter + hit.damage * share); if (!before && f.smashReady()) f.tell("ready");
+  }
   const speed = (hit.base + hit.grow * target.percent / 100) / target.stats.weight;
   if (toughNow(target) > speed) {                    // Otis doesn't even notice
     target.freeze = Math.round(pause / 2); target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way }); return pause;
@@ -779,23 +979,63 @@ class Match {
     this.countdown = options.countdown || 0; this.stage = STAGES[options.stage || "coachwood"]; this.random = options.random || Math.random;
     this.ground = { x: 0, y: 0, wasY: 0, half: this.stage.half };
     this.platforms = this.stage.platforms.map(p => Object.assign({}, p)); this.movePlatforms(); this.slime = null;
-    this.items = []; this.wantItems = !!options.items; this.nextItem = 300;       // lying around, waiting to be picked up
+    this.items = []; this.wantItems = !!options.items; this.nextItem = 300;
+    this.wantSmashes = !!options.smashes; this.smash = null; this.showing = 0;       // lying around, waiting to be picked up
     this.fighters = kinds.map((kind, i) => new Fighter(this, i, kind, i ? 3 : -3, i ? -1 : 1));
   }
   // inputs: for each fighter, { left: true, attack: true, ... }
   step(inputs) {
     this.events.length = 0;
     if (this.countdown > 0) { this.countdown--; if (this.countdown === 0) this.events.push({ type: "start" }); return; }
+    if (this.showing > 0) { this.showing--; return; }       // everyone freezes and watches
     this.time++;
     this.movePlatforms();
     this.fighters.forEach((f, i) => f.step(this.winner === null ? inputs[i] || {} : {}));
     this.moveShots();
+    if (this.smash) this.moveSmash();
     if (this.stage.slime) this.moveSlime(this.stage.slime);
     this.moveItems();
     this.checkHits();
     this.checkGrabs();
     this.keepApart();
     for (const f of this.fighters) this.checkOut(f);
+  }
+  // ----- Final Smashes -----
+  startSmash(f) {
+    const s = SMASHES[f.kind], half = this.stage.half; f.meter = 0; f.vx = f.vy = f.kx = f.ky = 0; f.go("smash"); f.safe = 2;
+    const z = this.smash = { who: f.index, kind: f.kind, s, t: 0, x: f.x, y: f.y, way: f.facing, caught: 0, pass: 0, size: 0, zones: [], blocked: 0 };
+    if (s.type === "vortex") { z.x = limit(f.x + f.facing * s.away, 1.5 - half, half - 1.5); z.y = Math.max(0, f.platform ? f.y : 0); }
+    if (s.type === "swarm") z.y += 2.4;
+    if (s.type === "rain") z.drops = [...Array(s.count)].map((_, i) => ({ at: 26 + i * s.gap, x: f.facing * (-half + 0.6 + (i + 0.5) / s.count * (half * 2 - 1.2)) }));
+    this.showing = SMASH_SHOW; f.tell("smash", { name: s.name });
+  }
+  moveSmash() {
+    const z = this.smash, { s } = z, me = this.fighters[z.who], foe = this.fighters[1 - z.who]; z.t++;
+    if (z.caught) {
+      if (++z.caught % 9 === 0) { foe.percent = Math.min(999, foe.percent + SMASH_HIT.tick); foe.tell("smashTick"); }
+      const lift = s.type === "vacuum" ? 0.3 : 1.2, ease = 0.12;
+      if (s.type === "sweep") z.x = limit(z.x + z.way * 2.5 * FRAME, -this.stage.half - 1, this.stage.half + 1);
+      const goal = { sweep: [z.x, 1.6], vacuum: [z.x + z.way * 0.9, z.y + lift], burst: [z.x + z.side * 2.0, z.y + lift], vortex: [z.x, z.y + lift], swarm: [z.x, z.y - 0.6] }[s.type] || [foe.x, z.from + (s.type === "meteor" ? 0 : 0.7)];
+      foe.x += (goal[0] - foe.x) * ease; foe.y += (goal[1] - foe.y) * ease;
+      if (z.caught < SMASH_HOLD) return;
+      const way = s.type === "sweep" || s.type === "beam" || s.type === "vacuum" ? z.way : Math.sign(foe.x - me.x) || z.way;
+      foe.safe = 0; foe.go("free"); this.smash = null; if (me.state === "smash") me.go("free"); foe.tell("smashEnd", { kind: z.kind });
+      takeHit(this, me, foe, Object.assign({}, SMASH_HIT, { smash: true }), way, { x: foe.x, y: foe.y + 0.9 }); return;
+    }
+    z.zones = smashZones(z, this);
+    if (z.blocked > 0) z.blocked--;
+    for (const zone of z.zones) {
+      if (foe.safe || foe.vanished || ["gone", "entry"].includes(foe.state) || Math.abs(foe.x - zone.x) > zone.w + foe.stats.wide * 0.7 || foe.y > zone.y + zone.h || foe.y + foe.stats.tall < zone.y - zone.h) continue;
+      if (foe.state === "shield") {                       // a shield can take a little of this. Not much!
+        if (!z.blocked) { z.blocked = 16; foe.shield -= 17; foe.tell("block", { x: foe.x, y: foe.y + 1, damage: 12 }); if (foe.shield <= 0) foe.breakShield(); }
+        continue;
+      }
+      this.dropItem(foe); z.caught = 1; z.side = Math.sign(foe.x - z.x) || 1; z.from = foe.y;
+      Object.assign(foe, { grounded: false, platform: null, vx: 0, vy: 0, kx: 0, ky: 0, freeze: 0, stun: 0, tumbling: false, safe: 2, percent: Math.min(999, foe.percent + SMASH_HIT.tick) });
+      foe.go("smashed"); foe.tell("smashCaught"); return;
+    }
+    if (s.free === z.t && me.state === "smash") me.go("free");
+    if (z.t >= s.lasts) { this.smash = null; if (me.state === "smash") me.go("free"); this.events.push({ type: "smashMissed", who: z.who, x: z.x, y: z.y }); }
   }
   // ----- Places that move -----
   movePlatforms() {
@@ -833,9 +1073,12 @@ class Match {
         for (const p of [this.ground, ...this.platforms]) if (item.vy < 0 && oldY >= Math.min(p.y, p.wasY) && item.y <= p.y && Math.abs(item.x - p.x) <= p.half) { item.y = p.y; item.on = p; item.resting = true; this.events.push({ type: "itemLand", x: item.x, y: item.y }); break; }
       }
       if (item.age > ITEM_LIFE || item.y < this.stage.blast.bottom) { item.gone = true; if (item.age > ITEM_LIFE) this.events.push({ type: "itemGone", x: item.x, y: item.y }); continue; }
+      const { slip } = ITEMS[item.type];
+      if (slip && item.resting) for (const f of this.fighters) if (!item.gone && f.canSlip() && f.y === item.on.y && Math.abs(f.x - item.x) < 0.45 + f.stats.wide * 0.4) { item.gone = true; f.slipOn(slip); }
       for (const f of this.fighters) {
         if (item.gone || item.wait || f.item || f.vanished || !["free", "land", "squat"].includes(f.state) || !touches(item.x, item.y + 0.3, 0.3, f)) continue;
         const { heal } = ITEMS[item.type];
+        if (ITEMS[item.type].slip) continue;             // nobody picks that up
         if (heal && f.percent < 1) continue;             // not hungry
         item.gone = true;
         if (heal) { f.percent = Math.max(0, f.percent - heal); f.tell("eat"); } else { f.item = item; f.tell("pickUp", { item: item.type }); }
@@ -861,6 +1104,7 @@ class Match {
         const x = f.x + hit.x * f.facing, y = f.y + hit.y;
         for (const target of this.fighters) {
           if (target === f || target.vanished || f.already.includes(target.index) || !touches(x, y, hit.r, target)) continue;
+          if (move.cling) { this.latchOn(f, target); continue; }
           f.already.push(target.index);
           const way = move.both ? Math.sign(target.x - f.x) || f.facing : move.pull ? -f.facing : f.facing;
           landed.push([f, target, moveStrength(f), way, { x: (x + target.x) / 2, y: limit(y, target.y + 0.4, target.y + 1.6) }]);
@@ -872,6 +1116,12 @@ class Match {
       if (pause && f.state === "attack") f.freeze = pause;
       if (pause && f.move && f.moveInfo(f.move).heal && target.state === "hurt") { f.percent = Math.max(0, f.percent - f.moveInfo(f.move).heal); f.tell("lick", { x: spot.x, y: spot.y }); }
     }
+  }
+  latchOn(f, foe) {
+    if (foe.safe || foe.grabSafe || f.state !== "attack" || ["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw", "cling"].includes(foe.state)) return;
+    f.clingMove = f.move; f.clingLeft = 40 + Math.min(60, foe.percent * 0.5); f.facing = Math.sign(foe.x - f.x) || f.facing; f.go("cling"); f.grounded = false; f.platform = null;
+    foe.vx = foe.kx = foe.ky = 0; foe.vy = Math.min(0, foe.vy); foe.freeze = 0; foe.stun = 0; foe.fastFall = false; foe.vanished = false; foe.buffer = {}; foe.facing = -f.facing; foe.go("clung"); foe.safe = 2;
+    f.tell("latch");
   }
   checkGrabs() {
     const caught = this.fighters.filter(f => {
@@ -900,11 +1150,12 @@ class Match {
       f.tell("shoot", { shot, move: type, quiet: i > 0 });
     });
   }
-  sendWaves(f) {
-    f.tell("slam");
+  sendWaves(f, type) {
+    f.tell("slam", { wave: type });
+    if (!type) return;
     for (const way of [-1, 1]) {
-      const shot = { type: "stinkWave", owner: f.index, x: f.x + way * 0.6, y: f.y, vx: SHOTS.stinkWave.vx * way, vy: 0, age: 0, done: null, floor: f.platform };
-      this.shots.push(shot); f.tell("shoot", { shot, move: "stinkWave", quiet: true });
+      const shot = { type, owner: f.index, x: f.x + way * 0.6, y: f.y, vx: SHOTS[type].vx * way, vy: 0, age: 0, done: null, floor: f.platform };
+      this.shots.push(shot); f.tell("shoot", { shot, move: type, quiet: true });
     }
   }
   springUp(shot, s) {
@@ -944,6 +1195,7 @@ class Match {
         for (const target of this.fighters) {
           if (target.index === shot.owner || !target.grounded || target.safe || target.glueSafe || target.vanished) continue;
           if (["held", "holding", "throw", "stuck", "wrapped", "down", "gone"].includes(target.state) || target.y !== shot.y || Math.abs(target.x - shot.x) > s.r) continue;
+          if (s.slip) { if (!target.canSlip()) continue; target.percent = Math.min(999, target.percent + s.damage); target.slipOn(s.slip); shot.done = "hit"; break; }
           target.percent = Math.min(999, target.percent + s.damage); target.vx = target.kx = 0; target.go("stuck"); target.stun = s.stick;
           target.tell("stuck"); shot.done = "hit"; break;
         }
@@ -956,7 +1208,7 @@ class Match {
       } else shot.vy -= s.fall * FRAME;
       shot.x += shot.vx * FRAME; shot.y += shot.vy * FRAME;
       for (const target of this.fighters) {
-        if (s.stick || s.spring || target.index === shot.owner || target.vanished || !touches(shot.x, shot.y + (s.wave ? 0.3 : 0), s.r + (s.widen || 0) * shot.age, target)) continue;
+        if (s.stick || s.spring || s.slip || target.index === shot.owner || target.vanished || !touches(shot.x, shot.y + (s.wave ? 0.3 : 0), s.r + (s.widen || 0) * shot.age, target)) continue;
         const owner = this.fighters[shot.owner];
         if (s.field && target.safe) continue;
         if (countering(target)) {                      // bounce it back
@@ -982,7 +1234,8 @@ class Match {
         if (s.field) { shot.y += 0.45; this.openField(shot); break; }
         if (s.slide) { shot.sliding = p; shot.y += 0.16; shot.vy = 0; shot.age = 0; break; }
         if (s.spring) { shot.waiting = true; shot.age = 0; shot.vx = shot.vy = 0; this.events.push({ type: "planted", who: shot.owner, x: shot.x, y: shot.y }); break; }
-        if (s.stick) { shot.waiting = true; shot.age = 0; shot.vx = shot.vy = 0; this.events.push({ type: "trapSet", who: shot.owner, x: shot.x, y: shot.y }); break; }
+        if (s.bounce && !shot.bounced) { shot.bounced = true; shot.vy = s.bounce; shot.y += 0.12; this.events.push({ type: "bounced", who: shot.owner, x: shot.x, y: shot.y }); break; }
+        if (s.stick || s.slip) { shot.waiting = true; shot.age = 0; shot.vx = shot.vy = 0; this.events.push({ type: "trapSet", who: shot.owner, x: shot.x, y: shot.y }); break; }
         shot.done = "floor";
       }
       if (s.field && !shot.field && shot.age > s.life) this.openField(shot);
@@ -992,7 +1245,7 @@ class Match {
   }
   keepApart() {             // two kids can't stand in the same spot
     const [a, b] = this.fighters;
-    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "holding", "throw", "held"].includes(f.state) || f.vanished)) return;
+    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "holding", "throw", "held", "cling", "clung", "smash", "smashed"].includes(f.state) || f.vanished)) return;
     const gap = b.x - a.x;
     const room = (a.stats.wide + b.stats.wide) * 0.94;
     if (Math.abs(gap) > room) return;
@@ -1020,4 +1273,4 @@ class Match {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { STAGES, ITEMS, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
+if (typeof module !== "undefined") module.exports = { STAGES, ITEMS, SMASHES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
