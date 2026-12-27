@@ -121,7 +121,9 @@ class Puppet {
       bones["hand" + side].rotation.set(...(pose["wrist" + side] || [0, 0, 0]));
 
       const foot = V(...pose["foot" + side]).sub(bones.hips.position).applyQuaternion(hipsBack);
-      this.bend("leg" + side, "shin" + side, "foot" + side, foot, V(s * 0.22, 0, 1).applyQuaternion(hipsBack));
+      // Knees point forward when you stand, but UP when your leg is straight out in front, so turn "forward" along with the leg
+      const leg = V(...pose["foot" + side]).sub(bones.hips.position).sub(bones["leg" + side].position.clone().applyQuaternion(bones.hips.quaternion)).normalize();
+      this.bend("leg" + side, "shin" + side, "foot" + side, foot, V(s * 0.22, leg.z, -leg.y).applyQuaternion(hipsBack));
       const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(pose["toe" + side] || 0, s * 0.16, 0));
       const legNow = bones.hips.quaternion.clone().multiply(bones["leg" + side].quaternion)
         .multiply(bones["shin" + side].quaternion);

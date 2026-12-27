@@ -23,7 +23,8 @@ sun.position.set(-5, 11, 8.5);
 sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 8, bottom: -8, near: 1, far: 34 });
 sun.shadow.bias = -0.0012; sun.shadow.normalBias = 0.035; sun.shadow.radius = 4;
-scene.add(sun, new THREE.HemisphereLight("#d6eaff", "#d8bd94", 0.85));
+const skyLight = new THREE.HemisphereLight("#d6eaff", "#d8bd94", 0.85);
+scene.add(sun, skyLight);
 const backLight = new THREE.DirectionalLight("#a9d4ff", 1.1);  // a cool light from behind, to outline everyone
 backLight.position.set(6, 5, -9);
 scene.add(backLight);
@@ -144,7 +145,7 @@ const MIDDLE = 0.95;    // spins and flips turn around the tummy, not the feet
 
 class FighterView {
   constructor(kind) {
-    this.kind = kind; this.look = LOOKS[kind]; this.body = this.look.build(scene); this.middle = this.body.middle || MIDDLE;
+    this.kind = kind; this.look = LOOKS[kind]; this.body = this.look.build(scene); this.body.poses = addItemPoses(this.body.poses); this.middle = this.body.middle || MIDDLE;
     this.pivot = new THREE.Group(); this.pivot.rotation.order = "YXZ";
     this.pivot.add(this.body.puppet.root); this.body.puppet.root.position.y = -this.middle;
     this.spot = new THREE.Group();      // follows along without spinning: name tag, shield, swooshes
@@ -304,6 +305,12 @@ class FighterView {
 function react(event) {
   const who = views[event.who], at = event.x === undefined ? null : V(event.x, event.y, 0);
   switch (event.type) {
+    case "bubbling": SOUNDS.bubbling(); break;
+    case "sploosh": effects.stink(at.add(V(0, 0.4, 0)), 14, 1.5); effects.ringDust(at, 1.4); SOUNDS.sploosh(); view.shake = Math.max(view.shake, 0.7); break;
+    case "itemLand": effects.ringDust(at, 0.6); SOUNDS.itemLand(); break;
+    case "itemGone": effects.burst("puff", at.add(V(0, 0.4, 0)), 8, 1.5, SUDS, 0.09, 0.4, 0); break;
+    case "pickUp": effects.burst("star", at.add(V(0, 1, 0.3)), 14, 3, [ITEM_COLORS[event.item], "#ffffff"], 0.08, 0.45, 2); SOUNDS.pickUp(); break;
+    case "eat": effects.hearts(at.add(V(0, who.body.top, 0.3))); effects.burst("star", at, 14, 3, FOOD, 0.08, 0.5, 5); SOUNDS.eat(); bumpPercent(event.who); break;
     case "jump": effects.ringDust(at, 0.7); SOUNDS.jump(); break;
     case "doubleJump": effects.burst("star", at, 12, 2.6, who.look.sparks, 0.07, 0.4, 2); SOUNDS.doubleJump(); break;
     case "land": if (event.speed > 6) { effects.ringDust(at, limit(event.speed / 14, 0.5, 1.4)); SOUNDS.land(); } break;
@@ -408,7 +415,7 @@ picture.addEventListener("dblclick", () => { view.turn = view.tilt = 0; view.zoo
 
 // ----- Part 5. Menu and scoreboard -----
 const $ = id => document.getElementById(id);
-let mode = "solo", skill = "Easy", picks = ["sage", "phoenix"], choosing = 0, playing = false;
+let mode = "solo", skill = "Easy", picks = ["sage", "phoenix"], choosing = 0, playing = false, place = "coachwood", wantItems = true;
 
 function openMenu(why) {
   playing = false; letGo();
@@ -427,13 +434,16 @@ function showLabels() {
   });
   for (const kind in LOOKS) { const card = $("pick-" + kind), who = picks.indexOf(kind); card.setAttribute("aria-pressed", who === choosing); card.dataset.who = who < 0 ? "" : who ? "2" : "1"; }
   for (const name in LEVELS_OF_BRAIN) $("level-" + name).setAttribute("aria-pressed", skill === name);
+  for (const name in STAGES) $("place-" + name).setAttribute("aria-pressed", place === name);
+  $("items").textContent = "Items: " + (wantItems ? "On" : "Off"); $("items").setAttribute("aria-pressed", wantItems);
 }
 function startMatch(newMode) {
   mode = newMode; startSound();
   const kinds = picks.slice();
-  match = new Match(kinds, { endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
+  setStage(place);
+  match = new Match(kinds, { stage: place, items: wantItems, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
   brain = mode === "solo" ? new Brain(skill) : null;
-  effects.clear();
+  effects.clear(); itemShow.clear();
   for (const fighter of views) fighter.show(false);
   views = kinds.map(getFighter);
   views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
@@ -468,22 +478,25 @@ $("rematch").onclick = () => startMatch(mode);
 $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
+$("items").onclick = () => { wantItems = !wantItems; showLabels(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
 // ----- The secret fighter -----
 // Type the answer to the riddle on the menu. (No keyboard? Tap the title 7 times.)
 // He stays unlocked on this computer. Later, beating Arcade mode will unlock him too.
-const SECRET = "uncleEd", SECRET_CODE = "SOAP", RIDDLE = "Someone is hiding here! What washes the poop off an uncle? " + (matchMedia("(pointer: coarse)").matches ? "Got it? Then scrub the title: 7 taps." : "Type it.");
+const SECRET_PLACE = "house", SECRET = "uncleEd", SECRET_CODE = "SOAP", RIDDLE = "Someone is hiding here! What washes the poop off an uncle? " + (matchMedia("(pointer: coarse)").matches ? "Got it? Then scrub the title: 7 taps." : "Type it.");
 let unlocked = false, typed = "", titleTaps = 0;
 try { unlocked = localStorage.getItem("worldUncleEd") === "yes"; } catch (e) { /* saving is off here, and that's fine */ }
 function unlockSecret() {
   if (unlocked) return;
   unlocked = true; try { localStorage.setItem("worldUncleEd", "yes"); } catch (e) { /* same */ }
-  startSound(); SOUNDS.swap(); SOUNDS.win(); hint("Squeaky clean! Uncle Ed joins the fight."); showSecret(); makeTheRest();
+  startSound(); SOUNDS.swap(); SOUNDS.win(); hint("Squeaky clean! Uncle Ed joins the fight, and you can visit his house."); showSecret(); makeTheRest();
 }
 function hint(words) { $("hint").textContent = words; $("hint").hidden = false; }
 function showSecret() {
   const card = $("pick-" + SECRET); card.classList.toggle("secret", !unlocked); card.lastChild.textContent = unlocked ? KINDS[SECRET].name : "???";
   card.setAttribute("aria-label", unlocked ? KINDS[SECRET].name : "Secret fighter");
+  const home = $("place-" + SECRET_PLACE); home.classList.toggle("secret", !unlocked); home.lastChild.textContent = unlocked ? STAGES[SECRET_PLACE].name : "???";
+  home.setAttribute("aria-label", unlocked ? STAGES[SECRET_PLACE].name : "Secret stage");
 }
 $("title").onclick = () => { if (++titleTaps >= 7) unlockSecret(); };
 
@@ -501,6 +514,15 @@ for (const kind in LOOKS) {
   card.id = "pick-" + kind; card.className = "card-pick"; card.style.setProperty("--color", LOOKS[kind].color);
   photo.alt = ""; name.textContent = KINDS[kind].name; card.append(photo, name); card.onclick = () => choose(kind); $("roster").append(card);
 }
+for (const name in STAGES) {
+  const card = document.createElement("button"), label = document.createElement("span"), photo = document.createElement("img");
+  card.id = "place-" + name; card.className = "card-pick place"; card.dataset.who = ""; photo.alt = ""; label.textContent = STAGES[name].name; card.append(photo, label); card.onclick = () => choosePlace(name); $("places").append(card);
+}
+function choosePlace(name) {
+  if (name === SECRET_PLACE && !unlocked) { hint("Whose house is that? Find the secret fighter first. " + RIDDLE); return; }
+  place = name; showLabels();
+  if (match.idle) { setStage(name); restBehindMenu(); }                   // have a look around
+}
 showSecret();
 // Sculpting takes a moment, so nobody is made until they're needed. The menu
 // opens with two fighters, and the rest get made while you're choosing.
@@ -509,9 +531,35 @@ function getFighter(kind) {
 }
 function makeTheRest() {
   const kind = Object.keys(LOOKS).find(kind => !portraits[kind] && (kind !== SECRET || unlocked));
-  if (!kind) return;
-  if (!playing) { getFighter(kind); takePortrait(kind); showLabels(); draw(); }          // not during a fight: it would skip
+  const spot = Object.keys(STAGES).find(name => !stagePictures[name] && (name !== SECRET_PLACE || unlocked));
+  if (!kind && !spot) return;
+  if (!playing) { if (kind) { getFighter(kind); takePortrait(kind); } else takeStagePicture(spot); showLabels(); draw(); }          // not during a fight: it would skip
   setTimeout(makeTheRest, playing ? 1000 : 120);
+}
+// ----- Places -----
+// Like fighters, a place gets built the first time you need it
+const stagesBuilt = {}, stagePictures = {};
+function getStage(name) {
+  if (!stagesBuilt[name]) { const group = new THREE.Group(); stagesBuilt[name] = PLACES[name](group); stagesBuilt[name].group = group; group.visible = false; scene.add(group); }
+  return stagesBuilt[name];
+}
+function setStage(name) {
+  stage = getStage(name);
+  for (const other in stagesBuilt) stagesBuilt[other].group.visible = other === name;
+  const { sun: [color, power], sky: [above, below, soft], back: [cool, edge] } = stage.light;
+  sun.color.set(color); sun.intensity = power; skyLight.color.set(above); skyLight.groundColor.set(below); skyLight.intensity = soft; backLight.color.set(cool); backLight.intensity = edge;
+  scene.fog = stage.fog;
+}
+function takeStagePicture(name) {
+  const before = Object.keys(stagesBuilt).find(other => stagesBuilt[other] === stage), size = renderer.getSize(new THREE.Vector2()), ratio = renderer.getPixelRatio();
+  setStage(name); stage.update(0, 3, new Match(["sage", "phoenix"], { stage: name }));
+  const hidden = scene.children.filter(thing => thing.visible && !thing.isLight && thing !== stage.group); for (const thing of hidden) thing.visible = false;
+  const lens = new THREE.PerspectiveCamera(32, 16 / 9, 0.5, 600); lens.position.set(0, 3.6, 25); lens.lookAt(0, 1.7, 0);
+  renderer.setPixelRatio(1); renderer.setSize(320, 180, false); renderer.render(scene, lens);
+  const photo = document.createElement("canvas"); photo.width = 320; photo.height = 180; photo.getContext("2d").drawImage(renderer.domElement, 0, 0, 320, 180);
+  stagePictures[name] = photo.toDataURL("image/jpeg", 0.88); $("place-" + name).firstChild.src = stagePictures[name];
+  for (const thing of hidden) thing.visible = true;
+  renderer.setPixelRatio(ratio); renderer.setSize(size.x, size.y, false); setStage(before);
 }
 // Take their picture for the menu
 function takePortrait(kind) {
@@ -547,12 +595,12 @@ for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill =
 // ----- Part 6. The game loop -----
 // The game always moves in steps of 1/60 second, so it plays the same on every computer.
 const STEP = 1 / 60;
-let match = null, brain = null, views = [], cast = {}, effects, stage, gameTime = 0, leftover = 0, lastTime = 0;
+let match = null, brain = null, views = [], cast = {}, effects, stage, itemShow, gameTime = 0, leftover = 0, lastTime = 0;
 
 // Your practice pal stands still, but does try to get back to the island
 function palInput(f) {
   if (f.state === "ledge") return { up: f.time > 14 };
-  if (f.grounded || Math.abs(f.x) < STAGE.half - 0.3) return {};
+  if (f.grounded || Math.abs(f.x) < f.place.half - 0.3) return {};
   return { left: f.x > 0, right: f.x < 0, jump: (f.vy < -2 && f.y < 0.5 && match.time % 10 < 5) || !f.airJump };
 }
 function advance() {
@@ -563,8 +611,16 @@ function advance() {
   match.events.slice().forEach(react);
   for (const fighter of views) fighter.update(STEP);
   effects.update(STEP);
-  stage.update(STEP, gameTime);
+  itemShow.update(STEP, match, views);
+  stage.update(STEP, gameTime, match);
   updateCamera(STEP);
+}
+// Sage and Phoenix hang out behind the menu
+function restBehindMenu() {
+  match = new Match(["sage", "phoenix"], { endless: true, stage: place }); match.idle = true;
+  match.fighters[0].x = -1.6; match.fighters[1].x = 1.6;
+  views = [cast.sage, cast.phoenix];
+  views[0].follow(match.fighters[0], "", "#fff"); views[1].follow(match.fighters[1], "", "#fff");
 }
 function draw() {
   updateScores();
@@ -588,13 +644,11 @@ function loop(now) {
 // Let the "Sculpting..." message show before the heavy work starts
 setTimeout(() => {
   effects = new Effects(scene);
-  stage = buildCoachwood(scene);
+  itemShow = new ItemShow(scene);
+  setStage(place);
   setQuality(quality);
   picks.forEach(getFighter); effects.clear();
-  match = new Match(["sage", "phoenix"], { endless: true }); match.idle = true;   // behind the menu
-  match.fighters[0].x = -1.6; match.fighters[1].x = 1.6;
-  views = [cast.sage, cast.phoenix];
-  views[0].follow(match.fighters[0], "", "#fff"); views[1].follow(match.fighters[1], "", "#fff");
+  restBehindMenu();
   for (let i = 0; i < 60; i++) advance();   // let the hair and cape settle
   openMenu("title"); draw();
   $("loading").remove();

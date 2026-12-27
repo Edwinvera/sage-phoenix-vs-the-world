@@ -12,7 +12,7 @@ const DUST = ["#fff6e4", "#efe2c8"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 
-const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS, bark: BARK, howlWave: HOWL };
+const SHOT_SPARKS = { glueBomb: GLITTER, glueTrap: GLITTER, arcaneBolt: MAGIC, burrito: FOOD, cornThrow: CORN, cornLob: CORN, stinkWave: STINK, rainbowBomb: RAINBOW, honeyBlob: HONEY, plantFlower: FLOWERS, soapThrow: SUDS, bark: BARK, howlWave: HOWL, itemSoap: SUDS, itemCorn: CORN };
 
 class Effects {
   constructor(scene) {
@@ -169,6 +169,8 @@ class Effects {
       mesh = new THREE.Mesh(this.burritoShape, this.tortilla); mesh.scale.setScalar(1.35); mesh.castShadow = true;
     } else if (shot.type === "cornThrow" || shot.type === "cornLob") {
       mesh = makeCorn(); mesh.scale.setScalar(shot.type === "cornThrow" ? 1.35 : 1);
+    } else if (shot.type === "itemSoap") { mesh = makeSoap(); mesh.scale.setScalar(1.35);
+    } else if (shot.type === "itemCorn") { mesh = makeKernel();
     } else if (shot.type === "honeyBlob") { mesh = makeHoneyBlob();
     } else if (shot.type === "bark" || shot.type === "howlWave") { mesh = makeSoundWave(facing, SHOT_SPARKS[shot.type], shot.type === "bark" ? 0.5 : 0.36);
     } else if (shot.type === "soapThrow") { mesh = makeSoap();

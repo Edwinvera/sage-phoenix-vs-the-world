@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy or a secret fighter on a floating grassy island: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy or a secret fighter on a floating island, a giant bathtub, a slimy sewer or a secret stage: jab, charge big hits, grab and throw, cast specials, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -39,6 +39,8 @@
   .card-pick[data-who="2"]::after { background: #7de3ff; }
   .card-pick.secret img { visibility: hidden; } .card-pick.secret::before { content: "?"; position: absolute; left: 5px; right: 5px; top: 5px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 8px; background: #3b3357; color: #ffe066; font-size: 3rem; }
   @media (max-width: 520px) { #roster { grid-template-columns: repeat(4, 1fr); gap: 7px; } .slot { flex-direction: column; text-align: center; gap: 4px; } .card-pick { font-size: .8rem; } }
+  #places { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; } .place img, .place.secret::before { aspect-ratio: 16 / 9; background: #cfe3ee; } .place { line-height: 1.15; }
+  @media (max-width: 520px) { #places { grid-template-columns: 1fr 1fr; gap: 7px; } }
   .label { margin: 0 0 -4px; font-weight: bold; }
   #hint { margin: 12px 0 0; padding: 10px 14px; border-radius: 12px; background: #3b3357; color: #ffe066; font-weight: bold; text-align: center; }
   table { width: 100%; margin-top: 18px; border-collapse: collapse; font-size: .95rem; }
@@ -97,6 +99,8 @@
   </div>
   <div id="roster" role="group" aria-label="Choose a fighter"></div>
   <p id="hint" aria-live="polite" hidden></p>
+  <p class="label" style="margin-top:14px">Where</p>
+  <div id="places" role="group" aria-label="Choose a stage"></div>
   <p class="label" style="margin-top:14px">The computer is</p>
   <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
   <div class="row"><button class="go" id="solo">Fight the computer</button><button class="go" id="duo">2 players</button><button class="go" id="practice">Practice</button></div>
@@ -108,8 +112,8 @@
     <tr><td>Shield</td><td>L</td><td>H</td><td>L</td></tr>
     <tr><td>Grab (shield + attack)</td><td>L + J</td><td>H + F</td><td>L + J</td></tr>
   </table>
-  <p id="tip">Hold a direction with attack or special for a different move. Up + special saves you when you fall. After a grab, pick a direction to throw, or attack to tickle.</p>
-  <div class="row"><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
+  <p id="tip">Hold a direction with attack or special for a different move. Up + special saves you when you fall. After a grab, pick a direction to throw, or attack to tickle. Touch soap or corn to pick it up, then attack to use it. Touch a burrito to eat it and heal.</p>
+  <div class="row"><button id="items">Items: On</button><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
 </div></div>
 <script src="lib/three.bundle.js"></script>
 <script src="fight.js"></script>
@@ -126,6 +130,8 @@
 <script src="effects.js"></script>
 <script src="sounds.js"></script>
 <script src="coachwood.js"></script>
+<script src="stages.js"></script>
+<script src="items.js"></script>
 <script src="main.js"></script>
 </body>
 </html>

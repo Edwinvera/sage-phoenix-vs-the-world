@@ -63,13 +63,13 @@ class Brain {
   }
 
   // ----- Staying alive -----
-  inTrouble(me) { return !me.grounded && me.state !== "climb" && Math.abs(me.x) > STAGE.half - 0.2 && !(this.hunting && me.y > 0.5 && me.airJump); }
+  inTrouble(me) { return !me.grounded && me.state !== "climb" && Math.abs(me.x) > me.place.half - 0.2 && !(this.hunting && me.y > 0.5 && me.airJump); }
   comeHome(me) {
     const side = Math.sign(me.x), back = side > 0 ? { left: true } : { right: true };
     if (this.home === null) this.home = { fumble: !this.chance(0.55 + this.level.smart * 0.45), beat: 0 };
     this.home.beat++;
     if (!["free", "helpless"].includes(me.state)) return Object.assign({ up: !!(MOVES[me.move] && MOVES[me.move].portal) }, back);
-    const far = Math.abs(me.x) - STAGE.half, tap = this.home.beat % 8 < 4;
+    const far = Math.abs(me.x) - me.place.half, tap = this.home.beat % 8 < 4;
     if (me.vy < 0 && me.state === "free") {
       if (me.airJump && me.y < (far > 3 ? 2 : -0.8)) return Object.assign({ jump: tap }, back);
       if (me.hoverLeft > 0 && !me.airJump && me.y > -2.2) return Object.assign({ jump: true }, back);
@@ -78,7 +78,7 @@ class Brain {
       if (!me.airJump && far > 4 && MOVES[me.stats.specials.side].dash && !me.onceUsed) return Object.assign({ special: tap }, back);
     }
     // Under the island? Go around, not up into it
-    if (me.y < -1 && Math.abs(me.x) < STAGE.half + 0.5) return side > 0 ? { right: true } : { left: true };
+    if (me.y < -1 && Math.abs(me.x) < me.place.half + 0.5) return side > 0 ? { right: true } : { left: true };
     return back;
   }
   offTheLedge(me) {
@@ -126,9 +126,11 @@ class Brain {
     // Standing in (or about to walk into) a forcefield? Not today
     const field = match.shots.find(s => s.owner !== me.index && s.field && Math.abs(me.y + 0.8 - s.y) < 2 && Math.abs(me.x - s.x) < 1.9);
     if (field && smart) {
-      const out = me.x >= field.x ? 1 : -1, blocked = Math.abs(me.x + out * 1.5) > STAGE.half;
+      const out = me.x >= field.x ? 1 : -1, blocked = Math.abs(me.x + out * 1.5) > me.place.half;
       this.lastWalk = (blocked ? -out : out) > 0 ? { right: true } : { left: true }; return;
     }
+    // The floor is bubbling right here. Move!
+    if (match.slime && !match.slime.up && me.grounded && !me.platform && Math.abs(me.x - match.slime.x) < 1.2 && smart) { this.lastWalk = me.x > match.slime.x === Math.abs(me.x) < me.place.half - 1.5 ? { right: true } : { left: true }; return; }
     if (!me.grounded) return this.airPlan(me, seen, dx, dy, go);
     if (seen.state === "gone" || seen.state === "entry" || seen.safe > 40) {      // can't be hurt: back up to the middle
       if (Math.abs(me.x) > 1.5) this.lastWalk = me.x > 0 ? { left: true } : { right: true };
@@ -142,12 +144,23 @@ class Brain {
     }
     if (trap && smart) return this.do([12, { jump: true, [go]: true }]);
 
+    // Got something to throw?
+    if (me.item && far > 1.8 && far < 8 && Math.abs(dy) < 1.3 && !["gone", "ledge"].includes(seen.state) && this.chance(0.6)) return this.do(...(me.facing !== way ? [[2, { [go]: true }]] : []), [3, { attack: true }], [4, {}]);
+    // Something good on the floor? Finders keepers
+    const prize = !me.item && far > 1.5 && match.items.find(i => Math.abs(i.x - me.x) < 5 && i.y < me.y + 3.2 && !(ITEMS[i.type].heal && me.percent < 25));
+    if (prize && smart) {
+      const to = prize.x > me.x ? "right" : "left", near = Math.abs(prize.x - me.x);
+      if (prize.y > me.y + 1 && prize.resting && near < 2.2) return this.do([18, { jump: true, [to]: near > 0.4 }]);
+      if (prize.y < me.y - 1 && me.platform && near < 1.5) return this.do([10, { down: true }]);
+      this.lastWalk = near > 0.3 ? { [to]: true } : {}; return;
+    }
+
     // They can't move: wind up a big one!
     if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" && !seen.brief ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
 
     // They're off the island. Guard the edge, or go get 'em.
-    if (Math.abs(seen.x) > STAGE.half + 0.3 && !seen.grounded) {
-      const side = Math.sign(seen.x), edge = side * (STAGE.half - 1.1);
+    if (Math.abs(seen.x) > me.place.half + 0.3 && !seen.grounded) {
+      const side = Math.sign(seen.x), edge = side * (me.place.half - 1.1);
       if (seen.state === "ledge") { if (Math.abs(me.x - edge) > 0.5) this.lastWalk = me.x < edge ? { right: true } : { left: true }; else if (this.chance(0.4)) this.do([3, { down: true, attack: true }]); return; }
       if (Math.abs(me.x - edge) < 1.2 && this.chance(this.level.chase)) {
         if (dy > -3.5 && dy < 2.5 && far < 4) { this.hunting = true; return this.do([14, { jump: true, [go]: true }], [3, { [go]: true, down: dy < -1.2, attack: true }], [10, { [go]: true }]); }
@@ -175,7 +188,7 @@ class Brain {
       if (dy < 2.4) return this.do([3, { up: true, attack: true }]);
       return this.do([16, { jump: true }], [3, { up: true, attack: true }]);
     }
-    if (downUse === "zone" && far > 0.8 && far < 3.4 && Math.abs(me.x) < STAGE.half - 2 && this.chance(0.1)) return this.do([3, { down: true, special: true }], [20, { [go]: true }]);
+    if (downUse === "zone" && far > 0.8 && far < 3.4 && Math.abs(me.x) < me.place.half - 2 && this.chance(0.1)) return this.do([3, { down: true, special: true }], [20, { [go]: true }]);
     if (dy < -1.5 && me.platform) return this.do([10, { down: true }]);
     if (dy > 1.8 && far < 4) return this.do([18, { jump: true, [go]: true }]);
 
@@ -205,6 +218,6 @@ class Brain {
 
 if (typeof module !== "undefined") {
   const rules = require("./fight.js");
-  globalThis.STAGE = globalThis.STAGE || rules.STAGE; globalThis.MOVES = globalThis.MOVES || rules.MOVES;
+  globalThis.ITEMS = globalThis.ITEMS || rules.ITEMS; globalThis.MOVES = globalThis.MOVES || rules.MOVES;
   module.exports = { Brain, LEVELS_OF_BRAIN };
 }

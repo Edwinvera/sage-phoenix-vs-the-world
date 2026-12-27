@@ -1,7 +1,7 @@
 // Checks the computer opponent, and that every pair of fighters is a fair match.
 // Run it with:  node world/tests/computer.test.js
 // In a hurry? Run parts at the same time:  node world/tests/computer.test.js 1 3   (that's part 1 of 3)
-const { Match, KINDS } = require("../fight.js");
+const { Match, KINDS, STAGES } = require("../fight.js");
 const { Brain } = require("../brain.js");
 const [part, parts] = process.argv[2] ? [+process.argv[2] - 1, +process.argv[3]] : [0, 1];
 let failed = 0, turn = 0;
@@ -12,8 +12,8 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
 
 {
   let seed = 11 + part; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  const duel = (kindA, a, kindB, b, games) => { const wins = [0, 0, 0]; let frames = 0;
-    for (let g = 0; g < games; g++) { const m = new Match([kindA, kindB]), brains = [new Brain(a, random), new Brain(b, random)];
+  const duel = (kindA, a, kindB, b, games, place = {}) => { const wins = [0, 0, 0]; let frames = 0;
+    for (let g = 0; g < games; g++) { const m = new Match([kindA, kindB], Object.assign({ random }, place)), brains = [new Brain(a, random), new Brain(b, random)];
       for (let i = 0; i < 60 * 300 && m.winner === null; i++) { m.step(m.fighters.map((f, k) => brains[k].think(m, f))); frames++; }
       wins[m.winner === null || m.winner < 0 ? 2 : m.winner]++; }
     wins.time = Math.round(frames / games / 60); return wins; };
@@ -30,7 +30,15 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
     if (share < 0.35 || share > 0.65) { const more = duel(kinds[a], "Medium", kinds[b], "Medium", 120); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
     check("fair match: " + KINDS[kinds[a]].name + " and " + KINDS[kinds[b]].name, share > 0.3 && share < 0.7, w + ", " + w.time + " s");
   }
-  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = fresh(Object.keys(KINDS)[i % 10], "sage"), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
+  // The other stages, with items on: nobody should get a big home advantage
+  for (const stage of Object.keys(STAGES).slice(1)) for (let i = 0; i < 5; i++) {
+    if (!mine()) continue;
+    const a = kinds[i], b = kinds[i + 5], place = { stage, items: true };
+    let w = duel(a, "Medium", b, "Medium", 60, place), share = w[0] / (w[0] + w[1]);
+    if (share < 0.35 || share > 0.65) { const more = duel(a, "Medium", b, "Medium", 120, place); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
+    check(STAGES[stage].name + ": " + KINDS[a].name + " and " + KINDS[b].name, share > 0.27 && share < 0.73, w + ", " + w.time + " s");
+  }
+  const saved = level => { let back = 0; for (let i = 0; i < 40; i++) { const m = new Match([Object.keys(KINDS)[i % 10], "sage"], { endless: true, stage: Object.keys(STAGES)[Math.floor(i / 10)] }), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
   check("the computer can get home", saved("Hard") >= 34 && saved("Easy") >= 16, "Easy " + saved("Easy") + ", Medium " + saved("Medium") + ", Hard " + saved("Hard") + " of 40");
 }
 console.log(failed ? failed + " FAILED" : "All good!");

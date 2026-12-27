@@ -1,5 +1,5 @@
 // Checks the rules with no screen. Run it with:  node world/tests/fight.test.js
-const { Match, STAGE, INPUTS, MOVES, THROWS, SHOTS } = require("../fight.js");
+const { Match, STAGE, STAGES, INPUTS, MOVES, THROWS, SHOTS } = require("../fight.js");
 let failed = 0;
 function check(name, ok, detail = "") { if (!ok) failed++; console.log((ok ? "ok    " : "FAIL  ") + name + (detail !== "" ? "  (" + detail + ")" : "")); }
 // Run a match for some frames. a and b: (frame, fighter) => buttons
@@ -11,7 +11,7 @@ const fresh = (a = "sage", b = "phoenix") => new Match([a, b], { endless: true }
 // Get back to the island if you're off it. Otherwise, null.
 function goHome(i, f) {
   if (f.state === "ledge") return { up: f.time > 10 };
-  if (Math.abs(f.x) < STAGE.half - 0.3 || f.grounded) return null;
+  if (Math.abs(f.x) < f.place.half - 0.3 || f.grounded) return null;
   return { left: f.x > 0, right: f.x < 0, jump: (f.vy < -2 && f.y < 0.5 && i % 10 < 5) || !f.airJump };
 }
 const seen = () => { const list = []; const each = m => m.events.forEach(e => list.push(Object.assign({}, e))); each.list = list; return each; };
@@ -194,6 +194,28 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   play(real, 900, () => ({}), (i, f) => f.state === "gone" ? {} : { right: true }, m => { wins += m.events.filter(e => e.type === "win").length; });
   check("3 falls and the other kid wins, once", real.winner === 0 && wins === 1 && real.fighters[1].lives === 0, real.fighters[1].lives);
 }
+// ----- Stages and items -----
+{
+  const at = (stage, more) => new Match(["sage", "phoenix"], Object.assign({ endless: true, stage }, more));
+  let m = at("bathroom"); const f = m.fighters[0], soap = m.platforms[0]; Object.assign(f, { x: soap.x, y: 2.5, grounded: true, platform: soap }); m.fighters[1].x = 7;
+  let far = 0, off = 0; play(m, 400, undefined, undefined, () => { far = Math.max(far, Math.abs(soap.x + 4)); off = Math.max(off, Math.abs(f.x - soap.x)); if (f.platform !== soap) off = 99; });
+  check("you ride along on a sliding soap", far > 1.4 && off < 0.01, far.toFixed(2) + ", slipped " + off.toFixed(3));
+  m = at("sewer"); const g = m.fighters[0], pipe = m.platforms[1]; Object.assign(g, { x: pipe.x, y: pipe.y, grounded: true, platform: pipe });
+  let gap = 0; play(m, 400, undefined, undefined, () => { gap = Math.max(gap, Math.abs(g.y - pipe.y)); }); check("and up and down on a pipe", gap === 0 && g.platform === pipe, gap);
+  let falls = 0; for (let start = 0; start < 160; start += 8) { m = at("sewer"); m.time = start; m.fighters[1].x = 0; Object.assign(m.fighters[0], { x: 4.2, y: 6, grounded: false }); play(m, 60); if (m.fighters[0].platform !== m.platforms[1]) falls++; } check("nobody falls through a moving pipe", falls === 0, falls);
+  let log = seen(); m = at("sewer"); m.fighters[0].x = -2.6; m.fighters[1].x = 5; play(m, 640, undefined, undefined, log);
+  const bubbling = log.list.findIndex(e => e.type === "bubbling"), hit = log.list.findIndex(e => e.type === "hit"); check("slime bubbles first, then launches you once", bubbling >= 0 && hit > bubbling && m.fighters[0].percent === 8 && m.fighters[1].percent === 0, m.fighters[0].percent);
+  m = at("sewer"); m.fighters[0].x = -2.6; m.fighters[1].x = 5; play(m, 640, () => ({ shield: m.time > 590 })); check("a shield blocks slime", m.fighters[0].percent === 0);
+  for (const stage in STAGES) { m = at(stage); m.fighters[1].x = 0; Object.assign(m.fighters[0], { x: m.stage.half + 0.5, y: -0.4, vy: -1, grounded: false }); play(m, 60, i => ({ up: i > 20 })); check("you can grab the edge: " + m.stage.name, m.fighters[0].grounded && m.fighters[0].y === 0); }
+  const give = (type, gap = 4) => { const m = at("coachwood"); m.fighters[0].x = 0; m.fighters[1].x = gap; m.addItem(type, 0, 0.4); play(m, 12); return m; };
+  m = give("soap"); check("touching soap picks it up", m.fighters[0].item && m.fighters[0].item.type === "soap" && !m.items.length);
+  play(m, 80, i => ({ attack: i === 0 })); check("attack throws it, once", m.fighters[1].percent === 13 && !m.fighters[0].item, m.fighters[1].percent);
+  m = give("corn"); play(m, 200, i => ({ attack: i % 20 === 0 })); check("corn pops 6 times", !m.fighters[0].item && m.fighters[1].percent >= 9, m.fighters[1].percent);
+  m = at("coachwood"); m.fighters[0].percent = 50; m.fighters[0].x = 0; m.addItem("burrito", 0, 0.4); play(m, 12); check("a burrito heals 15%", m.fighters[0].percent === 35 && !m.items.length, m.fighters[0].percent);
+  m = give("soap", 1.1); m.fighters[0].percent = 120; play(m, 60, undefined, i => ({ left: i < 2, attack: i < 40 })); check("a big hit makes you drop it", !m.fighters[0].item && m.items.length === 1, m.items.length);
+  let seed = 3; m = at("coachwood", { items: true, random: () => (seed = seed * 16807 % 2147483647) / 2147483647 }); let most = 0, kinds = {}; play(m, 20000, undefined, undefined, m => { most = Math.max(most, m.items.length); m.items.forEach(i => { kinds[i.type] = 1; }); }); check("items keep dropping, 2 at most", most === 2 && Object.keys(kinds).length === 3, most + ", " + Object.keys(kinds));
+  m = at("coachwood"); play(m, 3000, undefined, undefined, m => { most = m.items.length; }); check("no items when they're off", most === 0);
+}
 // ----- Chaos: thousands of random button mashes -----
 {
   let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -210,7 +232,7 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     return held;
   }; };
   for (let game = 0; game < 200; game++) {
-    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy", "babyBear", "uncleEd", "otis", "daisy"][game % 8] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"]), a = robot(), b = robot(), same = [0, 0];
+    const poop = game > 160 ? ["unclePoop", "poopiest", "pooperton", "redy", "babyBear", "uncleEd", "otis", "daisy"][game % 8] : "phoenix", m = new Match(game % 2 ? ["sage", poop] : [poop, "sage"], { stage: Object.keys(STAGES)[game % 4], items: game % 3 > 0, random }), a = robot(), b = robot(), same = [0, 0];
     for (let i = 0; i < 60 * 240 && m.winner === null; i++) {
       m.step([a(i, m.fighters[0]), b(i, m.fighters[1])]); frames++;
       m.fighters.forEach((f, k) => {

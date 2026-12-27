@@ -61,6 +61,24 @@ Up + special saves you when you fall, but then you can't do anything until you l
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
 
+## The stages
+| Stage | What to watch for |
+|---|---|
+| Coachwood | Nothing moves. A good place to learn |
+| Uncle Poop's Bathroom | You're on planks across a giant bathtub. The two bars of soap slide back and forth |
+| Twisted Sewer | The pipes go up and down. When a grate bubbles, get off it: slime is about to launch you! |
+| Uncle Ed's House (secret) | You're on his dining table during a storm. The chandelier swings. It unlocks along with Uncle Ed |
+
+## Items
+They drop from above, 2 at most. Touch one to pick it up. The **Items** button in the menu turns them off.
+| Item | What it does |
+|---|---|
+| Soap | Attack to throw it. It hits hard and slides along the floor |
+| Corn | Attack to pop kernels at them, 6 per cob |
+| Burrito | You eat it right away and heal 15% |
+
+A big hit makes you drop what you're holding. Up and down attacks still work while you hold something.
+
 ## The files
 | File | What's in it |
 |---|---|
@@ -76,6 +94,8 @@ Up + special saves you when you fall, but then you can't do anything until you l
 | `dogs.js` | What Otis and Daisy look like, their four-legged skeleton, and all their dog poses |
 | `effects.js` | Glitter, glue and magic |
 | `coachwood.js` | The first stage |
+| `stages.js` | The other stages: the bathroom, the sewer and Uncle Ed's house |
+| `items.js` | What soap, corn and burritos look like |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
 | `main.js` | Lights, camera, controls, menu and the game loop |
@@ -90,7 +110,7 @@ Every character and place is made in code. There are no model or image files.
 - [x] Core fight: movement, damage %, knockback, knockouts, and 2 players on one keyboard
 - [x] First real game: all 4 specials each, grabs, and a computer opponent
 - [x] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
-- [ ] Stages and items
+- [x] Stages and items
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
 
@@ -108,4 +128,4 @@ Every character and place is made in code. There are no model or image files.
 | Otis | Big and fast, on four legs | Bark | Charging tackle | Super leap | Big lick | Yes |
 | Daisy | Fastest and light, on four legs | Howl wave | Lick chase | Ear copter | Dig and pop up | Yes |
 
-Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the menu, or tap the title 7 times. He stays unlocked on that computer.
+Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the menu, or tap the title 7 times. He and his house stay unlocked on that computer.

@@ -6,10 +6,18 @@
 // Everything here is matte and low on triangles, to stay fast on older laptops.
 // =====================================================================
 
-const FLOATING_PLATFORMS = STAGE.platforms;   // where they are is a rule, so it's in fight.js
+const FLOATING_PLATFORMS = STAGES.coachwood.platforms;   // where they are is a rule, so it's in fight.js
 
 function seededRandom(seed) {   // the same "random" garden every time
   return () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+}
+
+// Lay a repeating picture over clay, like wrapping paper. scale = how big one copy is
+function layFlat(geometry, scale) {
+  const spots = geometry.attributes.position, uv = new Float32Array(spots.count * 2);
+  for (let i = 0; i < spots.count; i++) { uv[i * 2] = spots.getX(i) / scale; uv[i * 2 + 1] = (spots.getZ(i) - spots.getY(i)) / scale; }
+  geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  return geometry;
 }
 
 // Put many copies of a shape in the scene in one go
@@ -46,7 +54,6 @@ function buildCoachwood(scene) {
   }));
   sky.renderOrder = 1;   // painted last, so we never paint sky that something will cover
   scene.add(sky);
-  scene.fog = new THREE.Fog("#c4e4fb", 26, 330);
 
   // ----- Grass picture: soft two-tone patches with little blades -----
   const grassPicture = drawnTexture(512, 512, c => {
@@ -59,12 +66,6 @@ function buildCoachwood(scene) {
     }
   });
   grassPicture.wrapS = grassPicture.wrapT = THREE.RepeatWrapping;
-  const layPictureFlat = (geometry, scale) => {
-    const spots = geometry.attributes.position, uv = new Float32Array(spots.count * 2);
-    for (let i = 0; i < spots.count; i++) { uv[i * 2] = spots.getX(i) / scale; uv[i * 2 + 1] = (spots.getZ(i) - spots.getY(i)) / scale; }
-    geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-    return geometry;
-  };
   const grass = toyMaterial("#ffffff", { matte: true, map: grassPicture, roughness: 0.85, rim: 0.3, rimColor: "#e8ff9c" });
 
   // ----- The island -----
@@ -75,7 +76,7 @@ function buildCoachwood(scene) {
   }
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++)
     lip.push(ball("x", [s * 7.92, -0.28 - random() * 0.16, -1.8 + i * 0.6], [0.24, 0.27 + random() * 0.14, 0.34], { melt: 0.12 }));
-  const top = new THREE.Mesh(layPictureFlat(sculpt(lip, { detail: 0.13 }), 2.4), grass);
+  const top = new THREE.Mesh(layFlat(sculpt(lip, { detail: 0.13 }), 2.4), grass);
   top.receiveShadow = top.castShadow = true; scene.add(top);
 
   const rock = [box("x", [0, -0.75, 0], [7.7, 0.55, 2.02], 0.3), box("x", [0, -1.7, -0.1], [6.5, 0.75, 1.75], 0.5, { melt: 0.7 }),
@@ -99,7 +100,7 @@ function buildCoachwood(scene) {
   const wood = toyMaterial("#d79a55", { matte: true, roughness: 0.65, rim: 0.35 }), woodDark = toyMaterial("#9c6230", { matte: true, roughness: 0.7 });
   const plankShape = new THREE.RoundedBoxGeometry(0.60, 0.16, 1.7, 4, 0.05);
   const beamShape = new THREE.RoundedBoxGeometry(3.0, 0.13, 0.2, 4, 0.05);
-  const mossShape = layPictureFlat(sculpt([...Array(8)].map((_, i) =>
+  const mossShape = layFlat(sculpt([...Array(8)].map((_, i) =>
     ball("x", [-1.33 + i * 0.38, -0.02 - (i % 3) * 0.03, 0.82], [0.25, 0.09 + (i % 3) * 0.035, 0.09], { melt: 0.06 })), { detail: 0.03 }), 2.4);
   for (const p of FLOATING_PLATFORMS) {
     for (let i = 0; i < 5; i++) {
@@ -211,6 +212,7 @@ function buildCoachwood(scene) {
   });
 
   return {
+    fog: new THREE.Fog("#c4e4fb", 26, 330), light: { sun: ["#fff1d8", 2.7], sky: ["#d6eaff", "#d8bd94", 0.85], back: ["#a9d4ff", 1.1] },
     update(dt, time) {
       for (const cloud of clouds) { cloud.position.x += dt * 0.6; const edge = -cloud.position.z * 0.9 + 12; if (cloud.position.x > edge) cloud.position.x = -edge; }
       for (const { bird, right, left, offset } of birds) {
