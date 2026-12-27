@@ -146,7 +146,7 @@ const LOOKS = {
   bumblebee: { build: buildBumblebee, color: "#ffc21a", swoosh: "#8fe3ff", sparks: BUBBLES },
   cleanQueen: { build: buildCleanQueen, color: "#19c3b2", swoosh: "#b8fff4", sparks: SPARKLE },
   blocky: { build: buildBlocky, color: "#2f7bff", swoosh: "#9cc4ff", sparks: BLOCKS },
-  gingy: { build: buildGingy, color: "#c98544", swoosh: "#ffb3d1", sparks: CANDY },
+  gingy: { build: buildGingy, color: "#dd8f70", swoosh: "#ffb3d1", sparks: CANDY },
   butt: { build: buildButt, color: "#ff8fa3", swoosh: "#c4e86b", sparks: STINK }
 };
 const READY = ["#ffe066", "#ff4fa3", "#7df9ff"];

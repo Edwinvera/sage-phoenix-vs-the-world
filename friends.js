@@ -1,7 +1,7 @@
 // =====================================================================
 // friends.js: CLEAN QUEEN AND GINGY
 //   Part 1. Clean Queen: she keeps Uncle Ed from turning into Uncle Poop
-//   Part 2. Gingy: the gingerbread girl from school
+//   Part 2. Gingy: the gingerbread girl from school, built from the real paper one
 // =====================================================================
 
 // ----- Part 1. Clean Queen -----
@@ -74,52 +74,60 @@ function buildCleanQueen() {
 }
 
 // ----- Part 2. Gingy -----
-const COOKIE = ["#c98544", "#fff6ea", "#ff6fa8", "#5fd08a"], CANDY = ["#ff4f7a", "#4fc3f7", "#7ddc5a", "#ffd21f"];
+const COOKIE = ["#dd8f70", "#fff3e6", "#d9283c", "#2b201e"], CANDY = ["#ff4f7a", "#4fc3f7", "#7ddc5a", "#ffd21f"];
 const GINGY_POSES = Object.assign({}, SAGE_POSES, {
   gumdrop: { keys: [[8, pullBack], [13, reachR(1.12, 0.50, 0.2)], [21, null]] },
   cantCatchMe: { keys: [[8, POSES.squat], [40, null], [50, POSES.squat]], gallop: [9, 40] },
   candyCaneVault: { keys: [[7, makePose({ hips: [0, -0.2, 0], chestTurn: [0.3, 0, 0], handL: [0.08, 0.95, 0.42], handR: [-0.08, 0.80, 0.42] })], [11, makePose({ hips: [0, 0.06, 0], hipsTurn: [0.2, 0, 0], handL: [0.08, 0.66, 0.30], handR: [-0.08, 0.60, 0.26], footL: [0.12, 0.44, -0.36], footR: [-0.12, 0.40, -0.44], toeL: 1, toeR: 1 })], [26, null]] },
   cookieCrumble: { keys: [[5, makePose({ hips: [0, -0.22, 0], chestTurn: [0.25, 0, 0], headTurn: [0.2, 0, 0], handL: [0.12, 1.20, 0.30], handR: [-0.12, 1.20, 0.30] })], [26, null]] }
 });
-function gingyIdle(time) {
-  const beat = Math.sin(time * 4), sway = Math.sin(time * 2);
-  return makePose({ hips: [sway * 0.03, -0.03 + beat * 0.012, 0], hipsTurn: [0, -0.10, sway * 0.05], chestTurn: [0.02, 0, -sway * 0.06], headTurn: [0, 0.12, sway * 0.10], handL: [0.40, 0.92 + beat * 0.03, 0.06], handR: [-0.40, 0.92 - beat * 0.03, 0.06], footL: [0.14, 0.115, 0.04], footR: [-0.14, 0.115, -0.02] });
+function gingyIdle(time) {                               // one arm down, the other waving hi
+  const beat = Math.sin(time * 4), sway = Math.sin(time * 2), wave = Math.sin(time * 6) * 0.05;
+  return makePose({ hips: [sway * 0.02, -0.02 + beat * 0.010, 0], hipsTurn: [0, -0.05, sway * 0.03], chestTurn: [0, 0, -sway * 0.04], headTurn: [0, 0.05, -0.05 + sway * 0.05], handL: [0.50 + wave * 0.6, 1.20 + wave, 0.05], handR: [-0.46, 0.84 - beat * 0.02, 0.05], footL: [0.235, 0.115, 0.03], footR: [-0.235, 0.115, 0] });
 }
 function makeCandyCane(size = 1) {
   const curve = new THREE.CatmullRomCurve3([[0, 0, 0], [0, 0.5, 0], [0, 1.0, 0], [0, 1.17, 0.06], [0, 1.22, 0.18], [0, 1.15, 0.30], [0, 1.02, 0.33]].map(p => V(...p))), stripes = drawnTexture(128, 32, c => { c.fillStyle = "#ffffff"; c.fillRect(0, 0, 128, 32); c.fillStyle = "#ff3355"; for (let i = -1; i < 5; i++) { c.beginPath(); c.moveTo(i * 32, 0); c.lineTo(i * 32 + 16, 0); c.lineTo(i * 32 + 48, 32); c.lineTo(i * 32 + 32, 32); c.fill(); } });
   stripes.wrapS = stripes.wrapT = THREE.RepeatWrapping; stripes.repeat.set(3, 1); const cane = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.055, 10), toyMaterial("#ffffff", { map: stripes, roughness: 0.15, rim: 0.7 })); cane.castShadow = true; cane.scale.setScalar(size); return cane;
 }
 // A cookie-cutter person. Also used for the cookie army, with fewer triangles
+// Same bones as the kids, but with her legs planted wide apart
+const GINGY_JOINTS = Object.assign({}, KID_JOINTS, Object.fromEntries(SIDES.flatMap(([side, s]) => [["leg", 0.125, 0.64, 0, "hips"], ["shin", 0.175, 0.385, 0.012, "leg" + side], ["foot", 0.215, 0.115, 0, "shin" + side]].map(([name, x, y, z, parent]) => [name + side, { at: [s * x, y, z], parent }]))));
 let cookieParts = null;
 function cookieShapes() {
   if (cookieParts) return cookieParts;
-  const J = KID_JOINTS, dough = [ball("head", [0, 1.49, 0], [0.355, 0.335, 0.17]), ball("hips", [0, 0.70, 0], [0.195, 0.16, 0.125]), ball("chest", [0, 0.95, 0], [0.20, 0.20, 0.125], { melt: 0.08 }), limb("chest", [0, 1.05, 0], [0, 1.25, 0], 0.10, 0.10, { melt: 0.05 })];
-  for (const [side, s] of SIDES) { const at = name => J[name + side].at, hand = at("hand"), foot = at("foot"); dough.push(limb("arm" + side, at("arm"), at("fore"), 0.095, 0.085, { melt: 0.05 }), limb("fore" + side, at("fore"), hand, 0.085, 0.085, { melt: 0.04 }), ball("hand" + side, [hand[0] + s * 0.035, hand[1] - 0.035, 0], [0.115, 0.115, 0.095], { melt: 0.04 }), limb("leg" + side, at("leg"), at("shin"), 0.11, 0.095, { melt: 0.05 }), limb("shin" + side, at("shin"), foot, 0.095, 0.090, { melt: 0.04 }), ball("foot" + side, [foot[0] + s * 0.02, 0.10, 0.045], [0.115, 0.10, 0.145], { melt: 0.04 })); }
+  const J = GINGY_JOINTS, dough = [ball("head", [0, 1.60, 0], [0.375, 0.375, 0.165]), ball("head", [0, 1.42, 0], [0.315, 0.27, 0.155], { melt: 0.12 }),      // a big egg of a head, widest at the top
+    ball("hips", [0, 0.725, 0], [0.225, 0.155, 0.125]), ball("chest", [0, 0.95, 0], [0.235, 0.22, 0.13], { melt: 0.08 }), limb("chest", [0, 1.02, 0], [0, 1.22, 0], 0.145, 0.15, { melt: 0.08 })];
+  for (const [side, s] of SIDES) { const at = name => J[name + side].at, hand = at("hand"), foot = at("foot"); dough.push(limb("arm" + side, at("arm"), at("fore"), 0.115, 0.115, { melt: 0.06 }), limb("fore" + side, at("fore"), hand, 0.115, 0.122, { melt: 0.04 }), ball("hand" + side, [hand[0] + s * 0.02, hand[1] - 0.02, 0], [0.135, 0.135, 0.105], { melt: 0.04 }), limb("leg" + side, at("leg"), at("shin"), 0.115, 0.108, { melt: 0.03 }), limb("shin" + side, at("shin"), foot, 0.108, 0.108, { melt: 0.02 }), ball("foot" + side, [foot[0] + s * 0.02, 0.105, 0.03], [0.125, 0.105, 0.145], { melt: 0.02 })); }
   return cookieParts = { dough, plain: sculpt(dough, { detail: 0.05 }) };
 }
 function buildGingy() {
-  const J = KID_JOINTS, puppet = new Puppet(J), { dough } = cookieShapes(), brown = new THREE.Color(COOKIE[0]), toast = new THREE.Color("#a5622c"), mix = new THREE.Color();
-  const cookie = toyMaterial("#ffffff", { vertexColors: true, roughness: 0.72, rim: 0.6, rimColor: "#ffd9a0" }), icing = toyMaterial(COOKIE[1], { roughness: 0.25, rim: 0.7 }), pink = toyMaterial(COOKIE[2], { roughness: 0.25, rim: 0.8, rimColor: "#ffd6e8" });
-  puppet.addSkin(dough, cookie, { detail: 0.019, wobble: (x, y, z) => Math.sin(x * 61) * Math.sin(y * 57) * Math.sin(z * 59) * 0.0035, color: (x, y, z) => mix.copy(brown).lerp(toast, limit(0.18 + Math.sin(x * 23 + y * 17) * Math.sin(y * 29 - z * 31) * 0.35, 0, 0.6)) });
-  // Squiggles of icing around her wrists, ankles and neck
-  const trim = []; for (const [side, s] of SIDES) { const fore = J["fore" + side].at, hand = J["hand" + side].at, d = 0.7071; for (let i = 0; i < 9; i++) { const a0 = i / 9 * Math.PI * 2, a1 = (i + 1) / 9 * Math.PI * 2, wrist = (a, k) => { const t = 0.72 + (k % 2 ? 0.16 : -0.16), r = 0.088; return [fore[0] + (hand[0] - fore[0]) * t + s * Math.cos(a) * r * d, fore[1] + (hand[1] - fore[1]) * t + Math.cos(a) * r * d, Math.sin(a) * r]; }, ankle = (a, k) => [J["foot" + side].at[0] + Math.cos(a) * 0.094, 0.225 + (k % 2 ? 0.025 : -0.025), Math.sin(a) * 0.094]; trim.push(limb("fore" + side, wrist(a0, i), wrist(a1, i + 1), 0.015, 0.015, { melt: 0.005 }), limb("shin" + side, ankle(a0, i), ankle(a1, i + 1), 0.015, 0.015, { melt: 0.005 })); } }
-  puppet.addSkin(trim, icing, { detail: 0.0125 });
-  // A pink icing skirt, gumdrop buttons, and a bow
-  puppet.addSkin([tube("hips", [0, 0.80, 0], [0, 0.60, 0], 0.175, 0.255, { squash: 0.72 }), box("hips", [0, 0.535, 0], [0.4, 0.06, 0.4], 0.01, { cut: true, melt: 0.01 })], pink, { detail: 0.019, wobble: (x, y, z) => Math.sin(Math.atan2(x, z) * 14) * 0.012 * limit((0.80 - y) * 5, 0, 1), pad: 0.02 });
-  [0.90, 1.03].forEach((y, i) => { const drop = new THREE.Mesh(new THREE.SphereGeometry(0.042, 14, 10).scale(1, 1, 0.8), toyMaterial(CANDY[i ? 2 : 0], { roughness: 0.12, rim: 0.9 })); drop.position.set(0, y - J.chest.at[1], 0.128); puppet.bones.chest.add(drop); });
-  puppet.addStiff(sculpt([...SIDES.map(([, s]) => ball("head", [0.17 + s * 0.115, 1.815, 0.03], [0.105, 0.075, 0.055], { tilt: [0, 0, s * 0.35 - 0.35] })), ball("head", [0.17, 1.80, 0.045], 0.048, { melt: 0.015 })], { detail: 0.0165 }), pink, "head");
-  // She goes to school, so: backpack
-  const bag = toyMaterial("#5b7cff", { roughness: 0.5, rim: 0.6 }), pocket = toyMaterial("#ffd21f", { roughness: 0.45 }), pack = new THREE.Mesh(roundBox(0.32, 0.36, 0.16, 0.07), bag), flap = new THREE.Mesh(roundBox(0.22, 0.14, 0.05, 0.02), pocket); pack.position.set(0, 0.10, -0.20); flap.position.set(0, 0.03, -0.285); pack.castShadow = true; puppet.bones.chest.add(pack, flap);
-  puppet.addSkin(SIDES.flatMap(([, s]) => [limb("chest", [s * 0.12, 1.11, -0.09], [s * 0.125, 1.10, 0.075], 0.022, 0.022), limb("chest", [s * 0.125, 1.10, 0.075], [s * 0.15, 0.88, 0.095], 0.022, 0.022, { melt: 0.01 })]), bag, { detail: 0.0145 });
-  const face = new DrawnFace(puppet, dough.slice(0, 1), { x: [-0.30, 0.30], y: [1.22, 1.77] }, (c, mood, shut) => { const white = "#fffaf0", ink = "#3a1d0d", ouch = mood === "ouch", shout = mood === "shout";
-    c.strokeStyle = white; c.lineWidth = 30; c.beginPath(); for (let i = 0; i <= 40; i++) { const t = i / 40, x = 150 + t * 532, y = 118 + Math.sin(t * Math.PI) * -62 + (i % 4 < 2 ? 14 : -14); c[i ? "lineTo" : "moveTo"](x, y); } c.stroke();
-    for (const s of [-1, 1]) { const x = 416 + s * 140, y = 330; c.fillStyle = "rgba(255,95,130,.65)"; c.beginPath(); c.arc(416 + s * 240, 470, 48, 0, 7); c.fill();
-      if (ouch) { c.strokeStyle = ink; c.lineWidth = 26; c.beginPath(); c.moveTo(x + s * 50, y - 52); c.lineTo(x - s * 44, y); c.lineTo(x + s * 50, y + 52); c.stroke(); } else if (shut) { c.strokeStyle = ink; c.lineWidth = 22; c.beginPath(); c.arc(x, y - 10, 48, 0.3, Math.PI - 0.3); c.stroke(); }
-      else { c.fillStyle = white; c.beginPath(); c.ellipse(x, y, 74, 92, 0, 0, 7); c.fill(); c.fillStyle = ink; c.beginPath(); c.ellipse(x, y + 4, 54, 72, 0, 0, 7); c.fill(); c.fillStyle = "#fff"; c.beginPath(); c.ellipse(x - 16, y - 24, 18, 22, 0, 0, 7); c.fill(); c.strokeStyle = ink; c.lineWidth = 14; for (const k of [0, 1]) { c.beginPath(); c.moveTo(x + s * (62 + k * 6), y - 40 + k * 30); c.lineTo(x + s * (94 + k * 6), y - 62 + k * 30); c.stroke(); } }
-      if (shout) { c.strokeStyle = white; c.lineWidth = 20; c.beginPath(); c.moveTo(x - s * 60, y - 100); c.lineTo(x + s * 60, y - 132); c.stroke(); } }
-    c.strokeStyle = white; c.lineWidth = 26; if (shout || ouch) { c.fillStyle = "#6b2016"; c.beginPath(); c.ellipse(416, 560, 76, ouch ? 52 : 74, 0, 0, 7); c.fill(); c.stroke(); } else { c.beginPath(); c.arc(416, 450, 130, 0.45, Math.PI - 0.45); c.stroke(); } });
+  const J = GINGY_JOINTS, puppet = new Puppet(J), { dough } = cookieShapes(), brown = new THREE.Color(COOKIE[0]), toast = new THREE.Color("#c97657"), mix = new THREE.Color(), [, white, red, ink] = COOKIE;
+  const cookie = toyMaterial("#ffffff", { vertexColors: true, roughness: 0.75, rim: 0.5, rimColor: "#ffd9c4" }), icing = toyMaterial(white, { roughness: 0.25, rim: 0.7 }), cherry = toyMaterial(red, { roughness: 0.22, rim: 0.9, rimColor: "#ffb3b3" });
+  // The black marker line around her: a slightly bigger, inside-out copy that only shows at the edges
+  const marker = new THREE.MeshBasicMaterial({ color: ink, side: THREE.BackSide }), outline = (parts, fat, detail) => { const line = puppet.addSkin(parts, marker, { detail, wobble: () => -fat, pad: fat * 2 }); line.castShadow = line.receiveShadow = false; };
+  puppet.addSkin(dough, cookie, { detail: 0.019, wobble: (x, y, z) => Math.sin(x * 61) * Math.sin(y * 57) * Math.sin(z * 59) * 0.0025, color: (x, y, z) => mix.copy(brown).lerp(toast, limit(0.15 + Math.sin(x * 23 + y * 17) * Math.sin(y * 29 - z * 31) * 0.3, 0, 0.5)) });
+  outline(dough, 0.016, 0.026);
+  // Wavy icing around her wrists and ankles
+  const trim = []; for (const [side, s] of SIDES) { const fore = J["fore" + side].at, hand = J["hand" + side].at, d = 0.7071; for (let i = 0; i < 12; i++) { const a0 = i / 12 * Math.PI * 2, a1 = (i + 1) / 12 * Math.PI * 2, wave = a => Math.sin(a * 4) * 0.022, wrist = a => { const r = 0.112, along = 0.60 * 0.198 + wave(a); return [fore[0] + s * along * d + s * Math.cos(a) * r * d, fore[1] - along * d + Math.cos(a) * r * d, Math.sin(a) * r]; }, ankle = a => [J["foot" + side].at[0] - s * 0.022 + Math.cos(a) * 0.105, 0.265 + wave(a), Math.sin(a) * 0.105 + 0.004]; trim.push(limb("fore" + side, wrist(a0), wrist(a1), 0.024, 0.024, { melt: 0.006 }), limb("shin" + side, ankle(a0), ankle(a1), 0.024, 0.024, { melt: 0.006 })); } }
+  puppet.addSkin(trim, icing, { detail: 0.0145 }); outline(trim, 0.011, 0.018);
+  // Two big red buttons
+  const button = new THREE.SphereGeometry(1, 18, 12); for (const y of [0.83, 1.02]) for (const [r, z, paint] of [[0.050, 0.03, cherry], [0.064, 0.012, new THREE.MeshBasicMaterial({ color: ink })]]) { const drop = new THREE.Mesh(button, paint); drop.scale.set(r, r * 1.12, z); drop.position.set(0, y - J.chest.at[1], (paint === cherry ? 0.137 : 0.130) + (y > 1 ? 0.018 : 0)); puppet.bones.chest.add(drop); }
+  // A tiny Santa hat, tipped to one side, with a curl on the end
+  const hat = new THREE.Group(), part = (geometry, paint, at, fat = 0.013) => { const mesh = new THREE.Mesh(geometry, paint), line = new THREE.Mesh(geometry, marker); mesh.position.set(...at); line.position.copy(mesh.position); geometry.computeBoundingSphere(); line.scale.setScalar(1 + fat / geometry.boundingSphere.radius); mesh.castShadow = true; hat.add(mesh, line); };
+  part(sculpt([limb("x", [0, 0.06, 0], [0.012, 0.11, 0], 0.080, 0.058), limb("x", [0.012, 0.11, 0], [0.055, 0.185, 0], 0.060, 0.026, { melt: 0.03 })], { detail: 0.014 }), cherry, [-0.01, 0.02, 0]);
+  part(new THREE.SphereGeometry(1, 24, 14).scale(0.150, 0.042, 0.115), icing, [0.02, 0, 0]); part(new THREE.TorusGeometry(0.030, 0.016, 10, 20), icing, [0.085, 0.195, 0.005], 0.010);
+  hat.position.set(-0.05, 1.835 - J.head.at[1], 0.115); hat.rotation.set(0.12, 0, 0.26); puppet.bones.head.add(hat);
+  // Face: black dot eyes, a little smile, squiggly red cheeks, and a line of blush over her nose
+  const face = new DrawnFace(puppet, dough.slice(0, 2), { x: [-0.30, 0.30], y: [1.22, 1.77] }, (c, mood, shut) => { const ouch = mood === "ouch", shout = mood === "shout";
+    c.fillStyle = "rgba(226, 52, 52, .55)"; c.fillRect(270, 474, 292, 20);
+    for (const s of [-1, 1]) { const x = 416 + s * 128, y = 392;
+      if (ouch) { c.strokeStyle = ink; c.lineWidth = 28; c.beginPath(); c.moveTo(x + s * 46, y - 50); c.lineTo(x - s * 42, y); c.lineTo(x + s * 46, y + 50); c.stroke(); } else if (shut) { c.strokeStyle = ink; c.lineWidth = 24; c.beginPath(); c.arc(x, y - 14, 46, 0.3, Math.PI - 0.3); c.stroke(); }
+      else { c.fillStyle = ink; c.beginPath(); c.ellipse(x, y, 58, 74, 0, 0, 7); c.fill(); c.fillStyle = "rgba(255,255,255,.9)"; c.beginPath(); c.ellipse(x - 17, y - 28, 13, 16, 0, 0, 7); c.fill(); }
+      if (shout) { c.strokeStyle = ink; c.lineWidth = 20; c.beginPath(); c.moveTo(x - s * 52, y - 84); c.lineTo(x + s * 56, y - 124); c.stroke(); }
+      const squiggle = () => { c.beginPath(); c.moveTo(416 + s * 142, 566); c.bezierCurveTo(416 + s * 190, 500, 416 + s * 220, 590, 416 + s * 286, 536); c.stroke(); }; c.strokeStyle = ink; c.lineWidth = 58; squiggle(); c.strokeStyle = "#ef4a45"; c.lineWidth = 32; squiggle(); }
+    c.strokeStyle = ink; c.lineWidth = 18; if (shout || ouch) { c.fillStyle = "#8c1f28"; c.beginPath(); c.ellipse(416, 566, 56, ouch ? 38 : 54, 0, 0, 7); c.fill(); c.stroke(); } else { c.beginPath(); c.arc(416, 526, 52, 0.12, Math.PI - 0.12); c.stroke(); } });
   const cane = makeCandyCane(); cane.visible = false; puppet.root.add(cane); const candy = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 12), toyMaterial(CANDY[0], { roughness: 0.12, rim: 0.9 })); candy.position.set(-0.08, -0.08, 0.05); puppet.bones.handR.add(candy);
-  return { puppet, face, idle: gingyIdle, run: step => runPose(step, "sage"), faceYou: 0.62, poses: GINGY_POSES, top: 1.98, portrait: [1.42, 1.32, 4.1],
+  return { puppet, face, idle: gingyIdle, run: step => runPose(step, "sage"), faceYou: 0.5, poses: GINGY_POSES, top: 2.06, portrait: [1.42, 1.34, 4.5],
     update(dt, power, rule) {
       if (!rule) return; const move = rule.state === "attack" ? rule.move : "", t = rule.moveTime; candy.visible = move === "gumdrop" && t < 13;
       cane.visible = move === "candyCaneVault" && t < 26; if (cane.visible) { cane.position.set(0, t < 9 ? -0.05 : -0.35, 0.30); cane.scale.setScalar(1.05); }
