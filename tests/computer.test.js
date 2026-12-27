@@ -1,6 +1,6 @@
 // Checks the computer opponent, and that every pair of fighters is a fair match.
-// Run it with:  node world/tests/computer.test.js
-// In a hurry? Run parts at the same time:  node world/tests/computer.test.js 1 4   (that's part 1 of 4)
+// Run it with:  node tests/computer.test.js
+// In a hurry? Run parts at the same time:  node tests/computer.test.js 1 4   (that's part 1 of 4)
 const { Match, KINDS, STAGES } = require("../fight.js");
 const { Brain } = require("../brain.js");
 const [part, parts] = process.argv[2] ? [+process.argv[2] - 1, +process.argv[3]] : [0, 1];

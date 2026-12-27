@@ -1,5 +1,5 @@
 // Takes the pictures for the cards on the showdown screen and saves them in pictures/.
-// Changed how someone looks? Run:  node world/tests/pictures.js [names...]
+// Changed how someone looks? Run:  node tests/pictures.js [names...]
 // It needs Playwright, a robot web browser:  npm install playwright
 const { chromium } = require("playwright"), fs = require("fs"), path = require("path"), here = path.join(__dirname, "..");
 (async () => {

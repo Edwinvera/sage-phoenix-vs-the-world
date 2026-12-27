@@ -1,7 +1,7 @@
 // =====================================================================
 // redy.js: WHAT REDY LOOKS LIKE
 // A round red squishy with little ears and a soft pale belly, from
-// drawRedyBody in ../graphics.js. The little hands and feet are new: a
+// drawRedyBody in the original game's graphics.js. The little hands and feet are new: a
 // fighter needs something to grab with. They're rubber, so they stretch!
 // =====================================================================
 

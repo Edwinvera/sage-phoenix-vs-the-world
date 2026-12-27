@@ -1,6 +1,6 @@
 // =====================================================================
 // effects.js: GLITTER, GLUE AND MAGIC
-// Bits that fly, glow and splat. Colors match ../index.html.
+// Bits that fly, glow and splat. Colors match the original game (Sage & Phoenix vs. Uncle Poop).
 // =====================================================================
 
 const GLITTER = ["#ff4fa3", "#ffe066", "#7df9ff", "#c77dff", "#ffffff"];

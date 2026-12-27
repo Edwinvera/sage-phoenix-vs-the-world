@@ -1,7 +1,7 @@
 // =====================================================================
 // dogs.js: OTIS AND DAISY
 // The only fighters on four legs, so they get their own skeleton and poses.
-// Colors come from OTIS_PALETTE and DAISY_PALETTE in ../graphics.js.
+// Colors come from OTIS_PALETTE and DAISY_PALETTE in the original game's graphics.js.
 //   Part 1. A skeleton with four paws on the floor
 //   Part 2. Poses: how a dog runs, sits, bites and digs
 //   Part 3. Faces: eyes, jaw and tongue, all in 3D (you mostly see them from the side)

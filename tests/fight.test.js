@@ -1,4 +1,4 @@
-// Checks the rules with no screen. Run it with:  node world/tests/fight.test.js
+// Checks the rules with no screen. Run it with:  node tests/fight.test.js
 const { Match, STAGE, STAGES, INPUTS, MOVES, THROWS, SHOTS, KINDS, SMASHES, METER_FULL } = require("../fight.js");
 let failed = 0;
 function check(name, ok, detail = "") { if (!ok) failed++; console.log((ok ? "ok    " : "FAIL  ") + name + (detail !== "" ? "  (" + detail + ")" : "")); }

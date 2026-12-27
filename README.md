@@ -164,8 +164,8 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
 | `moves.js` | The move list: what every move is called, what it does, and the little demos |
 | `pictures/` | Pictures for the cards. `tests/pictures.js` takes them again if you change how someone looks |
-| `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node world/tests/fight.test.js` |
-| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` (add `1 4` for part 1 of 4, to run parts at the same time) |
+| `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node tests/fight.test.js` |
+| `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node tests/computer.test.js` (add `1 4` for part 1 of 4, to run parts at the same time) |
 | `lib/three.bundle.js` | Three.js 0.180.0, the 3D library (MIT license, in `lib/`) |
 
 Every character and place is made in code. The only image files are the photos on the menu cards, and the game took those itself.

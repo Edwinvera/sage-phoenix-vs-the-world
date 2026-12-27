@@ -2,7 +2,7 @@
 // ed.js: WHAT UNCLE ED LOOKS LIKE
 // The man under all that poop: dark wavy hair, big eyebrows, a scruffy
 // beard and a dark jacket. His eyes glow red when he's up to no good.
-// Colors come from UNCLE_ED_PALETTE in ../graphics.js.
+// Colors come from UNCLE_ED_PALETTE in the original game's graphics.js.
 // =====================================================================
 
 // A grown-up: longer legs and arms than the kids, and a smaller head

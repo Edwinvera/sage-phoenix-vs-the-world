@@ -2,7 +2,7 @@
 // poops.js: WHAT THE POOP BROTHERS LOOK LIKE
 // A soft-serve swirl with noodle arms and stubby feet. Uncle Poop, Poopiest
 // and Pooperton share this body, with their own sizes, colors, faces and hats.
-// Colors come from the pixel art in ../graphics.js.
+// Colors come from the pixel art in the original game's graphics.js.
 // =====================================================================
 
 // Same bone names as the kids, so the same puppet code works. Different places!

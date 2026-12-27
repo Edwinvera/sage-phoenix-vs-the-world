@@ -1,7 +1,7 @@
 // =====================================================================
 // bear.js: WHAT BABY BEAR LOOKS LIKE
 // Tiny, brown and round-eared, with a pale tummy. Plus the honey, the bees
-// and the flowers. Colors come from BABY_BEAR in ../graphics.js.
+// and the flowers. Colors come from BABY_BEAR in the original game's graphics.js.
 // =====================================================================
 
 const BEAR_JOINTS = {

@@ -1,6 +1,6 @@
 // =====================================================================
 // kids.js: WHAT SAGE AND PHOENIX LOOK LIKE
-// Their colors come from the pixel art in ../graphics.js (except Phoenix's
+// Their colors come from the pixel art in the original game's graphics.js (except Phoenix's
 // skin, which matches Sage's here).
 //   Part 1. The body they share: head, arms, hands, shoes
 //   Part 2. Faces, drawn as pictures so they can blink and yell
