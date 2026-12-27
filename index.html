@@ -73,8 +73,15 @@
   .meter { position: relative; height: 10px; margin: 5px 0 2px; border-radius: 99px; background: rgba(255, 255, 255, .2); } .meter i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ff4fa3, #ffe066); transform: scaleX(0); transform-origin: 0 50%; transition: transform .2s; }
   .meter b { display: none; } .full .meter { height: 24px; } .full .meter b { display: grid; place-items: center; position: absolute; inset: 0; color: #1d2440; font-size: .85rem; white-space: nowrap; } .full { animation: glow .5s infinite alternate; } .full .meter i { background: #ffe066; }
   @keyframes glow { to { box-shadow: 0 0 26px 6px #ffe066; } }
-  #smash-name { position: fixed; left: -5%; right: -5%; top: 15%; display: none; padding: .25em 0; rotate: -4deg; background: var(--color); border: solid #1d2440; border-width: 7px 0; text-align: center; pointer-events: none; } #smash-name.go-by { display: block; animation: slide-by .3s ease-out; }
-  #smash-name b { font-size: clamp(2rem, 7.4vw, 6rem); line-height: 1; font-style: italic; color: #fff; -webkit-text-stroke: .12em #1d2440; paint-order: stroke fill; } @keyframes slide-by { 0% { transform: translateX(-100%); } }
+  /* A Final Smash's name slams in letter by letter, like a hyper combo in an old arcade fighter */
+  #smash-name { position: fixed; left: 0; right: 0; bottom: max(3%, 14px); display: none; justify-items: center; overflow: visible; pointer-events: none; rotate: -4deg; z-index: 6; } #smash-name.go-by { display: grid; animation: smash-leave var(--time) both; } .learning #smash-name { bottom: 51%; }
+  #smash-name::before { content: ""; position: absolute; inset: 8% -8%; z-index: -1; border: solid #1d2440; border-width: 6px 0; background: repeating-linear-gradient(100deg, transparent 0 34px, rgba(255, 255, 255, .55) 34px 40px, transparent 40px 90px, rgba(255, 255, 255, .3) 90px 104px, transparent 104px 150px) 0 0 / 152px 100%, var(--color); animation: smash-band .22s ease-out, smash-lines .16s linear infinite; }
+  #smash-name small { grid-area: 1 / 1; padding: .2em 1em; background: #1d2440; color: #ffe066; font-size: clamp(.9rem, 1.9vw, 1.5rem); font-weight: bold; letter-spacing: .28em; text-transform: uppercase; transform: skewX(-12deg); }
+  #smash-name b { grid-area: 2 / 1; max-width: 96vw; padding: .06em .2em .1em; font: italic 900 min(9rem, var(--tall), calc(122vw / var(--letters)))/1 Impact, "Arial Black", "Trebuchet MS", sans-serif; text-transform: uppercase; text-align: center; text-wrap: balance; } .learning #smash-name small { font-size: .85rem; } .learning #smash-name b { font-size: min(5rem, var(--tall) * .45, calc(110vw / var(--letters))); }
+  #smash-name span { display: inline-block; white-space: nowrap; } #smash-name i { display: inline-block; padding: 0 .07em 0 .02em; margin-right: -.03em; animation: smash-letter .26s cubic-bezier(.2, .9, .3, 1.25) both; animation-delay: calc(var(--i) * var(--beat)); }
+  #smash-name .edge { color: #1d2440; -webkit-text-stroke: .2em #1d2440; text-shadow: .07em .09em 0 #1d2440; } #smash-name .fill i { color: transparent; background: linear-gradient(#fff 12%, #ffe95c 42%, #ff9d1e 52%, #ff3d2e 88%); -webkit-background-clip: text; background-clip: text; }
+  .smashing #scores, .smashing #now { opacity: 0; } #scores, #now { transition: opacity .15s; }
+  @keyframes smash-letter { 0% { transform: translate(35vw, -12vh) scale(4.5); opacity: 0; } 60% { transform: scale(.9); opacity: 1; } } @keyframes smash-band { 0% { transform: scaleX(0); } } @keyframes smash-lines { to { background-position: -152px 0, 0 0; } } @keyframes smash-leave { 0%, 86% { transform: none; opacity: 1; } 100% { transform: translateX(-60vw) skewX(24deg); opacity: 0; } }
   #big { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; opacity: 0; font-size: clamp(4rem, 16vw, 10rem); font-weight: bold; color: #ffe066; -webkit-text-stroke: .05em #1d2440; paint-order: stroke fill; }
   #big.pop { opacity: 1; animation: pop .3s; }
   @keyframes pop { 0% { transform: scale(2); opacity: 0; } }
@@ -93,7 +100,7 @@
     .card { min-width: 104px; padding: 4px 10px; } .percent { font-size: 1.6rem; }
     #duo { display: none; } .keys { display: none; }
   }
-  @media (prefers-reduced-motion: reduce) { .percent.bump, #big.pop, .full, #smash-name.go-by { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .percent.bump, #big.pop, .full, #smash-name.go-by, #smash-name::before, #smash-name i { animation: none; } }
 </style>
 </head>
 <body class="menu">
@@ -104,7 +111,7 @@
   <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div><div class="meter"><i id="meter1"></i><b id="ready1"></b></div></div>
 </div>
 <div id="big" aria-live="polite"></div>
-<div id="smash-name"><b></b></div>
+<div id="smash-name"><small>Final Smash</small><b class="edge" aria-hidden="true"></b><b class="fill"></b></div>
 <button id="pause">Pause</button>
 <div id="touch">
   <div id="steer"><button data-hold="up" style="grid-area:u">↑</button><button data-hold="left" style="grid-area:l">←</button><button data-hold="right" style="grid-area:r">→</button><button data-hold="down" style="grid-area:d">↓</button></div>

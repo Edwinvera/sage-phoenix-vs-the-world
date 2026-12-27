@@ -191,7 +191,7 @@ function startMatch(newMode) {
   document.body.dataset.mode = mode;
   match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", LOOKS[f.kind].color); });
   for (const i of [0, 1]) { $("meter" + i).parentNode.hidden = !wantSmashes; $("ready" + i).textContent = mode === "solo" && i ? "Look out!" : "SMASH ready!"; }
-  shown = ["", ""]; $("big").className = $("smash-name").className = "";
+  shown = ["", ""]; $("big").className = ""; hideSmash();
   closeMenu();
 }
 function resetPractice() { startMatch("practice"); }
@@ -212,4 +212,14 @@ function updateScores() {
 function bumpPercent(i) { const e = $("percent" + i); e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }
 let bigTimer = 0, smashTimer = 0;
 function showBig(words, ms) { const e = $("big"); e.textContent = words; e.className = ""; void e.offsetWidth; e.className = "pop"; clearTimeout(bigTimer); bigTimer = setTimeout(() => { e.className = ""; }, ms); }
-function showSmash(name, color) { const e = $("smash-name"); e.firstElementChild.textContent = name; e.style.setProperty("--color", color); e.className = ""; void e.offsetWidth; e.className = "go-by"; clearTimeout(smashTimer); smashTimer = setTimeout(() => { e.className = ""; }, 1500); }
+// Slams the name in, one letter at a time. It's drawn twice: a dark edge underneath, fiery letters on top
+function showSmash(name, color, seconds) {
+  const e = $("smash-name"), words = name.split(" "), two = name.length > 13, lines = n => Math.max(words.slice(0, n).join(" ").length, words.slice(n).join(" ").length);      // long names get two lines
+  for (const layer of e.querySelectorAll("b")) {
+    let i = 0; layer.textContent = ""; layer.setAttribute("aria-label", name);
+    words.forEach((word, n) => { if (n) layer.append(" "); const box = document.createElement("span"); for (const letter of word) { const one = document.createElement("i"); one.textContent = letter; one.style.setProperty("--i", i++); box.append(one); } layer.append(box); });
+  }
+  e.style.setProperty("--letters", two ? Math.min(...words.slice(1).map((_, n) => lines(n + 1))) + 1 : name.length); e.style.setProperty("--tall", two ? "13vh" : "22vh"); e.style.setProperty("--beat", Math.min(32, 380 / name.length) + "ms"); e.style.setProperty("--color", color); e.style.setProperty("--time", seconds + "s");
+  hideSmash(); void e.offsetWidth; e.className = "go-by"; document.body.classList.add("smashing"); smashTimer = setTimeout(hideSmash, seconds * 1000);
+}
+function hideSmash() { clearTimeout(smashTimer); $("smash-name").className = ""; document.body.classList.remove("smashing"); }

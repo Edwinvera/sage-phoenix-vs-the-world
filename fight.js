@@ -346,7 +346,7 @@ OWN_MOVES.butt = likeAKid({ high: 0.72, size: 1.09, slower: 4, damage: 1.08 });
 const METER_FULL = 100, METER_HITTING = 0.42, METER_HURT = 0.36, SMASH_SHOW = 54, SMASH_HOLD = 72;
 const SMASH_HIT = { tick: 2, damage: 12, base: 14, grow: 14, angle: 46 };
 const SMASHES = {
-  sage:       { name: "Manipulator",           type: "tears",  r: 4.2, lasts: 72, show: 110, hold: 120, faint: 130, damage: 12, ai: [0, 4] },
+  sage:       { name: "Manipulation",          type: "tears",  r: 4.2, lasts: 72, show: 110, hold: 120, faint: 130, damage: 12, ai: [0, 4] },
   phoenix:    { name: "Portal Storm",          type: "rain",   count: 9, gap: 9, wide: 0.75, lasts: 118, ai: [1, 12] },
   unclePoop:  { name: "The Big Flush",         type: "vortex", away: 3.4, reach: 6, pull: 5.2, r: 1.2, lasts: 120, ai: [1, 6] },
   poopiest:   { name: "King Corn",             type: "meteor", wide: 1.9, lasts: 96, ai: [0, 14] },

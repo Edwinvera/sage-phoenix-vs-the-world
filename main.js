@@ -351,7 +351,7 @@ function reactToSmash(event, who, at) {
 function react(event) {
   const who = views[event.who], at = event.x === undefined ? null : V(event.x, event.y, 0);
   switch (event.type) {
-    case "smash": showSmash(event.name, who.look.color); if (match.smash && match.smash.s.type === "tears") SOUNDS.puppy(); else { SOUNDS.smash(); view.shake = 1.2; } break;
+    case "smash": showSmash(event.name, who.look.color, Math.max(1.5, match.showing / 60 + 0.35)); if (match.smash && match.smash.s.type === "tears") SOUNDS.puppy(); else { SOUNDS.smash(); view.shake = 1.2; } break;
     case "ready": effects.burst("star", at.add(V(0, 1, 0)), 40, 6, READY, 0.14, 0.7, 0); effects.shockwave(at, 2.4, "#ffe066"); SOUNDS.ready(); break;
     case "smashCaught": case "smashTick": case "smashEnd":
       if (event.kind !== "sage" && !(match.smash && match.smash.s.type === "tears")) { reactToSmash(event, who, at); break; }

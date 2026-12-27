@@ -86,7 +86,7 @@ Everyone's can be dodged, and a shield can take a little of it. A button under R
 
 | Fighter | Final Smash | How to survive it |
 |---|---|---|
-| Sage | Manipulator | Sad puppy eyes, then waterworks. Run before the crying reaches you, or you give up, get dizzy and faint |
+| Sage | Manipulation | Sad puppy eyes, then waterworks. Run before the crying reaches you, or you give up, get dizzy and faint |
 | Phoenix | Portal Storm | Beams land one after another. Watch for the glow |
 | Uncle Poop | The Big Flush | A giant toilet pulls you in. Run the other way |
 | Poopiest | King Corn | The target follows you, then stops. Leave! |

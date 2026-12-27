@@ -60,7 +60,7 @@ function actOut(kind, move) {
   Object.assign(acting, { kind, move, t: 0, over: 0 }); const { act } = move, pal = kind === "sage" ? "phoenix" : "sage", where = act.place || "coachwood";
   setStage(where); match = new Match([kind, pal], { stage: where, endless: true, smashes: true }); match.idle = true;
   for (const view of Object.values(cast)) view.show(false);
-  effects.clear(); itemShow.clear(); finalShow.clear(); $("smash-name").className = "";
+  effects.clear(); itemShow.clear(); finalShow.clear(); hideSmash();
   const [me, foe] = match.fighters; me.x = -act.far / 2; foe.x = act.far / 2; me.facing = 1; foe.facing = -1; me.percent = act.hurt || 0; foe.percent = 25; if (move.smash) me.meter = METER_FULL;
   views = match.fighters.map(f => getFighter(f.kind)); views.forEach((v, i) => v.follow(match.fighters[i], "", "#fff"));
 }
