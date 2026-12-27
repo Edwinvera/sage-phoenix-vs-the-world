@@ -12,15 +12,26 @@ const smashShapes = {};                                  // sculpted once, then 
 const once = (name, make) => smashShapes[name] || (smashShapes[name] = make());
 
 const FINALS = {
-  // ----- A blast that grows around you -----
+  // ----- A forcefield that grows around you -----
   burst(group, z) {
-    const sage = z.kind === "sage", field = sage ? null : makeForcefield(z.s.r), ballShape = new THREE.SphereGeometry(1, 40, 26);
-    if (field) group.add(field); const dome = addMesh(group, ballShape, clear("#ff7ac8", 0.26, { rim: 2, rimColor: "#ffe6fa" })), core = effects.makeGlow("#ffd6f2", 5); dome.visible = sage; group.add(core);
-    const hoops = [0, 1, 2].map(i => addMesh(group, new THREE.TorusGeometry(1, 0.022, 8, 60), glowing(GLITTER[i], 1.4)));
+    const field = makeForcefield(z.s.r), core = effects.makeGlow("#ffd6f2", 5); group.add(field, core); const hoops = [0, 1, 2].map(i => addMesh(group, new THREE.TorusGeometry(1, 0.022, 8, 60), glowing(GLITTER[i], 1.4)));
     return time => {
-      const r = z.caught ? z.s.r * (1 + Math.sin(time * 30) * 0.02) : Math.max(0.01, z.size); group.position.set(z.x, z.y + 1, 0); dome.scale.setScalar(r); core.scale.setScalar(2 + r * 1.6); core.material.opacity = 0.6;
-      if (field) { rippleForcefield(field, 20 + z.t % 40, 999); field.scale.setScalar(r / z.s.r); } hoops.forEach((h, i) => { h.scale.setScalar(r * (0.72 + i * 0.13)); h.rotation.set(time * (1.4 + i), time * (1.1 - i * 0.5), i); });
-      for (let i = 0; i < 4; i++) { const a = Math.random() * 6.3; effects.addBit("star", V(z.x + Math.cos(a) * r, z.y + 1 + Math.sin(a) * r, between(-0.5, 0.8)), V(-Math.sin(a) * 5, Math.cos(a) * 5, 0), sage ? GLITTER : RAINBOW, between(0.08, 0.2), 0.5, 0); }
+      const r = z.caught ? z.s.r * (1 + Math.sin(time * 30) * 0.02) : Math.max(0.01, z.size); group.position.set(z.x, z.y + 1, 0); core.scale.setScalar(2 + r * 1.6); core.material.opacity = 0.6;
+      rippleForcefield(field, 20 + z.t % 40, 999); field.scale.setScalar(r / z.s.r); hoops.forEach((h, i) => { h.scale.setScalar(r * (0.72 + i * 0.13)); h.rotation.set(time * (1.4 + i), time * (1.1 - i * 0.5), i); });
+      for (let i = 0; i < 4; i++) { const a = Math.random() * 6.3; effects.addBit("star", V(z.x + Math.cos(a) * r, z.y + 1 + Math.sin(a) * r, between(-0.5, 0.8)), V(-Math.sin(a) * 5, Math.cos(a) * 5, 0), RAINBOW, between(0.08, 0.2), 0.5, 0); }
+    };
+  },
+  // ----- Waterworks! Two fountains of tears, a growing puddle, and sobs you can see -----
+  tears(group, z) {
+    const water = clear("#8fdcff", 0.72, { side: THREE.DoubleSide, rim: 1.8 }), jets = [-1, 1].flatMap(s => [[1.7, 1.0], [2.9, 1.5]].map(([out, up]) => addMesh(group, new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(V(s * 0.2, 1.42, 0.3), V(s * out * 0.6, 1.5 + up * 1.3, 0.45), V(s * out, 0, 0.5)), 26, 0.06, 8), water)));
+    const puddle = addMesh(group, new THREE.CylinderGeometry(1, 1, 0.05, 48), clear("#7fd4ff", 0.6)), rings = [0, 1, 2].map(() => addMesh(group, new THREE.TorusGeometry(1, 0.03, 8, 60), new THREE.MeshBasicMaterial({ color: "#c9f1ff", transparent: true, depthWrite: false })));
+    const word = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawnTexture(640, 192, c => { c.font = "bold 130px 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 32; c.strokeStyle = "#17477a"; c.strokeText("WAAAAH!", 320, 142); c.fillStyle = "#bdf0ff"; c.fillText("WAAAAH!", 320, 142); }), transparent: true, depthWrite: false })); group.add(word); let sobs = 0;
+    return time => {
+      const on = softly(z.t, 6, 16), r = z.caught ? z.s.r : Math.max(0.01, z.size), now = Math.floor(time / 0.62); group.position.set(z.x, z.y, 0);
+      jets.forEach((jet, i) => { jet.visible = on > 0; jet.scale.set(on * (1 + Math.sin(time * 23 + i) * 0.05), 1 + Math.sin(time * 31 + i * 2) * 0.05, 1); }); puddle.position.y = 0.03 - z.y; puddle.scale.set(Math.max(0.01, Math.min(r, 3.4)), 1, Math.max(0.01, Math.min(r * 0.4, 1.3)));
+      rings.forEach((ring, i) => { const k = (time * 1.1 + i / 3) % 1; ring.position.set(0, 1.2, 0); ring.scale.setScalar(Math.max(0.01, k * r)); ring.material.opacity = on * (1 - k) * 0.9; });
+      const pop = 1 + Math.sin(time * 26) * 0.06; word.position.set(Math.sin(time * 40) * 0.03, 2.75, 0.6); word.scale.set(2.9 * pop * on, 0.87 * pop * on, 1);
+      if (on > 0) { view.shake = Math.max(view.shake, 0.35); for (let i = 0; i < 4; i++) { const s = i % 2 ? 1 : -1; effects.addBit("puff", V(z.x + s * 0.22, z.y + 1.45, 0.35), V(s * between(1.5, 6), between(2, 6), between(0, 1)), WATER, between(0.05, 0.10), 0.9, 13); } if (now !== sobs) { sobs = now; SOUNDS.wail(); } }
     };
   },
   // ----- Things landing one after another -----

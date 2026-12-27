@@ -120,7 +120,7 @@ class Brain {
     if (me.grounded && me.shield > 24 && ["rain", "sweep", "meteor", "zoom", "beam"].includes(z.s.type) && z.zones.some(zone => Math.abs(zone.x - me.x) < zone.w + 2)) return { shield: true };
     const run = x => { const out = me.x >= x ? 1 : -1, blocked = Math.abs(me.x + out * 1.2) > me.place.half; return (blocked ? -out : out) > 0 ? { right: true } : { left: true }; }, { type, lasts } = z.s, jump = { jump: z.t % 26 < 18 };
     switch (type) {
-      case "burst": case "vortex": case "swarm": return run(z.x);
+      case "burst": case "tears": case "vortex": case "swarm": return run(z.x);
       case "meteor": return z.t > lasts - 40 ? Math.abs(me.x - z.x) < z.s.wide + 1 ? run(z.x) : {} : null;
       case "rain": { const next = z.drops.find(d => d.at > z.t - 12 && Math.abs(d.x - me.x) < 1.6 && d.at < z.t + 22); return next ? run(next.x) : {}; }
       case "beam": case "vacuum": return Object.assign({ [z.way > 0 ? "left" : "right"]: true }, me.y < z.y + 3 ? jump : {});
@@ -185,7 +185,7 @@ class Brain {
     if (match.items.some(i => ITEMS[i.type].slip && i.resting && i.y === me.y && (i.x - me.x) * way > 0 && Math.abs(i.x - me.x) < 1.7) && smart) return this.do([12, { jump: true, [go]: true }]);
 
     // They can't move: wind up a big one!
-    if (["dizzy", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "dizzy" && !seen.brief ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
+    if (["dizzy", "faint", "stuck", "wrapped"].includes(seen.state) && far < 2.2 && smart) return this.do([1, { [go]: true }], [seen.state === "faint" || (seen.state === "dizzy" && !seen.brief) ? 60 : 16, { [go]: true, attack: true }], [2, {}]);
 
     // They're off the island. Guard the edge, or go get 'em.
     if (Math.abs(seen.x) > me.place.half + 0.3 && !seen.grounded) {

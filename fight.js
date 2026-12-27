@@ -346,7 +346,7 @@ OWN_MOVES.butt = likeAKid({ high: 0.72, size: 1.09, slower: 4, damage: 1.08 });
 const METER_FULL = 100, METER_HITTING = 0.42, METER_HURT = 0.36, SMASH_SHOW = 54, SMASH_HOLD = 72;
 const SMASH_HIT = { tick: 2, damage: 12, base: 14, grow: 14, angle: 46 };
 const SMASHES = {
-  sage:       { name: "Glitter Supernova",     type: "burst",  r: 4.2, lasts: 60, ai: [0, 4] },
+  sage:       { name: "Manipulator",           type: "tears",  r: 4.2, lasts: 72, show: 110, hold: 120, faint: 130, damage: 12, ai: [0, 4] },
   phoenix:    { name: "Portal Storm",          type: "rain",   count: 9, gap: 9, wide: 0.75, lasts: 118, ai: [1, 12] },
   unclePoop:  { name: "The Big Flush",         type: "vortex", away: 3.4, reach: 6, pull: 5.2, r: 1.2, lasts: 120, ai: [1, 6] },
   poopiest:   { name: "King Corn",             type: "meteor", wide: 1.9, lasts: 96, ai: [0, 14] },
@@ -367,7 +367,7 @@ const SMASHES = {
 function smashZones(z, match) {
   const { s, t, x, y, way } = z, me = match.fighters[z.who], foe = match.fighters[1 - z.who], half = match.stage.half;
   switch (s.type) {
-    case "burst": { const r = s.r * limit((t - 14) / 26, 0, 1); z.size = r; return r > 0.1 ? [{ x, y: y + 1, w: r * 0.9, h: r * 0.85 }] : []; }
+    case "burst": case "tears": { const r = s.r * limit((t - 14) / 26, 0, 1); z.size = r; return r > 0.1 ? [{ x, y: y + 1, w: r * 0.9, h: r * 0.85 }] : []; }
     case "beam": return t > 10 && t < s.lasts - 8 ? [{ x: x + way * (s.long / 2 + 0.3), y: y + 1, w: s.long / 2, h: s.high }] : [];
     // One after another, from one side to the other
     case "rain": return z.drops.filter(d => t >= d.at && t < d.at + 12).map(d => ({ x: d.x, y: 5, w: s.wide, h: 6 }));
@@ -444,7 +444,7 @@ const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goa
 // state is what they're busy doing:
 //   free, squat (about to jump), attack, land, shield, roll, spotDodge, airDodge,
 //   hurt, down (knocked flat), dizzy (shield broke), ledge, climb, gone (out), entry (coming back),
-//   cling (latched onto someone), clung, slip (whoops!), smash (showing off), smashed (caught in one),
+//   cling (latched onto someone), clung, slip (whoops!), smash (showing off), smashed (caught in one), faint (puppy eyes),
 //   grab (reaching), holding, throw, held (someone's got you), stuck (in glue), wrapped (in a burrito), helpless (after a rescue move)
 class Fighter {
   constructor(match, index, kind, x, facing) {
@@ -455,7 +455,7 @@ class Fighter {
     Object.assign(this, { vx: 0, vy: 0, kx: 0, ky: 0, grounded: this.y === 0, platform: null, state: "free", time: 0, move: null, moveTime: 0,
       charge: 0, freeze: 0, stun: 0, safe: 0, shield: SHIELD_FULL, airJump: true, airDodges: 1, hoverLeft: this.stats.hover, hovering: false,
       ledgeWait: 0, dropThrough: 0, downHeld: 0, fastFall: false, already: [], tumbling: false, flips: 0, rollWay: 0, side: 1, cheering: false,
-      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0, dizzyFor: 140, dazeSafe: 0, snackWait: 0, clingLeft: 0, clingMove: null, turned: false, item: null });
+      onceUsed: false, vanished: false, holdLeft: 0, throwName: null, grabSafe: 0, glueSafe: 0, wrapSafe: 0, mixed: 0, hopsLeft: 0, slowed: 0, swapWait: 0, dizzyFor: 140, faintFor: 0, dazeSafe: 0, snackWait: 0, clingLeft: 0, clingMove: null, turned: false, item: null });
     this.last = this.last || {}; this.buffer = {};
   }
   moveInfo(name) { const own = OWN_MOVES[this.kind]; return own && own[name] || MOVES[name]; }
@@ -704,6 +704,10 @@ class Fighter {
   }
   canSlip() { return this.grounded && !this.safe && !this.vanished && !this.dazeSafe && ["free", "attack", "land", "squat", "roll", "shield", "grab", "hurt"].includes(this.state); }
   do_slip() { this.vx = toward(this.vx, 0, 8 * FRAME); if (this.time >= 34) { this.go("dizzy"); this.tell("dazed"); } }
+  do_faint() {                                        // out cold. Anyone can walk up and hit you
+    this.vx = toward(this.vx, 0, 22 * FRAME);
+    if (this.time > this.faintFor) { this.safe = Math.max(this.safe, 18); this.landing = 10; this.go("land"); }
+  }
   do_smash() { this.safe = 2; this.vx = this.vy = this.kx = this.ky = 0; if (!this.match.smash) this.go("free"); }
   do_smashed() { this.safe = 2; this.vx = this.vy = this.kx = this.ky = 0; if (!this.match.smash) this.go("free"); }
 
@@ -1007,11 +1011,12 @@ class Match {
     if (s.type === "vortex") { z.x = limit(f.x + f.facing * s.away, 1.5 - half, half - 1.5); z.y = Math.max(0, f.platform ? f.y : 0); }
     if (s.type === "swarm") z.y += 2.4;
     if (s.type === "rain") z.drops = [...Array(s.count)].map((_, i) => ({ at: 26 + i * s.gap, x: f.facing * (-half + 0.6 + (i + 0.5) / s.count * (half * 2 - 1.2)) }));
-    this.showing = SMASH_SHOW; f.tell("smash", { name: s.name });
+    this.showing = s.show || SMASH_SHOW; f.tell("smash", { name: s.name });
   }
   moveSmash() {
     const z = this.smash, { s } = z, me = this.fighters[z.who], foe = this.fighters[1 - z.who]; z.t++;
     if (z.caught) {
+      if (s.type === "tears") return this.manipulate(z, me, foe);
       if (++z.caught % 9 === 0) { foe.percent = Math.min(999, foe.percent + SMASH_HIT.tick); foe.tell("smashTick"); }
       const lift = s.type === "vacuum" ? 0.3 : 1.2, ease = 0.12;
       if (s.type === "sweep") z.x = limit(z.x + z.way * 2.5 * FRAME, -this.stage.half - 1, this.stage.half + 1);
@@ -1036,6 +1041,17 @@ class Match {
     }
     if (s.free === z.t && me.state === "smash") me.go("free");
     if (z.t >= s.lasts) { this.smash = null; if (me.state === "smash") me.go("free"); this.events.push({ type: "smashMissed", who: z.who, x: z.x, y: z.y }); }
+  }
+  // Sage's puppy eyes: first you give up, then you get dizzy, then you faint. No launch, but you're out cold!
+  manipulate(z, me, foe) {
+    const { s } = z, edge = this.stage.half - 0.6, floor = 0;
+    if (++z.caught % 9 === 0 && z.caught <= 72) { foe.percent = Math.min(999, foe.percent + SMASH_HIT.tick); foe.tell("smashTick"); }
+    if (z.caught === 45) foe.tell("dazed");
+    foe.x += (limit(z.x + z.side * 1.9, -edge, edge) - foe.x) * 0.10; foe.y += (floor - foe.y) * 0.14; foe.facing = Math.sign(z.x - foe.x) || -z.side;
+    if (z.caught < s.hold) return;
+    this.smash = null; if (me.state === "smash") me.go("free");
+    Object.assign(foe, { y: floor, grounded: true, platform: null, safe: 0, percent: Math.min(999, foe.percent + s.damage) });
+    foe.faintFor = s.faint; foe.go("faint"); foe.tell("smashEnd", { kind: z.kind });
   }
   // ----- Places that move -----
   movePlatforms() {
@@ -1245,7 +1261,7 @@ class Match {
   }
   keepApart() {             // two kids can't stand in the same spot
     const [a, b] = this.fighters;
-    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "holding", "throw", "held", "cling", "clung", "smash", "smashed"].includes(f.state) || f.vanished)) return;
+    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "faint", "holding", "throw", "held", "cling", "clung", "smash", "smashed"].includes(f.state) || f.vanished)) return;
     const gap = b.x - a.x;
     const room = (a.stats.wide + b.stats.wide) * 0.94;
     if (Math.abs(gap) > room) return;

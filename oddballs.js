@@ -90,7 +90,7 @@ class HairLegs {
       const foot = V(s * (0.66 - Math.abs(spread) * 0.3), 0.02 + Math.max(0, Math.sin(step * Math.PI * 2)) * 0.2 * moving, spread * 1.15 + Math.cos(step * Math.PI * 2) * 0.20 * moving); let knee = 0.36;
       if (hug) { foot.set(s * (0.30 + Math.sin(this.time * 18 + i) * 0.05), 0.42 + (k - 1.5) * 0.24 + Math.sin(this.time * 14 + i * 2) * 0.04, -0.50); knee = 0.2; }
       else if (!rule.grounded) { foot.x += Math.sin(this.time * 9 + i * 2) * 0.09; foot.y += 0.04 + Math.sin(this.time * 11 + i) * 0.08 + drop; foot.z *= 0.9; knee = 0.24; }
-      else if (state === "dizzy" || state === "down" || state === "slip") foot.y += 0.12 + Math.sin(this.time * 12 + i * 2) * 0.12;
+      else if (state === "dizzy" || state === "down" || state === "slip" || state === "faint") foot.y += 0.12 + Math.sin(this.time * 12 + i * 2) * 0.12;
       if (k === 0 && move && !flat && rule.moveTime > 2) { const out = Math.min(1, rule.moveTime / 6); foot.lerp(V(s * 0.24, 0.62 + drop, 0.95 + lead), out); }   // the front pair grabs and punches
       const middle = from.clone().lerp(foot, 0.42).add(V(s * 0.12, knee, 0));
       this.stick(i * 2, from, middle, 0.075); this.stick(i * 2 + 1, middle, foot, 0.058);

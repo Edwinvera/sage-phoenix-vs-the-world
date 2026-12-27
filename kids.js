@@ -81,7 +81,7 @@ function addShoes(puppet, color, accent, soles = "#fbfaf6") {
 
 // ----- Part 2. Faces -----
 // Each face is a picture stuck to the front of the head. Changing the mood repaints it.
-//   blink 0 = open, 1 = shut.  mood "smile", "shout" or "ouch"
+//   blink 0 = open, 1 = shut.  mood "smile", "shout", "ouch", "puppy" (big sad eyes) or "cry"
 const FACE_AREA = { x: [-0.33, 0.33], y: [1.19, 1.71] };
 const FACE_PIXELS = [1024, 807];
 
@@ -104,7 +104,8 @@ class Face {
     this.untilBlink -= dt;
     if (this.untilBlink < -0.16) this.untilBlink = 1.8 + Math.random() * 3;
     const blink = this.untilBlink < 0 && mood === "smile" ? Math.sin(-this.untilBlink / 0.16 * Math.PI) : 0;
-    const step = Math.round(blink * 4) / 4;
+    this.wobble = (this.wobble || 0) + dt;                    // teary eyes shimmer, a crying mouth trembles
+    const step = mood === "puppy" || mood === "cry" ? Math.floor(this.wobble * 9) % 2 : Math.round(blink * 4) / 4;
     if (this.painted === mood + step) return;
     this.painted = mood + step;
     this.paint(mood, step);
@@ -120,6 +121,7 @@ class Face {
       glow.addColorStop(0, look.blush); glow.addColorStop(1, look.blush.replace(/[\d.]+\)$/, "0)"));
       c.fillStyle = glow; c.fillRect(x - 100, y - 100, 200, 200);
     }
+    if (mood === "puppy" || mood === "cry") return this.paintSad(c, W / 2, mood === "cry", blink);
     for (const s of [-1, 1]) if (ouch) this.paintSquint(c, W / 2 + s * 184, 400, s); else this.paintEye(c, W / 2 + s * 184, 392, s, shout, blink);
     c.lineCap = c.lineJoin = "round";
     // Mouth
@@ -137,6 +139,40 @@ class Face {
       c.lineWidth = 13; c.beginPath();
       c.moveTo(W / 2 - 86, 596); c.quadraticCurveTo(W / 2 + 6, 672, W / 2 + 96, 584); c.stroke();
       c.lineWidth = 9; c.beginPath(); c.moveTo(W / 2 + 84, 572); c.quadraticCurveTo(W / 2 + 106, 578, W / 2 + 108, 598); c.stroke();
+    }
+  }
+  // The face that gets you a second dessert. wave = 0 or 1, flips back and forth
+  paintSad(c, middle, crying, wave) {
+    const { look } = this, w = look.eyeWidth * 1.2, h = look.eyeHeight * 1.14; c.lineCap = c.lineJoin = "round";
+    for (const s of [-1, 1]) {
+      c.save(); c.translate(middle + s * 184, 404);
+      if (crying) {                                        // squeezed shut, with tears pouring out
+        c.fillStyle = "#9fe4ff"; c.beginPath(); c.moveTo(-46, 18); c.lineTo(46, 18); c.quadraticCurveTo(62 + wave * 10, 200, 50, 420); c.lineTo(-50, 420); c.quadraticCurveTo(-52 - wave * 10, 200, -46, 18); c.fill();
+        c.strokeStyle = "#ffffff"; c.lineWidth = 12; c.beginPath(); c.moveTo(-14 + wave * 22, 50); c.lineTo(-18 + wave * 24, 380); c.stroke();
+        c.strokeStyle = look.lash; c.lineWidth = 24; c.beginPath(); c.moveTo(-w * 0.86, 26); c.quadraticCurveTo(0, -64, w * 0.86, 26); c.stroke();
+        c.lineWidth = 13; c.beginPath(); c.moveTo(s * w * 0.86, 24); c.lineTo(s * (w * 0.86 + 32), 6); c.stroke();
+      } else {
+        c.save(); c.beginPath(); c.ellipse(0, 0, w, h, 0, 0, 7); c.fillStyle = "#fffdf8"; c.fill(); c.clip();
+        const color = c.createLinearGradient(0, -h, 0, h); color.addColorStop(0, look.eyeDark); color.addColorStop(0.6, look.eye); color.addColorStop(1, look.eyeLight);
+        c.fillStyle = color; c.beginPath(); c.ellipse(0, -8, w * 0.88, h * 0.88, 0, 0, 7); c.fill();
+        c.fillStyle = "#120c0a"; c.beginPath(); c.ellipse(0, -10, w * 0.66, h * 0.68, 0, 0, 7); c.fill();
+        c.fillStyle = "#ffffff"; for (const [x, y, r] of [[-0.28, -0.40, 0.30], [0.34, 0.16, 0.17], [-0.24, 0.40, 0.10]]) { c.beginPath(); c.ellipse(x * w + wave * 5, y * h - wave * 4, r * w * (1 + wave * 0.1), r * w * (1 + wave * 0.1), 0, 0, 7); c.fill(); }
+        c.fillStyle = "rgba(170, 230, 255, .9)"; c.beginPath(); c.moveTo(-w, h * 0.70); c.quadraticCurveTo(0, h * (0.52 + wave * 0.08), w, h * 0.70); c.lineTo(w, h); c.lineTo(-w, h); c.fill();      // about to spill
+        c.restore();
+        c.strokeStyle = look.lash; c.lineWidth = 18; c.beginPath(); c.ellipse(0, 0, w, h, 0, Math.PI * 1.08, Math.PI * 1.92); c.stroke();
+        if (look.lashes) { c.lineWidth = 12; for (const [dx, dy, up] of [[0.94, -0.34, -14], [0.76, -0.66, -28]]) { c.beginPath(); c.moveTo(s * w * dx, h * dy); c.lineTo(s * (w * dx + 30), h * dy + up); c.stroke(); } }
+        c.fillStyle = "#bdeeff"; c.strokeStyle = "#5cc4ee"; c.lineWidth = 5; c.beginPath(); c.moveTo(s * w * 0.5, h * 0.92); c.quadraticCurveTo(s * w * 0.5 + 26, h * 0.92 + 62, s * w * 0.5, h * 0.92 + 64); c.quadraticCurveTo(s * w * 0.5 - 26, h * 0.92 + 62, s * w * 0.5, h * 0.92); c.fill(); c.stroke();
+      }
+      c.strokeStyle = look.brow; c.lineWidth = look.browSize + 2;                  // eyebrows way up in the middle: pleeease?
+      const by = -look.eyeHeight * 1.14 - 26; c.beginPath(); c.moveTo(-s * w * 0.70, by - 34); c.quadraticCurveTo(s * w * 0.1, by - 14, s * w * 0.92, by + 38); c.stroke(); c.restore();
+    }
+    c.strokeStyle = look.mouth; c.fillStyle = "#7c1f2b";
+    if (crying) {                                          // WAAAAH
+      const low = 716 + wave * 14; c.lineWidth = 11; c.beginPath(); c.moveTo(middle - 104, 690); c.quadraticCurveTo(middle - 96, 566, middle, 562); c.quadraticCurveTo(middle + 96, 566, middle + 104, 690); c.quadraticCurveTo(middle, low - 40, middle - 104, 690); c.closePath(); c.fill();
+      c.save(); c.clip(); c.fillStyle = "#f0788a"; c.beginPath(); c.ellipse(middle, 690, 66, 42, 0, 0, 7); c.fill(); c.restore(); c.stroke();
+    } else {                                               // a tiny trembling pout
+      c.lineWidth = 13; c.beginPath(); c.moveTo(middle - 42, 640 + wave * 3); c.quadraticCurveTo(middle, 598 - wave * 4, middle + 42, 640 - wave * 3); c.stroke();
+      c.lineWidth = 7; c.beginPath(); c.moveTo(middle - 18, 664); c.quadraticCurveTo(middle, 672, middle + 18, 664); c.stroke();
     }
   }
   paintSquint(c, x, y, s) {               // > <

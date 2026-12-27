@@ -9,7 +9,7 @@
 // ----- Part 1. The words -----
 // For each fighter: [name, what it does] for no direction, sideways, up and down, then their Final Smash
 const MOVE_WORDS = {
-  sage: [["Glue Bomb", "Arcs through the air and splats."], ["Cartwheel", "Charges forward, feet flying."], ["Glitter Rocket", "Shoots straight up. Saves you when you fall."], ["Glue Trap", "Waits on the floor and sticks whoever steps in it."], "A blast of glitter grows all around her. Get close first!"],
+  sage: [["Glue Bomb", "Arcs through the air and splats."], ["Cartwheel", "Charges forward, feet flying."], ["Glitter Rocket", "Shoots straight up. Saves you when you fall."], ["Glue Trap", "Waits on the floor and sticks whoever steps in it."], "Big sad puppy eyes, then waterworks. They give up, get dizzy and faint! Get close first, then hit them while they're out."],
   phoenix: [["Arcane Bolt", "Flies straight and fast."], ["Arcane Whip", "Reaches far and yanks them toward you."], ["Portal", "Goes any way you hold. Saves you when you fall."], ["Mirror", "Sends hits, bombs and bolts right back. Time it!"], "Portals rain beams across the whole stage, one after another."],
   unclePoop: [["Burrito", "Wraps them up until they wiggle free."], ["Knuckle Sandwich", "A big, slow, charging punch."], ["Fart Rocket", "Blasts off and hurts anyone below. Saves you when you fall."], ["Egg Crack", "Scrambles their brain: left and right swap places."], "A giant toilet appears in front of him and pulls them in."],
   poopiest: [["Corn Throw", "A cob that flies straight and fast."], ["Belly Slide", "Flattens whoever's ahead."], ["Stink Geyser", "Launches off a stinky blast. Saves you when you fall."], ["Stink Slam", "Leaps, crashes, and sends a wave each way."], "A gigantic corn cob follows them, then drops."],
@@ -47,7 +47,7 @@ const DIRECTING = {
 };
 // Everything one fighter can do, top to bottom
 function movesOf(kind) {
-  const { specials, atHome } = KINDS[kind], words = MOVE_WORDS[kind], list = [{ id: "smash", name: SMASHES[kind].name, keys: ["special"], say: words[4] + " First fill the bar under your score by hitting and getting hit. When you glow, let go of the arrows.", smash: true, act: { press: ["special"], far: ["burst", "vortex", "beam", "vacuum"].includes(SMASHES[kind].type) ? 3 : 2.4 } }];
+  const { specials, atHome } = KINDS[kind], words = MOVE_WORDS[kind], list = [{ id: "smash", name: SMASHES[kind].name, keys: ["special"], say: words[4] + " First fill the bar under your score by hitting and getting hit. When you glow, let go of the arrows.", smash: true, act: { press: ["special"], far: ["burst", "tears", "vortex", "beam", "vacuum"].includes(SMASHES[kind].type) ? 3 : 2.4 } }];
   const special = (way, move, name, say, more) => ({ id: move, name, keys: way === "neutral" ? ["special"] : [way, "special"], say, act: Object.assign({ far: { neutral: 3.2, side: 2.4, up: 0.7, down: 1.4 }[way], press: way === "neutral" ? ["special"] : [way === "side" ? "right" : way, "special"], move }, DIRECTING[move], more) });
   WAYS.forEach((way, i) => list.push(special(way, specials[way], ...words[i])));
   if (atHome) list.push(special("down", atHome.down, "Whirlpool", "Only in the Fish Tank! Spins everyone around him.", { place: "tank" }));
@@ -79,7 +79,7 @@ function actingInputs() {
   acting.over = busy ? 0 : acting.over + 1;
   return [mine, theirs];
 }
-function actAgain() { if (acting.over > 45 || acting.t > 480) { acting.round++; actOut(acting.kind, acting.move); } }
+function actAgain() { if (acting.over > 45 || acting.t > 560) { acting.round++; actOut(acting.kind, acting.move); } }
 
 // ----- Part 3. The list -----
 // Which key is that? It depends on who's playing, and whether there are keys at all

@@ -156,6 +156,11 @@ const SOUNDS = {
   // Final Smashes
   ready() { [659, 784, 988, 1319].forEach((f, i) => tone("triangle", f, f, 0.14, 0.24, i * 0.06)); },
   smash() { hiss("bandpass", 200, 4200, 0.8, 0.4); [262, 330, 392, 523, 659, 784].forEach((f, i) => tone("sawtooth", f, f * 1.01, 0.5 - i * 0.05, 0.08, i * 0.06)); tone("sine", 60, 40, 0.8, 0.5); },
+  puppy() { [[784, 0], [740, 0.32], [659, 0.64], [622, 0.96], [659, 1.28]].forEach(([f, at]) => { tone("triangle", f * 0.97, f, 0.42, 0.16, at); tone("sine", f / 2, f / 2, 0.42, 0.10, at); }); tone("sine", 900, 1300, 0.12, 0.08, 1.62); },   // the world's smallest violin
+  wail() { tone("sawtooth", 520, 820, 0.14, 0.13); tone("sawtooth", 820, 430, 0.46, 0.14, 0.13); tone("triangle", 1040, 860, 0.5, 0.10, 0.10); hiss("bandpass", 1200, 700, 0.5, 0.10, 0.05); },
+  aww() { tone("sine", 620, 500, 0.5, 0.2); tone("sine", 780, 630, 0.5, 0.14, 0.03); },
+  sniff() { hiss("bandpass", 1800, 3600, 0.09, 0.16); },
+  faint() { tone("sine", 900, 180, 0.38, 0.16); tone("sine", 110, 40, 0.3, 0.6, 0.02); hiss("lowpass", 900, 200, 0.2, 0.3, 0.02); },
   smashCaught() { SOUNDS.hit(1); tone("sine", 120, 700, 0.3, 0.3); },
   smashTick() { hiss("lowpass", 2600, 500, 0.07, 0.42); tone("square", 260, 160, 0.05, 0.1); },
   smashEnd() { SOUNDS.hit(1); tone("sine", 90, 26, 0.9, 0.8); hiss("lowpass", 4200, 120, 0.8, 0.7); },

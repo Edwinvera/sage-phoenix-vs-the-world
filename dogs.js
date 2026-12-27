@@ -185,7 +185,7 @@ function buildDog(joints, look) {
   return { puppet, face, wag, idle: dogIdle, run: dogRun, stride: DOG_REACH * 2 / DOG_ON_FLOOR, states: DOG_STATES, middle: 0.76, sink: 0.62,
     update(dt, power, rule) {
       if (!rule) return;
-      const move = rule.state === "attack" ? rule.move : null, t = rule.moveTime, sad = ["hurt", "dizzy", "stuck", "helpless", "held"].includes(rule.state);
+      const move = rule.state === "attack" ? rule.move : null, t = rule.moveTime, sad = ["hurt", "dizzy", "stuck", "helpless", "held", "faint"].includes(rule.state);
       wag.speed = rule.cheering ? 30 : sad ? 3 : move ? 20 : 11; wag.size += ((sad ? 0.03 : rule.cheering ? 0.16 : 0.10) - wag.size) * Math.min(1, dt * 8); wag.time += dt * wag.speed;
       this.moveFace(face.want, move, t, rule, dt);
     } };

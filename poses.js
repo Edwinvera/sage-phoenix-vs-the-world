@@ -97,6 +97,10 @@ const POSES = {
   down: makePose({ hips: [0, 0, 0], chestTurn: [-0.05, 0, 0], headTurn: [0.05, 0.2, 0], handL: [0.50, 0.95, -0.05], handR: [-0.50, 1.10, -0.05], footL: [0.20, 0.13, 0.03], footR: [-0.16, 0.16, 0.08], toeL: 0.4, toeR: 0.4 }),
   dizzy: makePose({ hips: [0, -0.10, 0], chestTurn: [0.30, 0, 0.1], headTurn: [0.25, 0, 0.2], handL: [0.24, 0.62, 0.18], handR: [-0.24, 0.62, 0.18], footL: [0.16, 0.115, 0.05], footR: [-0.16, 0.115, -0.05] }),
   ledge: makePose({ hips: [0, 0, 0.02], chestTurn: [0.05, 0, 0], headTurn: [-0.35, 0, 0], handL: [0.15, 1.45, 0.20], handR: [-0.15, 1.45, 0.20], footL: [0.08, 0.16, 0.06], footR: [-0.08, 0.24, 0.16], toeL: 0.6, toeR: 0.4 }),
+  // Sage's Final Smash: hands together under her chin, then a proper meltdown
+  plead: makePose({ hips: [0, -0.05, 0], chestTurn: [0.10, 0, 0], headTurn: [-0.06, 0, 0.20], handL: [0.055, 1.02, 0.25], handR: [-0.055, 1.02, 0.25], footL: [0.075, 0.115, 0.05], footR: [-0.075, 0.115, 0.05] }),
+  wail: makePose({ hips: [0, -0.04, 0], chestTurn: [-0.10, 0, 0.05], headTurn: [-0.20, 0, 0.10], handL: [0.42, 0.98, 0.12], handR: [-0.42, 0.98, 0.12], footL: [0.15, 0.115, 0.04], footR: [-0.15, 0.115, 0.04] }),
+  sob: makePose({ hips: [0, -0.13, 0], chestTurn: [0.14, 0, -0.05], headTurn: [0.02, 0, -0.12], handL: [0.36, 0.80, 0.16], handR: [-0.36, 0.80, 0.16], footL: [0.15, 0.115, 0.04], footR: [-0.15, 0.115, 0.04] }),
   cheer: makePose({ hips: [0, 0.0, 0], chestTurn: [-0.12, 0, 0], headTurn: [-0.15, 0, 0], handL: [0.26, 1.42, 0.06], handR: [-0.26, 1.42, 0.06], footL: [0.14, 0.115, 0.04], footR: [-0.14, 0.115, -0.04] })
 };
 

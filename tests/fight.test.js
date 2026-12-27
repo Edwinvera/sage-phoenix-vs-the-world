@@ -251,6 +251,9 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
     m = ready(kind, 2.6); const foe = m.fighters[1], hit = m.log.filter(e => e.type === "smashCaught").length;
     check(SMASHES[kind].name + " hits once, then everyone's free", hit === 1 && foe.percent > 20 && foe.percent < 50 && !m.smash && m.fighters.every(f => !f.state.startsWith("smash")) && m.fighters[0].meter < 5, foe.percent + "%");
   }
+  m = new Match(["sage", "phoenix"], { endless: true, smashes: true }); m.fighters[0].x = 0; m.fighters[1].x = 2; m.fighters[0].meter = METER_FULL; const story = []; play(m, 420, i => ({ special: i > 2 && i < 6 }), undefined, m => { const s = m.fighters[1].state; if (story[story.length - 1] !== s) story.push(s); });
+  check("Sage's puppy eyes: give up, faint, get up again", story.join(" ") === "free smashed faint land free", story.join(" "));
+  m = new Match(["sage", "phoenix"], { endless: true, smashes: true }); Object.assign(m.fighters[0], { x: 0, meter: METER_FULL }); m.fighters[1].x = 2; play(m, 330, i => ({ special: i > 2 && i < 6, right: i > 292, attack: i > 292 && i < 296 })); check("and you can hit them while they're out", m.fighters[1].percent > 34, m.fighters[1].percent);
   m = ready("phoenix", 2.6, () => ({ shield: true })); check("a shield can take a little of one", !m.log.some(e => e.type === "smashCaught") || m.fighters[1].shield < 60, m.fighters[1].shield.toFixed(0));
 }
 // ----- Chaos: thousands of random button mashes -----

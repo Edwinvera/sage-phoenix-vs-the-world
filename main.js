@@ -115,9 +115,9 @@ function updateCamera(dt) {
   const close = picking && tab === "moves" && match && !match.smash;                                   // the move list: come closer
   const side = close ? 1.6 : 3.2, left = Math.min(...xs) - side, right = Math.max(...xs) + side, low = Math.min(...ys, 1) - (close ? 1.9 : 2.5), high = Math.max(...ys) + (close ? 2.5 : 3.4);
   const star = match && match.showing > 0 && match.smash ? match.fighters[match.smash.who] : null;    // showing off? Zoom in!
-  const tall = star ? 4.4 : Math.max(high - low, (right - left) / camera.aspect, close ? 4.4 : 6.4);
+  const tall = star ? (match.smash.s.type === "tears" ? 1.9 : 4.4) : Math.max(high - low, (right - left) / camera.aspect, close ? 4.4 : 6.4);
   const distance = tall / (2 * Math.tan(camera.fov * Math.PI / 360)) * view.zoom;
-  const middle = star ? V(star.x, star.y + 1.2, 0) : V((left + right) / 2, (low + high) / 2, 0);
+  const middle = star ? V(star.x, star.y + (match.smash.s.type === "tears" ? 1.3 : 1.2), 0) : V((left + right) / 2, (low + high) / 2, 0);
   const ease = 1 - Math.exp(-dt * (star ? 9 : 4.5));
   view.middle.lerp(middle, ease); view.distance += (distance - view.distance) * ease;
   const tilt = THREE.MathUtils.clamp(0.10 + view.tilt, -0.05, 1.2);
@@ -194,7 +194,7 @@ class FighterView {
   choosePose(rule) {
     const idle = this.body.idle(this.clock, rule), speed = Math.abs(rule.vx), T = rule.time;
     const P = this.body.states || POSES;      // dogs have their own
-    let pose = idle, turn = 0.72, snap = 16, spin = 0, flip = 0, lie = 0, wheel = 0;
+    let pose = idle, turn = 0.72, snap = 16, spin = 0, flip = 0, lie = 0, wheel = 0, topple = -1;
     switch (rule.state) {
       case "free":
         if (rule.cheering && rule.grounded) { pose = blendPoses(P.squat, P.cheer, 0.5 + 0.5 * Math.sin(this.clock * 9)); turn = 0.15; break; }
@@ -236,21 +236,32 @@ class FighterView {
       case "wrapped": pose = P.wrapped; turn = 0.5; snap = 30; spin = Math.sin(this.clock * 17) * 0.16; if (!rule.grounded) spin *= 2; break;
       case "cling": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 26)); turn = 0.2; snap = 40; break;
       case "clung": pose = blendPoses(P.stuckA, P.stuckB, 0.5 + 0.5 * Math.sin(this.clock * 22)); turn = 0.55; snap = 30; spin = Math.sin(this.clock * 19) * 0.3; break;
+      case "faint": topple = 1; break;
       case "slip": pose = T < 16 ? P.tumble : P.down; turn = 1.3; snap = 26; lie = softly(T, 8, 18) * 0.66; if (this.body.states) wheel = -rule.facing * Math.PI / 2 * softly(T, 0, 16); else flip = -Math.PI / 2 * softly(T, 0, 16); break;
       case "smash":
+        if (match.smash && match.smash.s.type === "tears") {      // Sage: look at that little face... and here come the tears
+          const t = match.showing > 0 ? 0 : match.smash.t, sway = 0.5 + 0.5 * Math.sin(this.clock * 15);
+          pose = t < 6 ? blendPoses(P.squat, P.plead, softly(match.smash.s.show - match.showing, 2, 20)) : blendPoses(P.wail, P.sob, sway); turn = t < 6 ? 0.08 : 0.25; snap = t < 6 ? 9 : 26; break;
+        }
         if (match.showing > 0 || !match.smash) { pose = blendPoses(P.squat, P.cheer, softly(SMASH_SHOW - match.showing, 4, 20)); turn = 0.2; }
         else if (match.smash.s.type === "zoom") { pose = this.body.run(this.clock * 5); turn = 1.4; snap = 60; }
         else { pose = blendPoses(P.cheer, P.reach || P.cheer, 0.5 + 0.5 * Math.sin(this.clock * 12)); turn = 0.8; }
         break;
-      case "smashed": pose = P.tumble; turn = 1; flip = this.clock * 13; snap = 40; break;
+      case "smashed":
+        if (match.smash && match.smash.s.type === "tears") {      // give up... get dizzy... timber!
+          const c = match.smash.caught; if (c < 45) { pose = blendPoses(P.dizzy, P.squat, 0.35); turn = 0.8; snap = 7; } else { pose = P.dizzy; turn = 0.6; spin = Math.sin(this.clock * 6) * 0.7; wheel = Math.sin(this.clock * 5) * 0.12; }
+          if (c > 98) topple = softly(c, 98, 118); break;
+        }
+        pose = P.tumble; turn = 1; flip = this.clock * 13; snap = 40; break;
       case "helpless": pose = P.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
       case "dizzy": pose = P.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
       case "ledge": pose = P.ledge; turn = 1.45; snap = 30; break;
       case "climb": pose = T < 9 ? P.ledge : P.squat; turn = 1.4; snap = 26; break;
     }
+    if (topple >= 0) { pose = P.down; turn = 1.35; snap = 20; lie = 0.66 * topple; spin = 0; wheel = 0; flip = 0; if (this.body.sideways) { lie = 0; wheel = Math.PI * topple; } else if (this.body.states) wheel = -rule.facing * Math.PI / 2 * topple; else flip = -Math.PI / 2 * topple; }
     if ((this.body.states || this.body.sideways) && turn > 0 && !["wrapped", "smash", "cling"].includes(rule.state)) turn = limit(turn * 1.25, 0.95, 1.4);        // a dog looks best from the side
     if (this.body.sideways && ["down", "slip"].includes(rule.state)) { flip = 0; lie = 0; wheel = Math.PI * (rule.state === "slip" ? softly(T, 0, 16) : 1); turn = 1.3; }      // belly up!
-    if (this.body.faceYou && !["ledge", "climb", "down", "slip"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
+    if (this.body.faceYou && !["ledge", "climb", "down", "slip", "faint"].includes(rule.state)) turn *= this.body.faceYou;   // his face is on his belly, so keep it in view
     return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
 
@@ -302,8 +313,9 @@ class FighterView {
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
-    const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped", "clung", "slip", "smashed"].includes(rule.state), shout = ["attack", "grab", "throw", "cling", "smash"].includes(rule.state) || rule.cheering;
-    body.face.update(dt, ouch ? "ouch" : shout ? "shout" : "smile");
+    const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped", "clung", "slip", "smashed", "faint"].includes(rule.state), shout = ["attack", "grab", "throw", "cling", "smash"].includes(rule.state) || rule.cheering;
+    const sad = rule.state === "smash" && match.smash && match.smash.s.type === "tears", melting = rule.state === "smashed" && match.smash && match.smash.s.type === "tears" && match.smash.caught < 40;
+    body.face.update(dt, sad ? (match.showing > 0 || match.smash.t < 6 ? "puppy" : "cry") : melting ? "smile" : ouch ? "ouch" : shout ? "shout" : "smile");
     body.update(dt, charging || (move ? 0.7 : 0), rule);
     this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0; this.honey.visible = rule.slowed > 0 && !hidden;
     if (this.honey.visible) this.honey.scale.setScalar(Math.min(1, rule.slowed / 25));
@@ -322,20 +334,29 @@ class FighterView {
     this.bubble.visible = rule.state === "shield";
     this.bubble.scale.setScalar(KINDS[this.kind].wide * 0.95 + 0.07 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
     this.halo.visible = rule.state === "entry";
-    if (rule.state === "dizzy" && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + this.body.top + 0.2, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
+    if ((["dizzy", "faint"].includes(rule.state) || (rule.state === "smashed" && match.smash && match.smash.s.type === "tears" && match.smash.caught > 44)) && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + (rule.state === "faint" ? 0.8 : this.body.top + 0.2), Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
   }
 }
 
 
+// Getting caught in a Final Smash, chewed up and launched
+function reactToSmash(event, who, at) {
+  switch (event.type) {
+    case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
+    case "smashTick": effects.hit(at.add(V(between(-0.4, 0.4), between(0.5, 1.4), 0)), 0.3, views[1 - event.who].look.sparks); SOUNDS.smashTick(); view.shake = Math.max(view.shake, 0.8); bumpPercent(event.who); break;
+    case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, views[1 - event.who].look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
+  }
+}
 // ----- Part 3. Reacting to the fight -----
 function react(event) {
   const who = views[event.who], at = event.x === undefined ? null : V(event.x, event.y, 0);
   switch (event.type) {
-    case "smash": showSmash(event.name, who.look.color); SOUNDS.smash(); view.shake = 1.2; break;
+    case "smash": showSmash(event.name, who.look.color); if (match.smash && match.smash.s.type === "tears") SOUNDS.puppy(); else { SOUNDS.smash(); view.shake = 1.2; } break;
     case "ready": effects.burst("star", at.add(V(0, 1, 0)), 40, 6, READY, 0.14, 0.7, 0); effects.shockwave(at, 2.4, "#ffe066"); SOUNDS.ready(); break;
-    case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
-    case "smashTick": effects.hit(at.add(V(between(-0.4, 0.4), between(0.5, 1.4), 0)), 0.3, views[1 - event.who].look.sparks); SOUNDS.smashTick(); view.shake = Math.max(view.shake, 0.8); bumpPercent(event.who); break;
-    case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, views[1 - event.who].look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
+    case "smashCaught": case "smashTick": case "smashEnd":
+      if (event.kind !== "sage" && !(match.smash && match.smash.s.type === "tears")) { reactToSmash(event, who, at); break; }
+      bumpPercent(event.who); if (event.type === "smashEnd") { effects.ringDust(at, 1.6); view.shake = 1.4; SOUNDS.faint(); break; }      // THUD
+      if (event.type === "smashCaught" || match.smash.caught < 40) effects.hearts(at.clone().add(V(0, who.body.top, 0.3))); if (event.type === "smashCaught") SOUNDS.aww(); else SOUNDS.sniff(); break;
     case "smashMissed": effects.burst("puff", at.add(V(0, 0.8, 0)), 16, 4, DUST, 0.14, 0.6, 0); SOUNDS.fizzle(); break;
     case "latch": effects.burst("star", at.add(V(0, 1, 0.4)), 16, 4, who.look.sparks, 0.09, 0.5, 6); SOUNDS.latch(); break;
     case "chew": effects.burst("star", at.add(V(0, 1.2, 0.4)), 8, 3, WHISKERS, 0.08, 0.4, 7); SOUNDS.chew(); view.shake = Math.max(view.shake, 0.25); bumpPercent(event.who); break;
