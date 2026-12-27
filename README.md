@@ -162,6 +162,9 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `sounds.js` | Sound effects, made with code |
 | `main.js` | Lights, camera, controls and the game loop |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
+| `arcade.js` | Arcade mode: the story, who you fight, saving, and an ending for everybody. All the words are at the top |
+| `world.js` | The final boss's rules: his attacks, his health, and how tough each level is |
+| `globe.js` | What the final boss looks like, and the Moon |
 | `moves.js` | The move list: what every move is called, what it does, and the little demos |
 | `pictures/` | Pictures for the cards. `tests/pictures.js` takes them again if you change how someone looks |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node tests/fight.test.js` |
@@ -177,8 +180,22 @@ Every character and place is made in code. The only image files are the photos o
 - [x] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
 - [x] Stages and items
 - [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper, the showdown screen and the move list
-- [ ] Arcade mode: story, final boss and unlocks
+- [x] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
+
+## Arcade mode
+Uncle Ed spilled his Grumpy Smoothie on the whole World. Pick a fighter, win 6 fights to cheer everybody up, then climb to the Moon for the final boss. Lose, and you can try again as often as you like: whoever beat you starts the next try a bit worn out. Your spot is saved on that computer.
+
+**The World** can't be launched, grabbed or glued. He has a grumpiness bar instead. He always warns you first, and hits count for 1.5x while he's dizzy:
+| Attack | The warning | What to do |
+|---|---|---|
+| Roll | Spins on the spot at the edge | Jump over him, or shield |
+| Slam | Floats over your head, red ring on the floor | Run, then jump the wave |
+| Meteors | A red ring for each rock | Keep out of the rings |
+| Satellite | It spins fast | Shield or jump, twice: it comes back |
+| Sneeze (only when he's angry) | Breathes in | Shield |
+
+Winning unlocks Uncle Ed, his house, and the Moon, and puts a star on your fighter's card.
 
 ## The roster
 | Fighter | Style | None | Left/right | Up | Down | Built |
@@ -200,4 +217,4 @@ Every character and place is made in code. The only image files are the photos o
 | Gingy | Quick and tricky | Gumdrop | Can't Catch Me! | Candy Cane Vault | Cookie Crumble | Yes |
 | My Butt | Short, heavy hitter | Butt Cannon | Cheeky Charge | Fart Fart | Butt Slam | Yes |
 
-Uncle Ed will unlock by beating Arcade mode. Until that exists there's a secret code (**spoiler!**): type `soap` on the showdown screen, or tap the game's name 7 times. Beating Uncle Poop with Clean Queen works too, because she scrubs him clean. He and his house stay unlocked on that computer.
+Uncle Ed unlocks when you win Arcade mode. There's also a secret code (**spoiler!**): type `soap` on the showdown screen, or tap the game's name 7 times. Beating Uncle Poop with Clean Queen works too, because she scrubs him clean. He and his house stay unlocked on that computer.

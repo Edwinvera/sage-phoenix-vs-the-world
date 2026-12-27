@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sage & Phoenix vs. The World</title>
-<meta name="claude:search" content="A 3D cartoon platform fighting game for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy, a runaway beard, Bumblebee the betta fish, Clean Queen, Blocky, Gingy the gingerbread girl, a butt, or a secret fighter, each with a home arena and a Final Smash. Jab, charge big hits, grab and throw, cast specials, slip on toilet paper, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
+<meta name="claude:search" content="A 3D cartoon platform fighting game with a story Arcade mode and a giant grumpy planet for a final boss, for one player against the computer, or two players on one keyboard. Play as Sage, Phoenix, Uncle Poop, Poopiest, Pooperton, Redy, Baby Bear, Otis, Daisy, a runaway beard, Bumblebee the betta fish, Clean Queen, Blocky, Gingy the gingerbread girl, a butt, or a secret fighter, each with a home arena and a Final Smash. Jab, charge big hits, grab and throw, cast specials, slip on toilet paper, shield, dodge, and knock the other kid off the stage. Bright, rounded, toy-like Wii-era graphics.">
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -41,6 +41,17 @@
   .card-pick:not([data-who=""])::after { content: attr(data-who); position: absolute; top: 3px; right: 3px; width: 26px; height: 26px; border-radius: 50%; line-height: 26px; background: #ff4fa3; color: #1d2440; } .card-pick[data-who="2"]::after { background: #7de3ff; }
   .card-pick.secret img { visibility: hidden; } .card-pick.secret::before { content: "?"; position: absolute; inset: 0 0 18px; display: grid; place-items: center; background: #3b3357; color: #ffe066; font-size: 2.6rem; } .card-pick.secret { background: #3b3357; }
   .card-pick.bonus::before { content: "Bonus"; position: absolute; z-index: 1; top: 0; left: 0; padding: 2px 8px; border-radius: 0 0 9px 0; background: #ffe066; color: #1d2440; font-size: .8rem; }
+  .card-pick.won::before { content: "★"; position: absolute; z-index: 1; top: 0; left: 0; width: 28px; height: 28px; border-radius: 0 0 9px 0; line-height: 28px; background: #ffe066; color: #1d2440; font-size: 1.05rem; }
+  .climbing #tab-stage { display: none; } .climbing #slot1 { cursor: default; }
+  /* Arcade mode: the ladder, and the story */
+  #ladder { display: none; flex-direction: column; gap: 12px; min-height: 0; padding: 14px clamp(10px, 2vw, 28px); background: #fff8e6; } .laddering #ladder { display: flex; } .laddering #picker, .laddering .side small, .laddering #hint { display: none; } .laddering .side { cursor: default; pointer-events: none; }
+  #rungs { display: flex; justify-content: center; gap: clamp(4px, 1vw, 14px); margin: 0; padding: 4px 0; list-style: none; } #rungs li { position: relative; flex: 0 1 84px; min-width: 0; aspect-ratio: 1; border: 4px solid #fff; border-radius: 14px; overflow: hidden; background: var(--color); } #rungs li:last-child { flex-basis: 104px; margin-left: 6px; } #rungs img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  #rungs li:not(.now, .done) { opacity: .62; } #rungs .now { border-color: #ff4fa3; box-shadow: 0 0 0 4px #ff4fa3; } #rungs .done img { opacity: .4; } #rungs .done::after { content: "✓"; position: absolute; inset: 0; display: grid; place-items: center; color: #1d2440; font-size: clamp(1.6rem, 4vw, 2.8rem); font-weight: bold; } #rungs .secret img { visibility: hidden; } #rungs .secret { background: #3b3357; } #rungs .secret::before { content: "?"; position: absolute; inset: 0; display: grid; place-items: center; color: #ffe066; font-size: 1.8rem; font-weight: bold; }
+  #story { flex: 1; min-height: 0; overflow-y: auto; width: min(860px, 100%); margin: 0 auto; padding: 14px 20px; border-radius: 18px; background: #fff; } #teller { display: block; margin-bottom: 4px; color: #7433d1; font-size: 1.1rem; } #words { margin: 0; font-size: clamp(1.1rem, 2.2vw, 1.55rem); line-height: 1.4; text-wrap: pretty; }
+  #ladder-buttons { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: min(860px, 100%); margin: 0 auto; } #ladder-buttons .set { display: flex; gap: 8px; } #ladder-buttons .gap { flex: 1; } #next { min-width: 150px; background: #ff4fa3; }
+  @media (max-height: 500px) { #ladder { gap: 6px; padding: 8px 12px; overflow-y: auto; } #rungs li { flex-basis: 40px; border-width: 3px; border-radius: 9px; } #rungs li:last-child { flex-basis: 48px; } #story { flex: 1 0 58px; padding: 6px 14px; } #teller { margin: 0; font-size: .95rem; } #words { font-size: 1rem; line-height: 1.3; } #ladder-buttons button { min-height: 38px; padding: 4px 10px; font-size: .9rem; } }
+  .climbing:not(.picking) :is(.levels, .levels-label) { display: none; } #note { margin: -6px 0 4px; text-align: center; line-height: 1.4; }
+  .boss #card1 .meter { height: 16px; } .boss #meter1 { background: linear-gradient(90deg, #ff3d2e, #ffb52e); } .boss #card1 { min-width: min(300px, 44vw); }
   /* The move list */
   #moves-tab { flex: 1; min-height: 0; display: flex; } #manual { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
   #manual-who { display: flex; gap: 6px; padding: 4px; overflow-x: auto; flex: none; } #manual-who button { flex: 1 0 48px; max-width: 74px; height: 52px; min-height: 0; padding: 0; overflow: hidden; border: 4px solid #fff; background: var(--color); } #manual-who img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; display: block; } #manual-who [aria-pressed=true] { border-color: #7433d1; } #manual-who .locked { background: #3b3357; } #manual-who .locked img { display: none; } #manual-who .locked::after { content: "?"; color: #ffe066; font-size: 1.5rem; }
@@ -51,7 +62,7 @@
   #now-name { color: #fff; font-size: clamp(1.3rem, 3.4vw, 2.6rem); line-height: 1; -webkit-text-stroke: .12em #1d2440; paint-order: stroke fill; } #now-keys { padding: 6px 12px; border-radius: 12px; background: #fff8e6; } #now-keys .caps { font-size: 1.1rem; }
   #panel #manual { margin-top: 16px; } #panel #manual-moves { overflow: visible; } #panel .move { background: #fff; } #panel .move.final { background: #ffe066; }
   #rules-tab { flex: 1; min-height: 0; overflow-y: auto; padding: 0 4px 4px; } #rules-tab #rules { max-width: 900px; margin: 0 auto; }
-  @media (max-width: 760px) { #select { grid-template-rows: 40% 1fr; } #roster { grid-template-columns: repeat(4, 1fr); } #places { grid-template-columns: repeat(3, 1fr); } .side { padding: 10px; } .side small { font-size: .85rem; padding: 3px 10px; } #bar .gap { display: none; } #bar .set { flex: 1 1 100%; } #bar .set button, #go { flex: 1 1 auto; padding: 6px 8px; font-size: .95rem; } #picker { padding: 10px; gap: 8px; } }
+  @media (max-width: 760px) { #select { grid-template-rows: 40% 1fr; } #roster { grid-template-columns: repeat(4, 1fr); } #places { grid-template-columns: repeat(3, 1fr); } .side { padding: 10px; } .side small { font-size: .85rem; padding: 3px 10px; } #bar .gap { display: none; } #bar .set { flex: 1 1 100%; } #bar .set { flex-wrap: wrap; } #go { flex-basis: 100% !important; } #ladder-buttons .gap { display: none; } #ladder-buttons .set:last-child { flex: 1; justify-content: flex-end; } #next { flex: 1; } #bar .set button, #go { flex: 1 1 auto; padding: 6px 8px; font-size: .95rem; } #picker { padding: 10px; gap: 8px; } }
   @media (max-height: 500px) and (min-width: 600px) { #select { grid-template-rows: 44% 1fr; } #roster { grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(56px, 1fr); } #picker { gap: 6px; padding: 8px 12px; } #bar .set { flex: 0 1 auto; } #bar button { min-height: 40px; padding: 4px 10px; font-size: .9rem; } }
 
   /* Pause, and the end of a fight */
@@ -130,20 +141,31 @@
     <div id="bar">
       <div class="set"><button class="hero" id="tab-fighters">Fighters</button><button class="hero" id="tab-stage">Stage</button><button class="hero" id="tab-moves">Moves</button><button class="hero" id="tab-rules">Rules</button></div>
       <span class="gap"></span>
-      <div class="set"><button class="hero" id="solo">1 player</button><button class="hero" id="duo">2 players</button><button class="hero" id="practice">Practice</button><button class="go" id="go">Fight!</button></div>
+      <div class="set"><button class="hero" id="arcade">Arcade</button><button class="hero" id="solo">1 player</button><button class="hero" id="duo">2 players</button><button class="hero" id="practice">Practice</button><button class="go" id="go">Fight!</button></div>
     </div>
     <div id="roster" class="cards" role="group" aria-label="Choose a fighter"></div>
     <div id="places" class="cards" role="group" aria-label="Choose a stage" hidden></div>
     <div id="moves-tab" hidden></div>
     <div id="rules-tab" hidden></div>
   </div>
+  <div id="ladder">
+    <ol id="rungs" aria-label="The ladder"></ol>
+    <div id="story" aria-live="polite"><b id="teller"></b><p id="words"></p></div>
+    <div id="ladder-buttons">
+      <div class="set" id="ladder-levels"><button class="hero" id="ladder-Easy">Easy</button><button class="hero" id="ladder-Medium">Medium</button><button class="hero" id="ladder-Hard">Hard</button></div>
+      <div class="set"><button id="leave">Leave</button><button id="restart">Start over</button></div>
+      <span class="gap"></span>
+      <div class="set"><button id="skip">Skip</button><button class="go" id="next">Next</button></div>
+    </div>
+  </div>
 </div>
 <div id="menu"><div id="panel">
   <h1 id="title">Paused</h1>
+  <p id="note" hidden></p>
   <div class="row"><button class="go" id="resume">Keep playing</button><button class="go" id="rematch" hidden>Rematch</button><button class="go" id="how">Move list</button><button class="go" id="change">Change fighters</button></div>
   <div id="manual"><div id="manual-who" role="group" aria-label="Whose moves?"></div><div id="manual-moves"></div></div>
   <div id="rules">
-    <p class="label">The computer is</p>
+    <p class="label levels-label">The computer is</p>
     <div class="row levels"><button class="hero" id="level-Easy">Easy</button><button class="hero" id="level-Medium">Medium</button><button class="hero" id="level-Hard">Hard</button></div>
     <div class="row"><button id="smashes">Final Smashes: On</button><button id="items">Items: On</button><button id="sound">Sound: On</button><button id="quality">Graphics: Auto</button></div>
     <table class="keys">
@@ -159,6 +181,7 @@
 </div></div>
 <script src="lib/three.bundle.js"></script>
 <script src="fight.js"></script>
+<script src="world.js"></script>
 <script src="brain.js"></script>
 <script src="sculpt.js"></script>
 <script src="puppet.js"></script>
@@ -178,8 +201,10 @@
 <script src="homes.js"></script>
 <script src="items.js"></script>
 <script src="finals.js"></script>
+<script src="globe.js"></script>
 <script src="main.js"></script>
 <script src="moves.js"></script>
 <script src="menu.js"></script>
+<script src="arcade.js"></script>
 </body>
 </html>

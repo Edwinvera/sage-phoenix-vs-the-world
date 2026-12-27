@@ -11,15 +11,16 @@ const $ = id => document.getElementById(id);
 let mode = "solo", skill = "Easy", place = "coachwood", wantItems = true, wantSmashes = true;
 let picks = ["sage", "phoenix"], choosing = 0, looking = null;     // choosing: which side you're picking for (-1 = both done). looking: who the mouse is on
 let playing = false, picking = false, tab = "fighters", hoping = null, cheers = [0, 0];
-const SIDES_SAY = { solo: ["You", "Computer"], duo: ["Player 1", "Player 2"], practice: ["You", "Practice pal"] };
+const alone = () => mode === "solo" || mode === "arcade";           // you against the computer
+const SIDES_SAY = { arcade: ["You", "Final boss"], solo: ["You", "Computer"], duo: ["Player 1", "Player 2"], practice: ["You", "Practice pal"] };
 // Who's up there right now? Your picks, except where you're having a look at someone else
-function faceOff() { const pair = picks.slice(); if (looking && choosing >= 0 && !picks.includes(looking)) pair[choosing] = looking; return pair; }
+function faceOff() { if (tab === "ladder") return [run.hero, beside]; if (mode === "arcade") return [looking || picks[0], BOSS]; const pair = picks.slice(); if (looking && choosing >= 0 && !picks.includes(looking)) pair[choosing] = looking; return pair; }
 
 // Sculpting takes a moment, so nobody is made until they're needed. The game
 // opens with two fighters, and the rest get made while you're choosing.
-function getFighter(kind) { return cast[kind] = cast[kind] || new FighterView(kind); }
+function getFighter(kind) { return cast[kind] = cast[kind] || (BOSSES[kind] ? new WorldView(kind) : new FighterView(kind)); }
 function makeTheRest() {
-  const free = kind => !cast[kind] && (kind !== SECRET || unlocked), kind = hoping && free(hoping) ? hoping : Object.keys(LOOKS).find(free);
+  const free = kind => !cast[kind] && (kind !== SECRET || unlocked || run), kind = hoping && free(hoping) ? hoping : Object.keys(LOOKS).find(free);
   if (!kind) return;
   if (!playing) { getFighter(kind); if (picking && tab !== "moves" && faceOff().includes(kind)) meet(); }          // not during a fight: it would skip
   setTimeout(makeTheRest, playing ? 1000 : hoping && free(hoping) ? 10 : 160);
@@ -62,11 +63,11 @@ function drawShowdown() {
     camera.aspect = w / top; camera.updateProjectionMatrix(); renderer.setViewport(0, low, w, top); renderer.setScissor(0, low, w, top); renderer.render(scene, camera);
   } else {
     const { back, stands, lens, light } = showdown, fog = scene.fog, u = back.material.uniforms, shown = stage.group.visible; stage.group.visible = false; scene.fog = null; back.visible = true; setLight(light);
-    u.one.value.set(LOOKS[match.fighters[0].kind].color).convertLinearToSRGB(); u.two.value.set(LOOKS[match.fighters[1].kind].color).convertLinearToSRGB(); u.box.value.set(0, low * ratio, w * ratio, top * ratio); u.time.value = gameTime; u.dot.value = ratio;
+    u.one.value.set(lookOf(match.fighters[0].kind).color).convertLinearToSRGB(); u.two.value.set(lookOf(match.fighters[1].kind).color).convertLinearToSRGB(); u.box.value.set(0, low * ratio, w * ratio, top * ratio); u.time.value = gameTime; u.dot.value = ratio;
     for (const i of [0, 1]) {
       const { kind, x } = match.fighters[i], view = cast[kind], away = views.filter(v => v !== view); for (const v of away) v.show(false);
-      const aspect = w / 2 / top, tall = Math.max(1.75, (view ? view.body.top : 2) * 1.3 + 0.25, 2.1 / aspect), aim = tall * 0.30, far = tall / 2 / Math.tan(lens.fov * Math.PI / 360);
-      stands[i].visible = true; stands[1 - i].visible = false; stands[i].base.material.color.set(LOOKS[kind].color);
+      const aspect = w / 2 / top, tall = Math.max(1.75, (view ? view.body.top : 2) * 1.3 + 0.25, (view && view.body.wide || 2.1) / aspect), aim = tall * 0.30, far = tall / 2 / Math.tan(lens.fov * Math.PI / 360);
+      stands[i].visible = true; stands[1 - i].visible = false; stands[i].base.material.color.set(lookOf(kind).color);
       lens.aspect = aspect; lens.updateProjectionMatrix(); lens.position.set(x, aim + far * 0.10, far); lens.lookAt(x, aim, 0);
       renderer.setViewport(i * w / 2, low, w / 2, top); renderer.setScissor(i * w / 2, low, w / 2, top); renderer.render(scene, lens);
       for (const v of away) v.show(true);
@@ -82,13 +83,15 @@ function drawShowdown() {
 // why: "pick" = the showdown screen, "pause", or "over"
 function openMenu(why) {
   playing = false; letGo(); picking = why === "pick"; hushed = false; $("rules").hidden = false; $("manual").hidden = !picking; $("how").textContent = "Move list";
-  document.body.classList.add("menu"); document.body.classList.toggle("picking", picking);
+  document.body.classList.add("menu"); document.body.classList.toggle("picking", picking); document.body.classList.remove("laddering");
   (picking ? $("rules-tab") : $("panel")).append($("rules"));                    // one set of buttons, shared by both screens
   if (picking) { looking = null; showTab("fighters"); }
   else {
     const over = why === "over", winner = over && match.winner >= 0 ? match.fighters[match.winner] : null;
     $("title").textContent = !over ? "Paused" : winner ? (mode === "solo" ? (match.winner ? "The computer wins!" : "You win!") : winner.stats.name + " wins!") : "It's a tie!";
-    $("resume").hidden = over; $("rematch").hidden = !over; showLabels();
+    if (over && mode === "arcade") $("title").textContent = "So close!";
+    $("resume").hidden = over; $("rematch").hidden = !over; $("rematch").textContent = mode === "arcade" ? "Try again" : "Rematch"; $("change").textContent = mode === "arcade" ? "Leave arcade" : "Change fighters";
+    $("note").hidden = !(over && mode === "arcade"); if (mode === "arcade") $("note").textContent = "Good news: beating you was hard work. " + statsOf(arcadeFoe()).name + (arcadeFoe() === BOSS ? " starts a little less grumpy this time." : " starts at " + headStart() + "% this time."); showLabels();
   }
   (picking ? $("go") : why === "over" ? $("rematch") : $("resume")).focus({ preventScroll: true });
 }
@@ -101,11 +104,12 @@ function showTab(name) {
 }
 function showLabels() {
   const pair = faceOff(), set = (id, on) => $(id).setAttribute("aria-pressed", on), onOff = on => on ? "On" : "Off";
-  pair.forEach((kind, i) => { const side = $("slot" + i); side.setAttribute("aria-pressed", choosing === i); side.dataset.wait = !cast[kind]; $("slot" + i + "-name").textContent = KINDS[kind].name; $("who" + i).textContent = SIDES_SAY[mode][i] + (choosing === i ? ": choose!" : ""); });
-  for (const kind in LOOKS) { const card = $("pick-" + kind), who = picks.indexOf(kind); card.setAttribute("aria-pressed", who >= 0); card.dataset.who = who < 0 ? "" : who + 1; }
+  pair.forEach((kind, i) => { const side = $("slot" + i); side.setAttribute("aria-pressed", choosing === i); side.dataset.wait = !cast[kind]; $("slot" + i + "-name").textContent = statsOf(kind).name; $("who" + i).textContent = SIDES_SAY[mode][i] + (choosing === i ? ": choose!" : ""); });
+  for (const kind in LOOKS) { const card = $("pick-" + kind), who = mode === "arcade" ? (picks[0] === kind ? 0 : -1) : picks.indexOf(kind); card.setAttribute("aria-pressed", who >= 0); card.dataset.who = who < 0 ? "" : who + 1; }
   for (const name in LEVELS_OF_BRAIN) set("level-" + name, skill === name);
   for (const name in STAGES) set("place-" + name, place === name);
-  for (const name of ["solo", "duo", "practice"]) set(name, mode === name);
+  for (const name of MODES) set(name, mode === name);
+  document.body.classList.toggle("climbing", mode === "arcade"); $("go").textContent = mode !== "arcade" ? "Fight!" : continuing() ? "Continue!" : "Start!";
   $("tab-stage").textContent = "Stage: " + STAGES[place].name;
   $("sound").textContent = "Sound: " + onOff(soundOn); $("quality").textContent = "Graphics: " + quality; $("items").textContent = "Items: " + onOff(wantItems); $("smashes").textContent = "Final Smashes: " + onOff(wantSmashes);
 }
@@ -115,14 +119,15 @@ function showLabels() {
 // Point at someone and they step up. Click to pick them, then it's the other side's turn.
 function choose(kind) {
   if (kind === SECRET && !unlocked) { hint(RIDDLE); return; }
-  startSound(); if (choosing < 0) choosing = 0;
+  startSound(); if (choosing < 0 || mode === "arcade") choosing = 0;
   const other = 1 - choosing, both = choosing === 1;
   if (picks[other] === kind) picks[other] = picks[choosing];           // they're taken? Then you two trade
-  picks[choosing] = kind; cheers[choosing] = 70; choosing = both ? -1 : other; looking = null; SOUNDS.pickUp(); meet();
+  picks[choosing] = kind; cheers[choosing] = 70; choosing = mode === "arcade" ? 0 : both ? -1 : other; looking = null; SOUNDS.pickUp(); meet();
 }
 function lookAt(kind) { if (kind === looking || (kind === SECRET && !unlocked)) return; const before = faceOff().join(); looking = kind; if (faceOff().join() !== before) meet(); }
 function choosePlace(name) {
   if (name === SECRET_PLACE && !unlocked) { hint("Whose house is that? Find the secret fighter first. " + RIDDLE); return; }
+  if (name === "moon" && !moonOpen()) { hint("That one's far away! Win Arcade mode to get there."); return; }
   place = name; setStage(name); meet();
 }
 function makeCard(id, box, name, picture, color, pick) {
@@ -136,11 +141,12 @@ for (const kind in LOOKS) {
 $("pick-cleanQueen").classList.add("bonus");
 $("roster").onpointerleave = () => lookAt(null);
 for (const name in STAGES) makeCard("place-" + name, "places", STAGES[name].name, "place-" + name, "#cfe3ee", () => choosePlace(name));
-for (const i of [0, 1]) $("slot" + i).onclick = () => { choosing = i; if (tab !== "fighters") showTab("fighters"); else showLabels(); };
+for (const i of [0, 1]) $("slot" + i).onclick = () => { if (mode === "arcade" && i) return; choosing = i; if (tab !== "fighters") showTab("fighters"); else showLabels(); };
 for (const name of ["fighters", "stage", "moves", "rules"]) $("tab-" + name).onclick = () => showTab(name);
-for (const name of ["solo", "duo", "practice"]) $(name).onclick = () => { mode = name; showLabels(); if (tab === "moves") showMoves(acting.kind); };
+const MODES = ["arcade", "solo", "duo", "practice"];
+for (const name of MODES) $(name).onclick = () => { mode = name; if (name === "arcade") choosing = 0; showLabels(); if (tab === "moves") showMoves(acting.kind); else if (tab === "stage" && name === "arcade") showTab("fighters"); else meet(); };
 for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
-$("go").onclick = () => startMatch(mode);
+$("go").onclick = () => mode === "arcade" ? startArcade() : startMatch(mode);
 $("rematch").onclick = () => startMatch(mode);
 $("change").onclick = () => { choosing = 0; openMenu("pick"); };
 $("how").onclick = () => {                      // the move list, while paused
@@ -158,7 +164,7 @@ $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Aut
 // ----- Part 5. The secret fighter -----
 // Type the answer to the riddle. (No keyboard? Tap the game's name 7 times.)
 // Beating Uncle Poop with Clean Queen works too: she scrubs him until he's Uncle Ed again!
-// He stays unlocked on this computer. Later, beating Arcade mode will unlock him too.
+// He stays unlocked on this computer. Winning Arcade mode unlocks him too, and the Moon (arcade.js).
 const SECRET_PLACE = "house", SECRET = "uncleEd", SECRET_CODE = "SOAP", RIDDLE = "Someone is hiding here! What washes the poop off an uncle? " + (matchMedia("(pointer: coarse)").matches ? "Got it? Then scrub the game's name: 7 taps." : "Type it. (Or let Clean Queen show you.)");
 let unlocked = false, typed = "", titleTaps = 0;
 try { unlocked = localStorage.getItem("worldUncleEd") === "yes"; } catch (e) { /* saving is off here, and that's fine */ }
@@ -170,27 +176,27 @@ function unlockSecret() {
 let hintTimer = 0;
 function hint(words) { $("hint").textContent = words; $("hint").hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $("hint").hidden = true; }, 7000); }
 function showSecret() {
-  for (const [id, name, what] of [["pick-" + SECRET, KINDS[SECRET].name, "fighter"], ["place-" + SECRET_PLACE, STAGES[SECRET_PLACE].name, "stage"]]) { const card = $(id); card.classList.toggle("secret", !unlocked); card.lastChild.textContent = unlocked ? name : "???"; card.setAttribute("aria-label", unlocked ? name : "Secret " + what); }
+  for (const [id, name, what, open] of [["pick-" + SECRET, KINDS[SECRET].name, "fighter", unlocked], ["place-" + SECRET_PLACE, STAGES[SECRET_PLACE].name, "stage", unlocked], ["place-moon", STAGES.moon.name, "stage", moonOpen()]]) { const card = $(id); card.classList.toggle("secret", !open); card.lastChild.textContent = open ? name : "???"; card.setAttribute("aria-label", open ? name : "Secret " + what); }
 }
 $("logo").onclick = () => { if (++titleTaps >= 7) unlockSecret(); };
-showSecret();
 
 
 // ----- Part 6. Starting a fight, and the score -----
 function startMatch(newMode) {
   mode = newMode; startSound(); looking = null; hushed = false;
-  const kinds = picks.slice();
-  setStage(place);
-  match = new Match(kinds, { stage: place, items: wantItems, smashes: wantSmashes, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
-  brain = mode === "solo" ? new Brain(skill) : null;
+  const arcade = mode === "arcade", kinds = arcade ? [run.hero, arcadeFoe()] : picks.slice(), where = arcade ? stageFor(arcadeFoe()) : place;
+  setStage(where);
+  match = new Match(kinds, { stage: where, items: wantItems, smashes: wantSmashes, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
+  brain = arcade ? setUpArcade(match) : mode === "solo" ? new Brain(skill) : null;
   effects.clear(); itemShow.clear(); finalShow.clear();
   for (const fighter of Object.values(cast)) fighter.show(false);
   views = kinds.map(getFighter);
   views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
-  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", duo: "P2" }[mode], "#7de3ff");
+  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", arcade: "CPU", duo: "P2" }[mode], "#7de3ff");
   document.body.dataset.mode = mode;
-  match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", LOOKS[f.kind].color); });
-  for (const i of [0, 1]) { $("meter" + i).parentNode.hidden = !wantSmashes; $("ready" + i).textContent = mode === "solo" && i ? "Look out!" : "SMASH ready!"; }
+  match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", lookOf(f.kind).color); });
+  document.body.classList.toggle("boss", !!match.fighters[1].boss);
+  for (const i of [0, 1]) { $("meter" + i).parentNode.hidden = !wantSmashes && !match.fighters[i].boss; $("ready" + i).textContent = alone() && i ? "Look out!" : "SMASH ready!"; }
   shown = ["", ""]; $("big").className = ""; hideSmash();
   closeMenu();
 }
@@ -201,10 +207,11 @@ function updateScores() {
     const now = [Math.floor(f.percent), f.lives, f.kos, f.state === "gone", Math.floor(f.meter)].join("/");
     if (shown[i] === now) return;
     shown[i] = now;
+    if (f.boss) { $("percent1").textContent = Math.ceil(f.left * 100) + "%"; $("percent1").style.color = f.angry ? "#ff8a70" : "#fff"; $("lives1").textContent = f.left <= 0 ? "Happy!" : f.angry ? "ANGRY!" : "Grumpiness"; $("meter1").style.transform = "scaleX(" + f.left + ")"; $("card1").classList.remove("full"); return; }
     const p = f.percent, heat = limit(p / 150, 0, 1), full = f.meter >= METER_FULL && wantSmashes;
     $("percent" + i).textContent = f.state === "gone" && f.lives <= 0 && !match.endless ? "Out" : Math.floor(p) + "%";
     $("percent" + i).style.color = "hsl(" + (48 - heat * 48) + " 100% " + (p < 1 ? 100 : 72 - heat * 22) + "%)";
-    $("lives" + i).textContent = match.endless ? "Knockouts: " + f.kos : "●".repeat(Math.max(0, f.lives)) + "○".repeat(Math.max(0, LIVES - f.lives));
+    $("lives" + i).textContent = match.endless ? "Knockouts: " + f.kos : "●".repeat(Math.max(0, f.lives)) + "○".repeat(Math.max(0, (f.startLives || LIVES) - f.lives));
     $("lives" + i).setAttribute("aria-label", match.endless ? "" : f.lives + " lives left");
     $("meter" + i).style.transform = "scaleX(" + f.meter / METER_FULL + ")"; $("card" + i).classList.toggle("full", full); if (i === 0) document.body.classList.toggle("smash-ready", full);
   });

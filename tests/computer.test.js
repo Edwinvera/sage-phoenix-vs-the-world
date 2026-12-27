@@ -38,6 +38,9 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
     if (share < 0.35 || share > 0.65) { const more = duel(a, "Medium", b, "Medium", 120, place); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
     check(STAGES[stage].name + ": " + KINDS[a].name + " and " + KINDS[b].name, share > 0.27 && share < 0.73, w + ", " + w.time + " s");
   }
+  // The final boss: a robot that doesn't know his tricks should win on Easy, and sweat on Hard
+  if (mine()) { require("../world.js"); const beat = level => { let won = 0, falls = 0; for (let g = 0; g < 48; g++) { const m = new Match([kinds[g % 16], "theWorld"], { stage: "moon", smashes: true, random }), robot = new Brain(level, random); m.fighters[1].setLevel(level); for (let i = 0; i < 60 * 300 && m.winner === null; i++) m.step([robot.think(m, m.fighters[0]), {}]); if (m.winner === 0) won++; falls += m.fighters[0].falls; } return [won, (falls / 48).toFixed(1)]; };
+    const easy = beat("Easy"), medium = beat("Medium"), hard = beat("Hard"); check("The World: beatable on Easy, tough on Hard", easy[0] >= 44 && hard[0] >= 14 && hard[0] <= 40, "wins of 48, and falls: Easy " + easy + ", Medium " + medium + ", Hard " + hard); }
   const saved = level => { let back = 0; for (let i = 0; i < 68; i++) { const m = new Match([kinds[(i * 5) % 16], "sage"], { endless: true, stage: Object.keys(STAGES)[i % 17] }), side = i % 4 < 2 ? 1 : -1; Object.assign(m.fighters[0], { x: side * (9 + i % 5), y: 2, grounded: false }); m.fighters[1].x = 0; const b = new Brain(level, random); play(m, 300, (i, f) => b.think(m, f)); if (!m.fighters[0].falls) back++; } return back; };
   check("the computer can get home", saved("Hard") >= 58 && saved("Easy") >= 28, "Easy " + saved("Easy") + ", Medium " + saved("Medium") + ", Hard " + saved("Hard") + " of 68");
 }

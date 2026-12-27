@@ -350,6 +350,7 @@ function reactToSmash(event, who, at) {
 // ----- Part 3. Reacting to the fight -----
 function react(event) {
   const who = views[event.who], at = event.x === undefined ? null : V(event.x, event.y, 0);
+  if (event.type.startsWith("world")) { reactToWorld(event, who, at); return; }          // the final boss has his own (globe.js)
   switch (event.type) {
     case "smash": showSmash(event.name, who.look.color, Math.max(1.5, match.showing / 60 + 0.35)); if (match.smash && match.smash.s.type === "tears") SOUNDS.puppy(); else { SOUNDS.smash(); view.shake = 1.2; } break;
     case "ready": effects.burst("star", at.add(V(0, 1, 0)), 40, 6, READY, 0.14, 0.7, 0); effects.shockwave(at, 2.4, "#ffe066"); SOUNDS.ready(); break;
@@ -374,7 +375,7 @@ function react(event) {
     case "land": if (event.speed > 6) { effects.ringDust(at, limit(event.speed / 14, 0.5, 1.4)); SOUNDS.land(); } break;
     case "hit": {
       const power = limit((event.speed - 5) / 28, 0, 1);
-      effects.hit(at, power, views[1 - event.who].look.sparks); SOUNDS.hit(power);
+      effects.hit(at, power, views[1 - event.who].look.sparks); SOUNDS.hit(power); if (who.bump) who.bump(1 + power * 3);
       view.shake = Math.max(view.shake, power * 2.2); bumpPercent(event.who); break;
     }
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
@@ -417,10 +418,10 @@ function react(event) {
     case "return": who.unstretch(); SOUNDS.back(); break;
     case "start": showBig("GO!", 700); SOUNDS.start(); break;
     case "win": {
-      if (mode === "solo" && event.who === 0 && match.fighters[0].kind === "cleanQueen" && match.fighters[1].kind === "unclePoop") unlockSecret();      // she scrubbed him clean!
+      if (alone() && event.who === 0 && match.fighters[0].kind === "cleanQueen" && match.fighters[1].kind === "unclePoop") unlockSecret();      // she scrubbed him clean!
       showBig(event.who < 0 ? "Tie!" : "Game!", 1500); SOUNDS.win();
       const finished = match;
-      setTimeout(() => { if (match === finished) openMenu("over"); }, 2600);
+      setTimeout(() => { if (match === finished) { if (mode === "arcade") arcadeOver(); else openMenu("over"); } }, 2600);
     }
   }
 }

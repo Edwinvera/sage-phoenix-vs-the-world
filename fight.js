@@ -62,6 +62,8 @@ const STAGES = {
   blockWorld: { name: "Block World", home: "blocky", half: 7.6, blast: BLAST,                        // blocks that slide along a grid, stopping at each end
     platforms: [{ half: 1.2, path: t => [-4.2, 2.9 + limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [4.2, 2.9 - limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [limit(Math.sin(t * 0.5) * 2.4, -1.3, 1.3), 4.9] }] },
   classroom: { name: "Gingy's Classroom", home: "gingy", half: 8.0, blast: BLAST, platforms: [{ x: -4.6, y: 2.3, half: 1.5 }, { x: 0, y: 3.9, half: 1.9 }, { x: 4.6, y: 2.3, half: 1.5 }] },
+  // Everybody weighs less up here! home is empty: The World only visits
+  moon: { name: "The Moon", half: 8.6, float: 0.82, blast: BLAST, platforms: [{ half: 1.6, path: t => [-5.0, 2.7 + Math.sin(t * 0.7) * 0.3] }, { half: 1.6, path: t => [5.0, 2.7 - Math.sin(t * 0.7) * 0.3] }] },
   couch: { name: "Couch Canyon", home: "butt", half: 8.2, blast: BLAST, platforms: [{ x: -5.0, y: 2.5, half: 1.6 }, { x: 5.0, y: 2.5, half: 1.6 }, { x: 0, y: 4.4, half: 1.5 }] }
 };
 STAGES.bathroom.home = "unclePoop"; STAGES.sewer.home = "poopiest"; STAGES.house.home = "uncleEd";
@@ -446,9 +448,14 @@ const toward = (v, goal, by) => v < goal ? Math.min(goal, v + by) : Math.max(goa
 //   hurt, down (knocked flat), dizzy (shield broke), ledge, climb, gone (out), entry (coming back),
 //   cling (latched onto someone), clung, slip (whoops!), smash (showing off), smashed (caught in one), faint (puppy eyes),
 //   grab (reaching), holding, throw, held (someone's got you), stuck (in glue), wrapped (in a burrito), helpless (after a rescue move)
+// Bosses are too big for the normal rules. Each one has a file of its own and signs up here (see world.js)
+const BOSSES = {};
+const statsOf = kind => (KINDS[kind] || BOSSES[kind].stats);
+const makeFighter = (match, index, kind, x, facing) => BOSSES[kind] ? BOSSES[kind].make(match, index, kind, x, facing) : new Fighter(match, index, kind, x, facing);
+
 class Fighter {
   constructor(match, index, kind, x, facing) {
-    Object.assign(this, { match, place: match.stage, index, kind, stats: KINDS[kind], x, y: 0, facing, lives: LIVES, percent: 0, meter: 0, kos: 0, falls: 0 });
+    Object.assign(this, { match, place: match.stage, index, kind, stats: statsOf(kind), x, y: 0, facing, lives: LIVES, percent: 0, meter: 0, kos: 0, falls: 0 });
     this.reset();
   }
   reset() {
@@ -652,7 +659,7 @@ class Fighter {
     if (!this.grounded && this.moveTime < at) { this.vx *= 0.8; this.float(); }
     if (this.moveTime !== at) return;
     const foe = this.other(), busy = ["gone", "entry", "held", "holding", "throw", "ledge", "climb", "shield"].includes(foe.state);
-    if (busy || foe.safe || foe.vanished || this.swapWait || Math.hypot(foe.x - this.x, foe.y - this.y) > SWAP_REACH) return this.tell("fizzle");
+    if (busy || foe.boss || foe.safe || foe.vanished || this.swapWait || Math.hypot(foe.x - this.x, foe.y - this.y) > SWAP_REACH) return this.tell("fizzle");
     for (const spot of ["x", "y", "grounded", "platform"]) [this[spot], foe[spot]] = [foe[spot], this[spot]];
     this.vx = this.vy = foe.vx = foe.vy = foe.kx = foe.ky = 0;
     this.swapWait = SWAP_WAIT; this.facing = Math.sign(foe.x - this.x) || this.facing;
@@ -916,6 +923,7 @@ function touches(x, y, r, target) {
 }
 function takeHit(match, attacker, target, hit, way, spot) {
   if (target.safe > 0 || target.state === "gone") return false;
+  if (target.boss) return target.ouch(match, attacker, hit, way, spot);
   const pause = Math.round(4 + hit.damage * 0.45);
   if (countering(target)) {                          // Phoenix's mirror or Redy's squish: right back at you!
     target.tell("counter", { x: spot.x, y: spot.y }); target.freeze = 12; if (!attacker) return false; target.facing = -way;
@@ -985,7 +993,7 @@ class Match {
     this.platforms = this.stage.platforms.map(p => Object.assign({}, p)); this.movePlatforms(); this.slime = null;
     this.items = []; this.wantItems = !!options.items; this.nextItem = 300;
     this.wantSmashes = !!options.smashes; this.smash = null; this.showing = 0;       // lying around, waiting to be picked up
-    this.fighters = kinds.map((kind, i) => new Fighter(this, i, kind, i ? 3 : -3, i ? -1 : 1));
+    this.fighters = kinds.map((kind, i) => makeFighter(this, i, kind, i ? 3 : -3, i ? -1 : 1));
   }
   // inputs: for each fighter, { left: true, attack: true, ... }
   step(inputs) {
@@ -1092,7 +1100,7 @@ class Match {
       const { slip } = ITEMS[item.type];
       if (slip && item.resting) for (const f of this.fighters) if (!item.gone && f.canSlip() && f.y === item.on.y && Math.abs(f.x - item.x) < 0.45 + f.stats.wide * 0.4) { item.gone = true; f.slipOn(slip); }
       for (const f of this.fighters) {
-        if (item.gone || item.wait || f.item || f.vanished || !["free", "land", "squat"].includes(f.state) || !touches(item.x, item.y + 0.3, 0.3, f)) continue;
+        if (item.gone || item.wait || f.boss || f.item || f.vanished || !["free", "land", "squat"].includes(f.state) || !touches(item.x, item.y + 0.3, 0.3, f)) continue;
         const { heal } = ITEMS[item.type];
         if (ITEMS[item.type].slip) continue;             // nobody picks that up
         if (heal && f.percent < 1) continue;             // not hungry
@@ -1134,6 +1142,10 @@ class Match {
     }
   }
   latchOn(f, foe) {
+    if (foe.boss) {                                    // nothing to hold on to: take one big bite instead
+      const { cling } = f.moveInfo(f.move); f.already.push(foe.index);
+      takeHit(this, f, foe, { damage: Math.round((cling.damage * cling.ticks + cling.end.damage) * 0.7) }, f.facing, { x: f.x + f.facing * 0.5, y: f.y + 0.8 }); return;
+    }
     if (foe.safe || foe.grabSafe || f.state !== "attack" || ["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw", "cling"].includes(foe.state)) return;
     f.clingMove = f.move; f.clingLeft = 40 + Math.min(60, foe.percent * 0.5); f.facing = Math.sign(foe.x - f.x) || f.facing; f.go("cling"); f.grounded = false; f.platform = null;
     foe.vx = foe.kx = foe.ky = 0; foe.vy = Math.min(0, foe.vy); foe.freeze = 0; foe.stun = 0; foe.fastFall = false; foe.vanished = false; foe.buffer = {}; foe.facing = -f.facing; foe.go("clung"); foe.safe = 2;
@@ -1273,7 +1285,7 @@ class Match {
   }
   checkOut(f) {
     const { side, top, bottom } = this.stage.blast;
-    if (f.state === "gone" || f.state === "entry") return;
+    if (f.boss || f.state === "gone" || f.state === "entry") return;
     // Flying off the top only counts if you were knocked there
     if (Math.abs(f.x) < side && f.y > bottom && !(f.y > top && f.state === "hurt")) return;
     f.falls++; f.lives--;
@@ -1289,4 +1301,4 @@ class Match {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { STAGES, ITEMS, SMASHES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
+if (typeof module !== "undefined") module.exports = { Fighter, BOSSES, takeHit, touches, pullIn, FRAME, STAGES, ITEMS, SMASHES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };

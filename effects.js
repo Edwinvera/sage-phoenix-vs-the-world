@@ -204,7 +204,7 @@ class Effects {
   }
   update(dt) {
     this.shots = this.shots.filter(seen => {
-      const { shot, mesh, hoops } = seen, tumbles = !["arcaneBolt", ...CLOUDS, "bark", "howlWave", "soapSpray", "wetFloor", "bubbleNest"].includes(shot.type), sparks = SHOT_SPARKS[shot.type], at = mesh.position;
+      const { shot, mesh, hoops } = seen, tumbles = !["arcaneBolt", ...CLOUDS, "bark", "howlWave", "soapSpray", "wetFloor", "bubbleNest"].includes(shot.type) && !mesh.upright, sparks = SHOT_SPARKS[shot.type], at = mesh.position;
       at.set(shot.x, shot.y, 0);
       if (shot.field) {
         if (!seen.field) { seen.field = makeForcefield(SHOTS[shot.type].field.r); seen.field.position.copy(at); this.scene.remove(mesh); this.scene.add(seen.field); seen.mesh = seen.field; }

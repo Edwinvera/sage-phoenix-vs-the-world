@@ -256,6 +256,29 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   m = new Match(["sage", "phoenix"], { endless: true, smashes: true }); Object.assign(m.fighters[0], { x: 0, meter: METER_FULL }); m.fighters[1].x = 2; play(m, 330, i => ({ special: i > 2 && i < 6, right: i > 292, attack: i > 292 && i < 296 })); check("and you can hit them while they're out", m.fighters[1].percent > 34, m.fighters[1].percent);
   m = ready("phoenix", 2.6, () => ({ shield: true })); check("a shield can take a little of one", !m.log.some(e => e.type === "smashCaught") || m.fighters[1].shield < 60, m.fighters[1].shield.toFixed(0));
 }
+// ----- The World -----
+{
+  const { World, WORLD_LEVELS } = require("../world.js");
+  // Puts you in front of one attack and says how much it hurt
+  const face = (attack, plan, percent = 0, frames = 260) => { const m = new Match(["sage", "theWorld"], { stage: "moon", smashes: true }), [hero, boss] = m.fighters; hero.x = -2; boss.x = 2.5; boss.percent = percent; boss.resting = 9999; boss.side = 1; boss.go(attack); boss.struck = false;
+    for (let i = 0; i < frames; i++) { m.step([plan(i, hero, boss, m), {}]); boss.resting = 9999; } return hero.percent; };
+  const stand = () => ({}), angry = WORLD_LEVELS.Medium.health * 0.6;
+  for (const attack of ["roll", "slam", "satellite", "meteors"]) check("The World's " + attack + " gets you if you just stand there", face(attack, stand) > 3);
+  check("shield his roll", face("roll", (i, h, b) => ({ shield: b.spin && Math.abs(b.x - h.x) < 4.5 })) === 0);
+  check("jump over his roll", face("roll", (i, h, b) => ({ jump: b.rolling && b.x - h.x < 5.5 && b.x > h.x - 1 && (h.vy > 0.5 || h.grounded || h.airJump) && i % 14 < 12 })) === 0, "");
+  check("run from his slam, then jump the wave", face("slam", (i, h, b, m) => { const wave = m.shots.find(s => s.type === "worldWave" && Math.abs(s.x - h.x) < 2.4); return { left: b.state === "slam" && b.time > 68, jump: !!wave }; }) === 0);
+  check("shield his satellite, both ways", face("satellite", (i, h, b) => ({ shield: b.satellite && Math.abs(b.satellite.x - h.x) < 2.5 })) === 0);
+  check("shield his sneeze", face("sneeze", (i, h) => ({ shield: i > 68 && i < 125 }), angry) === 0);
+  check("a sneeze never blows you off the edge if you're standing", face("sneeze", stand, angry, 60) === 0);
+  let m = new Match(["sage", "theWorld"], { stage: "moon" }), [hero, boss] = m.fighters; hero.x = 0; boss.x = 1.6; hero.facing = 1; play(m, 20, i => ({ attack: i < 3 })); check("you can hit him, and he stays put", boss.percent > 0 && Math.abs(boss.x - 1.6) < 1.5 && boss.state === "free", boss.percent);
+  m = new Match(["sage", "theWorld"], { stage: "moon" }); [hero, boss] = m.fighters; hero.x = 0; boss.x = 1.4; play(m, 60, i => ({ shield: i < 12, attack: i > 3 && i < 8 })); check("you can't pick up a planet", !["held", "holding"].includes(hero.state) && boss.state !== "held");
+  m = new Match(["sage", "theWorld"], { stage: "moon" }); [hero, boss] = m.fighters; boss.percent = boss.health; m.step([{}, {}]); check("no grumpiness left: you win!", m.winner === 0 && boss.state === "beaten");
+  for (const kind in KINDS) {                          // everybody's four specials and Final Smash, right in his face
+    m = new Match([kind, "theWorld"], { stage: "moon", smashes: true }); [hero, boss] = m.fighters; let odd = 0;
+    for (let i = 0; i < 1500; i++) { boss.percent = Math.min(boss.percent, 100); boss.resting = 999; if (hero.state === "free" && !m.smash && hero.grounded) { hero.x = 0; boss.x = 2.6; hero.facing = 1; if (i > 1000) hero.meter = METER_FULL; } const way = ["up", "down", "right", "none"][Math.floor(i / 60) % 4]; m.step([{ special: i % 20 < 3, [i > 1000 ? "none" : way]: true }, {}]); if (![hero.x, hero.y, boss.x, boss.y, boss.percent].every(Number.isFinite) || Math.abs(boss.x) > 14 || boss.y > 12 || boss.y < -1) odd++; }
+    check(KINDS[kind].name + "'s specials work on a planet", odd === 0 && boss.percent > 25, odd + ", " + Math.round(boss.percent));
+  }
+}
 // ----- Chaos: thousands of random button mashes -----
 {
   let seed = 7; const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
