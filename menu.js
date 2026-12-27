@@ -21,7 +21,7 @@ function getFighter(kind) { return cast[kind] = cast[kind] || new FighterView(ki
 function makeTheRest() {
   const free = kind => !cast[kind] && (kind !== SECRET || unlocked), kind = hoping && free(hoping) ? hoping : Object.keys(LOOKS).find(free);
   if (!kind) return;
-  if (!playing) { getFighter(kind); if (picking && faceOff().includes(kind)) meet(); }          // not during a fight: it would skip
+  if (!playing) { getFighter(kind); if (picking && tab !== "moves" && faceOff().includes(kind)) meet(); }          // not during a fight: it would skip
   setTimeout(makeTheRest, playing ? 1000 : hoping && free(hoping) ? 10 : 160);
 }
 
@@ -58,7 +58,7 @@ function cheerUp() { match.fighters.forEach((f, i) => { f.cheering = cheers[i] >
 function drawShowdown() {
   const w = screenBox.clientWidth, h = screenBox.clientHeight, top = $("showdown").clientHeight, low = h - top, ratio = renderer.getPixelRatio();
   renderer.setScissorTest(true);
-  if (tab === "stage") {                                            // two friends visiting a place
+  if (tab === "stage" || tab === "moves") {                                            // two friends visiting a place
     camera.aspect = w / top; camera.updateProjectionMatrix(); renderer.setViewport(0, low, w, top); renderer.setScissor(0, low, w, top); renderer.render(scene, camera);
   } else {
     const { back, stands, lens, light } = showdown, fog = scene.fog, u = back.material.uniforms, shown = stage.group.visible; stage.group.visible = false; scene.fog = null; back.visible = true; setLight(light);
@@ -81,7 +81,7 @@ function drawShowdown() {
 // ----- Part 3. Opening and closing -----
 // why: "pick" = the showdown screen, "pause", or "over"
 function openMenu(why) {
-  playing = false; letGo(); picking = why === "pick";
+  playing = false; letGo(); picking = why === "pick"; hushed = false; $("rules").hidden = false; $("manual").hidden = !picking; $("how").textContent = "Move list";
   document.body.classList.add("menu"); document.body.classList.toggle("picking", picking);
   (picking ? $("rules-tab") : $("panel")).append($("rules"));                    // one set of buttons, shared by both screens
   if (picking) { looking = null; showTab("fighters"); }
@@ -94,9 +94,10 @@ function openMenu(why) {
 }
 function closeMenu() { picking = false; document.body.classList.remove("menu", "picking"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); resize(); }
 function showTab(name) {
-  tab = name; looking = null; document.body.classList.toggle("touring", name === "stage"); if (name === "stage") setStage(place);
-  for (const other of ["fighters", "stage", "rules"]) { $("tab-" + other).setAttribute("aria-pressed", other === name); $(other === "fighters" ? "roster" : other === "stage" ? "places" : "rules-tab").hidden = other !== name; }
-  meet(); view.middle.set(0, 2, 0);
+  tab = name; looking = null; document.body.classList.toggle("touring", name === "stage"); document.body.classList.toggle("learning", name === "moves"); if (name === "stage") setStage(place);
+  for (const other of ["fighters", "stage", "moves", "rules"]) { $("tab-" + other).setAttribute("aria-pressed", other === name); $({ fighters: "roster", stage: "places", moves: "moves-tab", rules: "rules-tab" }[other]).hidden = other !== name; }
+  if (name === "moves") { openManual($("moves-tab"), Object.keys(LOOKS)); showMoves(picks[Math.max(0, choosing)]); } else { hushed = false; meet(); }
+  view.middle.set(0, 2, 0);
 }
 function showLabels() {
   const pair = faceOff(), set = (id, on) => $(id).setAttribute("aria-pressed", on), onOff = on => on ? "On" : "Off";
@@ -136,12 +137,16 @@ $("pick-cleanQueen").classList.add("bonus");
 $("roster").onpointerleave = () => lookAt(null);
 for (const name in STAGES) makeCard("place-" + name, "places", STAGES[name].name, "place-" + name, "#cfe3ee", () => choosePlace(name));
 for (const i of [0, 1]) $("slot" + i).onclick = () => { choosing = i; if (tab !== "fighters") showTab("fighters"); else showLabels(); };
-for (const name of ["fighters", "stage", "rules"]) $("tab-" + name).onclick = () => showTab(name);
-for (const name of ["solo", "duo", "practice"]) $(name).onclick = () => { mode = name; showLabels(); };
+for (const name of ["fighters", "stage", "moves", "rules"]) $("tab-" + name).onclick = () => showTab(name);
+for (const name of ["solo", "duo", "practice"]) $(name).onclick = () => { mode = name; showLabels(); if (tab === "moves") showMoves(acting.kind); };
 for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
 $("go").onclick = () => startMatch(mode);
 $("rematch").onclick = () => startMatch(mode);
 $("change").onclick = () => { choosing = 0; openMenu("pick"); };
+$("how").onclick = () => {                      // the move list, while paused
+  const open = $("manual").hidden; $("manual").hidden = !open; $("rules").hidden = open; $("how").textContent = open ? "Back" : "Move list";
+  if (open) { openManual($("panel"), picks); showMoves(picks[0]); }
+};
 $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
@@ -160,7 +165,7 @@ try { unlocked = localStorage.getItem("worldUncleEd") === "yes"; } catch (e) { /
 function unlockSecret() {
   if (unlocked) return;
   unlocked = true; try { localStorage.setItem("worldUncleEd", "yes"); } catch (e) { /* same */ }
-  startSound(); SOUNDS.swap(); SOUNDS.win(); hint("Squeaky clean! Uncle Ed joins the fight, and you can visit his house."); showSecret(); makeTheRest();
+  startSound(); hushed = false; SOUNDS.swap(); SOUNDS.win(); if (picking && tab === "moves") openManual($("moves-tab"), Object.keys(LOOKS)); hint("Squeaky clean! Uncle Ed joins the fight, and you can visit his house."); showSecret(); makeTheRest();
 }
 let hintTimer = 0;
 function hint(words) { $("hint").textContent = words; $("hint").hidden = false; clearTimeout(hintTimer); hintTimer = setTimeout(() => { $("hint").hidden = true; }, 7000); }
@@ -173,7 +178,7 @@ showSecret();
 
 // ----- Part 6. Starting a fight, and the score -----
 function startMatch(newMode) {
-  mode = newMode; startSound(); looking = null;
+  mode = newMode; startSound(); looking = null; hushed = false;
   const kinds = picks.slice();
   setStage(place);
   match = new Match(kinds, { stage: place, items: wantItems, smashes: wantSmashes, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });

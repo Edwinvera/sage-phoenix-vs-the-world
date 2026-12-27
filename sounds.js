@@ -6,7 +6,7 @@
 // =====================================================================
 
 const SOUND_VOLUME = 0.5;
-let audio = null, loudness = null, noise = null, soundOn = true;
+let audio = null, loudness = null, noise = null, soundOn = true, hushed = false;
 
 function startSound() {
   if (!audio) {
@@ -26,7 +26,7 @@ function toggleSound() { soundOn = !soundOn; if (loudness) loudness.gain.value =
 
 // A tone that slides from one pitch to another
 function tone(shape, from, to, seconds, volume, wait = 0) {
-  if (!audio || audio.state !== "running") return;
+  if (!audio || hushed || audio.state !== "running") return;
   const t = audio.currentTime + wait, wave = audio.createOscillator(), gain = audio.createGain();
   wave.type = shape; wave.frequency.setValueAtTime(from, t); wave.frequency.exponentialRampToValueAtTime(Math.max(20, to), t + seconds);
   gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(volume, t + 0.005); gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
@@ -34,7 +34,7 @@ function tone(shape, from, to, seconds, volume, wait = 0) {
 }
 // A puff of static through a filter: whooshes and smacks
 function hiss(kind, from, to, seconds, volume, wait = 0) {
-  if (!audio || audio.state !== "running") return;
+  if (!audio || hushed || audio.state !== "running") return;
   const t = audio.currentTime + wait, source = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
   source.buffer = noise; source.loop = true; filter.type = kind; filter.Q.value = 1.2;
   filter.frequency.setValueAtTime(from, t); filter.frequency.exponentialRampToValueAtTime(to, t + seconds);

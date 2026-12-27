@@ -76,6 +76,10 @@ Up + special saves you when you fall, but then you can't do anything until you l
 
 - **Esc** or **P** pauses, **R** resets practice, **M** is sound. Drag to look around, scroll to zoom, double-click to reset.
 
+## The move list
+Press **Moves** on the showdown screen, pick a fighter and tap a move. They'll act it out on repeat, with the buttons shown.
+In the middle of a fight, pause and press **Move list** to look up you and your rival. The words are in `moves.js`.
+
 ## Final Smashes
 Hitting and getting hit fills the bar under your score. When you're glowing, let go of the directions and press **special**.
 Everyone's can be dodged, and a shield can take a little of it. A button under Rules turns them off.
@@ -158,6 +162,7 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `sounds.js` | Sound effects, made with code |
 | `main.js` | Lights, camera, controls and the game loop |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
+| `moves.js` | The move list: what every move is called, what it does, and the little demos |
 | `pictures/` | Pictures for the cards. `tests/pictures.js` takes them again if you change how someone looks |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node world/tests/fight.test.js` |
 | `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node world/tests/computer.test.js` (add `1 4` for part 1 of 4, to run parts at the same time) |
@@ -171,7 +176,7 @@ Every character and place is made in code. The only image files are the photos o
 - [x] First real game: all 4 specials each, grabs, and a computer opponent
 - [x] Full roster: Uncle Poop, Otis, Daisy, Poopiest, Pooperton, Redy, Baby Bear, and Uncle Ed (secret)
 - [x] Stages and items
-- [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper and the showdown screen
+- [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper, the showdown screen and the move list
 - [ ] Arcade mode: story, final boss and unlocks
 - [ ] Polish: menus, music, gamepads and balance
 

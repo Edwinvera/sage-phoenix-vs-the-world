@@ -112,9 +112,10 @@ function updateCamera(dt) {
   const seen = match ? match.fighters.filter(f => f.state !== "gone") : [];
   const xs = seen.map(f => limit(f.x, -12, 12)), ys = seen.map(f => limit(f.y, -5, 10));
   if (!xs.length) { xs.push(0); ys.push(0); }
-  const left = Math.min(...xs) - 3.2, right = Math.max(...xs) + 3.2, low = Math.min(...ys, 1) - 2.5, high = Math.max(...ys) + 3.4;
+  const close = picking && tab === "moves" && match && !match.smash;                                   // the move list: come closer
+  const side = close ? 1.6 : 3.2, left = Math.min(...xs) - side, right = Math.max(...xs) + side, low = Math.min(...ys, 1) - (close ? 1.9 : 2.5), high = Math.max(...ys) + (close ? 2.5 : 3.4);
   const star = match && match.showing > 0 && match.smash ? match.fighters[match.smash.who] : null;    // showing off? Zoom in!
-  const tall = star ? 4.4 : Math.max(high - low, (right - left) / camera.aspect, 6.4);
+  const tall = star ? 4.4 : Math.max(high - low, (right - left) / camera.aspect, close ? 4.4 : 6.4);
   const distance = tall / (2 * Math.tan(camera.fov * Math.PI / 360)) * view.zoom;
   const middle = star ? V(star.x, star.y + 1.2, 0) : V((left + right) / 2, (low + high) / 2, 0);
   const ease = 1 - Math.exp(-dt * (star ? 9 : 4.5));
@@ -465,16 +466,18 @@ function palInput(f) {
 function advance() {
   gameTime += STEP;
   if (match.countdown > 0 && match.countdown % 50 === 0) { showBig(String(match.countdown / 50), 600); SOUNDS.tick(); }
-  match.step(match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
+  const demo = picking && tab === "moves"; hushed = demo && acting.round > 0;          // a demo makes noise once, not forever
+  match.step(demo ? actingInputs() : match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
   tapped.clear();
   match.events.slice().forEach(react);
   for (const fighter of views) fighter.update(STEP);
   effects.update(STEP);
   itemShow.update(STEP, match, views); finalShow.update(STEP, match, views);
-  if (picking) cheerUp();
-  if (picking && tab !== "stage") return;                                  // nobody can see the stage
+  if (picking && !demo) cheerUp();
+  if (picking && tab !== "stage" && !demo) return;                                  // nobody can see the stage
   stage.update(STEP, gameTime, match);
   updateCamera(STEP);
+  if (demo) actAgain();
 }
 // Light up a place: [color, how bright] for the sun and the back light, [above, below, how bright] for the sky
 function setLight({ sun: [color, power], sky: [above, below, soft], back: [cool, edge] }) {
