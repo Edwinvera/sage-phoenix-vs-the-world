@@ -73,7 +73,7 @@ function playSound(sound, t, speed, volume, out, seconds) {
 const SONGS = {
   // Tiptoe... tiptoe... pffft. A tuba tries to be sneaky
   unclePoop: { title: "Something Stinks", loud: 1.3, bpm: 126, bar: 8, beat: 2, swing: 0.28, low: "A2", order: "ABAC",
-    band: { lead: ["reed", 0.17], bass: ["tuba", 0.19], chop: ["thin", 0.075], drums: [0.16], fart: ["unclePoop", 0.34] },
+    band: { lead: ["reed", 0.237], bass: ["tuba", 0.164], chop: ["thin", 0.178], drums: [0.257], fart: ["unclePoop", 0.34] },
     parts: {
       A: { chords: "Dm Dm A7 A7 Dm Gm A7 Dm",
         lead: `D5 . F5 . E5 . D5 . | A4 - . G#4 A4 - . . | C#5 . E5 . G5 . E5 . | A4 - . G#4 A4 - . . | D5 . F5 . A5 . F5 . | G5 . A#5 . A5 G5 - . | E5 . G5 F5 E5 D5 C#5 . | D5 - . . . . . .`,
@@ -91,7 +91,7 @@ const SONGS = {
 
   // All rise for the king. Hold your nose for the king
   poopiest: { title: "The Royal Flush", bpm: 96, bar: 16, beat: 4, low: "F2", order: "AABAB",
-    band: { lead: ["brass", 0.120, { double: -12 }], bass: ["tuba", 0.19], chop: ["reed", 0.050], drums: [0.19], fart: ["poopiest", 0.62] },
+    band: { lead: ["brass", 0.162, { double: -12 }], bass: ["tuba", 0.188], chop: ["reed", 0.146], drums: [0.228], fart: ["poopiest", 0.62] },
     parts: {
       A: { chords: "Cm Cm Ab Eb Fm Cm G7 Cm",
         lead: `C5 - - C5 C5 - G4 - C5 - D#5 - - - D5 - | C5 - - - G4 - - - . . . . . . . . | G#4 - - G#4 G#4 - C5 - D#5 - G#5 - - - G5 - | G5 - - - D#5 - - - . . . . . . . .
@@ -107,7 +107,7 @@ const SONGS = {
 
   // A waltz with its nose in the air. Do pardon the toots
   pooperton: { title: "Pardon Me, Waltz", loud: 1.6, bpm: 172, bar: 6, beat: 2, low: "G2", order: "ABAC",
-    band: { lead: ["harpsichord", 0.24], bass: ["round", 0.19], chop: ["thin", 0.085], drums: [0.09], fart: ["pooperton", 0.20] },
+    band: { lead: ["harpsichord", 0.279], bass: ["round", 0.158], chop: ["thin", 0.135], drums: [0.111], fart: ["pooperton", 0.20] },
     parts: {
       A: { chords: "G G D7 D7 D7 D7 G G G G7 C C D7 D7 G G",
         lead: `D5 - B4 - D5 - | G5 - - - F#5 - | E5 - D5 - C5 - | A4 - - - . . | C5 - A4 - C5 - | F#5 - - - E5 - | D5 - C5 - B4 - | D5 - - - . .
@@ -126,7 +126,7 @@ const SONGS = {
 
   // Funk bass. The bass is farts
   butt: { title: "Both Cheeks", bpm: 104, bar: 16, beat: 4, swing: 0.10, low: "E2", order: "AABAB",
-    band: { lead: ["reed", 0.165], bass: ["tuba", 0.08], chop: ["thin", 0.075], drums: [0.20], fart: ["butt", 0.40], solo: ["butt", 0.40] },
+    band: { lead: ["reed", 0.311], bass: ["tuba", 0.213], chop: ["thin", 0.216], drums: [0.267], fart: ["butt", 0.40], solo: ["butt", 0.40] },
     parts: {
       A: { chords: "Em7 Em7 Em7 Em7 A7 A7 Em7 Em7",
         lead: `. . . . . . . . B4 - D5 . E5 . D5 . | B4 . . . . . . . . . . . . . . . | . . . . . . . . G5 - E5 . D5 . E5 . | B4 . A4 . G4 . E4 . . . . . . . . .
@@ -146,8 +146,8 @@ const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", 
 const noteNumber = name => { const [, letter, octave] = name.match(/^([A-G]#?)(\d)$/); return NOTE_NAMES.indexOf(letter) + (Number(octave) + 1) * 12; };
 const pitchOf = number => 440 * 2 ** ((number - 69) / 12);                                // 69 is the A that orchestras tune to
 function readChord(name) {
-  const [, letter, flat, kind] = name.match(/^([A-G])([b#]?)(.*)$/), root = NOTE_NAMES.indexOf(flat === "b" ? FLATS[letter + "b"] : letter + flat), sad = kind[0] === "m", seven = kind.endsWith("7");
-  return { root, steps: { 1: 0, 3: sad ? 3 : 4, 4: 5, 5: 7, 7: 10, 8: 12 }, notes: [0, sad ? 3 : 4, 7, seven ? 10 : 12] };
+  const [, letter, flat, kind] = name.match(/^([A-G])([b#]?)(.*)$/), root = NOTE_NAMES.indexOf(flat === "b" ? FLATS[letter + "b"] : letter + flat), sad = kind[0] === "m" && !kind.startsWith("maj"), seven = kind.endsWith("7"), grand = kind.startsWith("maj");
+  return { root, steps: { 1: 0, 3: sad ? 3 : 4, 4: 5, 5: 7, 6: 9, 7: grand ? 11 : 10, 8: 12 }, notes: [0, sad ? 3 : 4, 7, seven ? (grand ? 11 : 10) : 12] };
 }
 // Turn the letters into a list: for each slice of time, which notes start?
 function readSong(song) {
@@ -162,10 +162,12 @@ function readSong(song) {
         const word = line[i % line.length], chord = chords[Math.floor(i / song.bar)]; if (word === "." || word === "-") continue;
         let hold = 1; while (i + hold < long && line[(i + hold) % line.length] === "-") hold++;
         const add = (who, more) => slices[start + i].push(Object.assign({ who, hold }, more));
-        if (track === "drums") add("drums", { drum: word });
+        if (track === "drums") for (const drum of word) add("drums", { drum });
         else if (track === "chop") add("chop", { notes: chord.notes.map(step => { let n = rootOf(chord) + step; while (n < 60) n += 12; return n; }) });
         else if (track === "bass" || track === "funk") { const n = rootOf(chord) + chord.steps[word[0]] - (word.endsWith(",") ? 12 : 0); add("bass", { notes: [n] }); if (track === "funk") add("fart", { notes: [n] }); }
-        else add(track, { notes: [noteNumber(word)] });
+        else if (track === "arp") { let n = rootOf(chord); while (n < 67) n += 12; add("arp", { notes: [n + chord.steps[word[0]] + (word.endsWith("'") ? 12 : 0)] }); }
+        else { const top = noteNumber(word); add(track, { notes: [top] }); const { harmony = 0 } = song.band[track][2] || {};
+          for (let n = top - 3, sung = 0; sung < harmony; n--) if (chord.notes.some(step => (chord.root + step - n) % 12 === 0)) { add(track, { notes: [n], soft: 0.55 }); sung++; n -= 2; } }      // find notes from the chord below the tune
       }
     }
   }
@@ -175,14 +177,18 @@ function readSong(song) {
 // ----- Part 4. The instruments -----
 // A wave is a recipe: how much of the note, how much of twice the note, three times the note...
 const pulse = wide => Array.from({ length: 24 }, (_, i) => 2 / ((i + 1) * Math.PI) * Math.sin((i + 1) * Math.PI * wide));
-const WAVES = { reed: pulse(0.25), thin: pulse(0.125), brass: Array.from({ length: 20 }, (_, i) => 0.62 / (i + 1) * (i < 6 ? 1 : 0.6)), tuba: [0.7, 0.45, 0.28, 0.16, 0.08, 0.04], round: [0.8, 0.12, 0.10, 0.03], harpsichord: pulse(0.10) };
+const WAVES = { reed: pulse(0.25), thin: pulse(0.125), brass: Array.from({ length: 20 }, (_, i) => 0.62 / (i + 1) * (i < 6 ? 1 : 0.6)), tuba: [0.7, 0.45, 0.28, 0.16, 0.08, 0.04], round: [0.8, 0.12, 0.10, 0.03], harpsichord: pulse(0.10),
+  bell: [0.7, 0, 0, 0.28, 0, 0, 0.10], musicbox: [0.8, 0.05, 0.22, 0, 0.12, 0, 0.05], flute: [0.8, 0.22, 0.10, 0.03], ooh: [0.7, 0.5, 0.16, 0.10, 0.03], square: pulse(0.5), boing: [0.8, 0, 0.3, 0, 0.12], surf: pulse(0.30), strings: Array.from({ length: 16 }, (_, i) => 0.6 / (i + 1)), buzz: pulse(0.5) };
 // How each one fades: [how loud it stays, how fast it gets there]
-const FADES = { harpsichord: [0.12, 0.16], tuba: [0.55, 0.12], round: [0.5, 0.15], brass: [0.75, 0.10], reed: [0.65, 0.09], thin: [0.3, 0.06] };
+const FADES = { harpsichord: [0.12, 0.16], tuba: [0.55, 0.12], round: [0.5, 0.15], brass: [0.75, 0.10], reed: [0.65, 0.09], thin: [0.3, 0.06], bell: [0.08, 0.18], musicbox: [0.10, 0.22], flute: [0.85, 0.15], ooh: [0.8, 0.12], square: [0.7, 0.10], boing: [0.4, 0.12], surf: [0.15, 0.10], strings: [0.8, 0.15], buzz: [0.9, 0.1] };
+// Some don't start on the right note: they slide up to it. [from how far below, how long it takes]
+const SLIDES = { boing: [0.62, 0.075], ooh: [0.94, 0.06], strings: [0.97, 0.03] };
 const recipes = {}, drumSounds = {};
 function recipe(name) { return recipes[name] || (recipes[name] = audio.createPeriodicWave(new Float32Array(WAVES[name].length + 1), new Float32Array([0, ...WAVES[name]]), { disableNormalization: true })); }
 function playNote(voice, notes, t, seconds, volume, out) {
   const wave = audio.createOscillator(), gain = audio.createGain(), [stay, quick] = FADES[voice], end = t + seconds;
   wave.setPeriodicWave(recipe(voice)); wave.frequency.setValueAtTime(pitchOf(notes[0]), t);
+  if (SLIDES[voice]) { const [low, long] = SLIDES[voice]; wave.frequency.setValueAtTime(pitchOf(notes[0]) * low, t); wave.frequency.exponentialRampToValueAtTime(pitchOf(notes[0]), t + long); }
   if (notes.length > 1) for (let i = 1; t + i / 32 < end; i++) wave.frequency.setValueAtTime(pitchOf(notes[i % notes.length]), t + i / 32);     // the chord trick
   gain.gain.setValueAtTime(0.0001, t); gain.gain.linearRampToValueAtTime(volume, t + 0.006); gain.gain.setTargetAtTime(volume * stay, t + 0.006, quick); gain.gain.setTargetAtTime(0, end - 0.02, 0.012);
   wave.connect(gain); gain.connect(out); wave.start(t); wave.stop(end + 0.06);
@@ -191,7 +197,12 @@ const DRUMS = {                                             // [seconds, what it
   K: [0.20, t => Math.sin(2 * Math.PI * (52 * t + 5.5 * (1 - Math.exp(-t * 32)))) * Math.exp(-t * 17)],
   T: [0.55, t => (Math.sin(2 * Math.PI * (65 * t + 1.6 * (1 - Math.exp(-t * 20)))) + 0.4 * Math.sin(2 * Math.PI * 131 * t) * Math.exp(-t * 6)) * Math.exp(-t * 6)],
   S: [0.17, t => (Math.random() * 2 - 1) * 0.55 * Math.exp(-t * 24) + Math.sin(2 * Math.PI * 190 * t) * 0.4 * Math.exp(-t * 32)],
-  H: [0.05, (t, last) => ((Math.random() * 2 - 1) - last) * 0.16 * Math.exp(-t * 85)]
+  H: [0.05, (t, last) => ((Math.random() * 2 - 1) - last) * 0.16 * Math.exp(-t * 85)],
+  W: [0.07, t => Math.sin(2 * Math.PI * 880 * t) * 0.5 * Math.exp(-t * 70)],
+  C: [0.14, t => (Math.random() * 2 - 1) * 0.45 * (t < 0.012 ? Math.exp(-t * 200) : Math.exp(-(t - 0.012) * 32))],
+  J: [0.10, t => (Math.sin(2 * Math.PI * 5200 * t) + Math.sin(2 * Math.PI * 6700 * t) + Math.sin(2 * Math.PI * 8100 * t)) * 0.07 * Math.exp(-t * 40)],
+  P: [0.09, t => Math.sin(2 * Math.PI * (420 * t + 4200 * t * t)) * 0.5 * Math.sin(Math.PI * Math.min(1, t / 0.09))],
+  B: [0.16, t => Math.tanh(3 * Math.sin(2 * Math.PI * (300 * t - 520 * t * t)) + (Math.random() - 0.5)) * 0.5 * Math.sin(Math.PI * Math.min(1, t / 0.16))]
 };
 function drumSound(name) {
   if (drumSounds[name]) return drumSounds[name];
@@ -203,12 +214,12 @@ function drumSound(name) {
 // ----- Part 5. The conductor -----
 let musicOn = true, nowPlaying = null, nextUp = null, waited = 0;     // nowPlaying = { name, song, slices, slice, time, out }
 function playSlice(player) {
-  const { song, slices, slice, out } = player, long = 60 / song.bpm / song.beat, t = player.time + (slice % 2 ? long * (song.swing || 0) : 0);
-  for (const { who, hold, notes, drum } of slices[slice]) {
+  const { song, slices, slice, out } = player, fast = (1 + (song.rush || 0) * slice / slices.length) * (song.angry && match && match.fighters.some(f => f.angry) ? song.angry : 1), long = 60 / song.bpm / song.beat / fast, t = player.time + (slice % 2 ? long * (song.swing || 0) : 0);
+  for (const { who, hold, notes, drum, soft = 1 } of slices[slice]) {
     const [voice, volume, more] = song.band[who];
     if (drum) playSound(drumSound(drum), t, 1, voice, out);
     else if (FARTS[voice]) playSound(fartSound(voice, true), t, pitchOf(notes[0]) / FARTS[voice].note, volume, out, Math.max(0.09, hold * long * 0.92));
-    else { playNote(voice, notes, t, hold * long * 0.92, volume, out); if (more && more.double) playNote(voice, notes.map(n => n + more.double), t, hold * long * 0.92, volume * 0.7, out); }
+    else { playNote(voice, more && more.trill ? [notes[0], notes[0] + more.trill] : notes, t, hold * long * 0.92, volume * soft, out); if (more && more.double) playNote(voice, notes.map(n => n + more.double), t, hold * long * 0.92, volume * 0.7, out); }
   }
   player.time += long; player.slice = (slice + 1) % slices.length;
 }
@@ -216,18 +227,24 @@ function startSong(name) {
   const out = audio.createGain(); out.gain.value = 0; out.connect(loudness);
   return { name, song: SONGS[name], slices: readSong(SONGS[name]), slice: 0, time: audio.currentTime + 0.1, out };
 }
-// Which song fits? The stage's own song first. If it doesn't have one yet, a fighter's theme
+// Which song fits right now?
+const themeOf = kind => SONGS[kind] ? kind : "moon";                       // The World lives on the Moon
+const youWon = () => match.winner !== null && (match.winner === 0 || mode === "duo" && match.winner > 0);
 function songNow() {
   if (!musicOn || !match) return null;
-  return [match.stage.home, ...match.fighters.map(f => f.kind)].find(kind => SONGS[kind]) || null;
+  if (picking && tab === "ladder") return run && run.rung >= run.foes.length ? "victory" : themeOf(beside);      // arcade: whoever's talking brings their own music
+  if (picking && tab === "moves") return themeOf(match.fighters[0].kind);                   // meet the fighter, hear their theme
+  if (picking && tab !== "stage") return "menu";
+  if (youWon()) return "victory";
+  return match.stage.home || Object.keys(STAGES).find(name => STAGES[name] === match.stage);
 }
 // Quieter in the menus, so you can think
-const songVolume = () => MUSIC_VOLUME * (match.winner !== null ? 0.25 : playing ? 1 : picking ? 0.6 : 0.3);
+const songVolume = () => MUSIC_VOLUME * (youWon() ? 0.8 : match.winner !== null && !picking ? 0.25 : playing ? 1 : picking ? 0.6 : 0.3);
 function conduct() {
   if (!audio || audio.state !== "running" || document.hidden) return;
   const want = songNow(), have = nowPlaying ? nowPlaying.name : null;
   // Wait a moment before changing the song, so pointing at lots of fighters isn't a mess
-  if (want !== have) { waited = want === nextUp ? waited + 1 : 0; nextUp = want; if (waited >= (nowPlaying ? 5 : 1)) { if (nowPlaying) { const { out } = nowPlaying; out.gain.setTargetAtTime(0, audio.currentTime, 0.12); setTimeout(() => out.disconnect(), 1200); } nowPlaying = want && startSong(want); waited = 0; } } else nextUp = want;
+  if (want !== have) { waited = want === nextUp ? waited + 1 : 0; nextUp = want; if (waited >= (want === "victory" ? 16 : nowPlaying ? 5 : 1)) { if (nowPlaying) { const { out } = nowPlaying; out.gain.setTargetAtTime(0, audio.currentTime, 0.12); setTimeout(() => out.disconnect(), 1200); } nowPlaying = want && startSong(want); waited = 0; } } else nextUp = want;
   if (!nowPlaying) return;
   nowPlaying.out.gain.setTargetAtTime(songVolume() * (nowPlaying.song.loud || 1), audio.currentTime, 0.15);
   if (nowPlaying.time < audio.currentTime) nowPlaying.time = audio.currentTime + 0.05;     // we were away. Pick up where we left off

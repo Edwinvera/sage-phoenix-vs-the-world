@@ -160,7 +160,8 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `finals.js` | What Final Smashes look like. The rules for them are in `fight.js`, in `SMASHES` |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
-| `music.js` | The songs, written as letters and numbers, and a fart for every stinky fighter |
+| `music.js` | The band that plays the songs, the four stinky themes, and their farts |
+| `songs.js` | All the other songs |
 | `bored.js` | What each fighter does when you stand still for a few seconds |
 | `main.js` | Lights, camera, controls and the game loop |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
@@ -183,10 +184,10 @@ Every character and place is made in code. The only image files are the photos o
 - [x] Stages and items
 - [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper, the showdown screen and the move list
 - [x] Arcade mode: story, final boss and unlocks
-- [ ] Polish: music (4 of 16 themes done), idle shows (done), gamepads and balance
+- [ ] Polish: music (done), idle shows (done), gamepads and balance
 
 ## Music
-The songs are chiptunes, played live by the code in `music.js`. A stage plays its owner's theme. If that stage has no theme yet, you hear a fighter's theme instead. Turn it off with **Music** in the Rules tab.
+The songs are chiptunes, played live by the code in `music.js`. Every stage plays its owner's theme. To hear one, open the **Stage** tab and tap a stage, or look a fighter up in the **Moves** tab. Turn it off with **Music** in the Rules tab.
 
 | Theme | Home | Sounds like |
 |---|---|---|
@@ -194,6 +195,22 @@ The songs are chiptunes, played live by the code in `music.js`. A stage plays it
 | The Royal Flush | The Twisted Sewer (Poopiest) | A heavy royal march, but gross |
 | Pardon Me, Waltz | The Ballroom (Pooperton) | A waltz with its nose in the air |
 | Both Cheeks | Couch Canyon (My Butt) | Funk. The bass is farts |
+| Cartwheel Queen | Sage's Gym | Bouncy, sparkly pop |
+| Arcane Arcade | Phoenix's arcade | Mysterious, magical, twinkly |
+| Boing! | The Toy Shelf (Redy) | Every note bounces |
+| Honey Nap | Honey Hollow (Baby Bear) | A lullaby, with bees |
+| Licensed to Scrub | Uncle Ed's House | Sneaky spy jazz |
+| Big Dog Strut | The Backyard (Otis) | Funky and proud. Woof |
+| Zoomies! | The Beach (Daisy) | Surf rock at full speed |
+| Close Shave | The Barber Shop (My Beard) | A barbershop quartet that starts to crawl |
+| Deep Blue Bubble | The Fish Tank (Bumblebee) | Floaty and dreamy |
+| Squeaky Clean | The Laundry (Clean Queen) | Disco |
+| Square One | Block World (Blocky) | Old-school 8-bit |
+| Sugar Rush | The Classroom (Gingy) | Holiday bells that keep speeding up |
+| The Battle of Coachwood | Coachwood | The main battle theme |
+| Grumpy Planet | The Moon (The World) | The boss theme. It speeds up when he's angry |
+| Pick a Side | The menus | Easygoing |
+| You Did It! | When you win | A celebration |
 
 Changed a song? Run `node tests/music.test.js` to check that every bar adds up.
 
