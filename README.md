@@ -160,6 +160,8 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `finals.js` | What Final Smashes look like. The rules for them are in `fight.js`, in `SMASHES` |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
+| `music.js` | The songs, written as letters and numbers, and a fart for every stinky fighter |
+| `bored.js` | What each fighter does when you stand still for a few seconds |
 | `main.js` | Lights, camera, controls and the game loop |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
 | `arcade.js` | Arcade mode: the story, who you fight, saving, and an ending for everybody. All the words are at the top |
@@ -181,7 +183,19 @@ Every character and place is made in code. The only image files are the photos o
 - [x] Stages and items
 - [x] Extras: 6 more fighters, 13 home arenas, Final Smashes, toilet paper, the showdown screen and the move list
 - [x] Arcade mode: story, final boss and unlocks
-- [ ] Polish: menus, music, gamepads and balance
+- [ ] Polish: music (4 of 16 themes done), idle shows (done), gamepads and balance
+
+## Music
+The songs are chiptunes, played live by the code in `music.js`. A stage plays its owner's theme. If that stage has no theme yet, you hear a fighter's theme instead. Turn it off with **Music** in the Rules tab.
+
+| Theme | Home | Sounds like |
+|---|---|---|
+| Something Stinks | The Bathroom (Uncle Poop) | A tuba on tiptoes |
+| The Royal Flush | The Twisted Sewer (Poopiest) | A heavy royal march, but gross |
+| Pardon Me, Waltz | The Ballroom (Pooperton) | A waltz with its nose in the air |
+| Both Cheeks | Couch Canyon (My Butt) | Funk. The bass is farts |
+
+Changed a song? Run `node tests/music.test.js` to check that every bar adds up.
 
 ## Arcade mode
 Uncle Ed spilled his Grumpy Smoothie on the whole World. Pick a fighter, win 6 fights to cheer everybody up, then climb to the Moon for the final boss. Lose, and you can try again as often as you like: whoever beat you starts the next try a bit worn out. Your spot is saved on that computer.

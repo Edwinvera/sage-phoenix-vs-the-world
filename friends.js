@@ -63,11 +63,12 @@ function buildCleanQueen() {
   bucket.add(lathe([[0, 0], [0.12, 0], [0.17, 0.24], [0.185, 0.25], [0.15, 0.25], [0.11, 0.03], [0, 0.03]], toyMaterial("#2f9bff", { roughness: 0.25, rim: 0.6, side: THREE.DoubleSide })), lathe([[0, 0.20], [0.145, 0.20]], toyMaterial("#d8f6ff", { roughness: 0.05, rim: 1 }))); puppet.root.add(vacuum, broom, bucket);
   const cloud = new THREE.Group(); let time = 0; vacuum.visible = broom.visible = bucket.visible = spray.visible = false;
   return { puppet, face, idle: queenIdle, run: step => runPose(step, "queen"), stride: RUN_STRIDE * 1.2, poses: QUEEN_POSES, top: 2.28, middle: 1.05, portrait: [1.72, 1.66, 2.95],
-    update(dt, power, rule) {
+    update(dt, power, rule, bored) {
       if (!rule) return;
       time += dt; const move = rule.state === "attack" ? rule.move : "", t = rule.moveTime;
       spray.visible = move === "soapSpray" && t < 26; vacuum.visible = move === "vacuumCharge" && t < 46; broom.visible = move === "broomRide" && t > 6 && t < 56; bucket.visible = move === "wetFloor" && t < 24;
       if (vacuum.visible) { vacuum.position.set(0, 0, 0.12); vacuum.rotation.z = Math.sin(time * 50) * 0.02; if (t > 14 && t < 32) effects.addBit("puff", puppet.root.localToWorld(V(between(-0.4, 0.4), between(0, 0.5), 1.5)), V(-rule.facing * 3, 0, 0), DUST, 0.06, 0.25, 0); }
+      if (bored && bored.broom) { broom.visible = true; const l = puppet.root.worldToLocal(puppet.worldSpot("handL")), r = puppet.root.worldToLocal(puppet.worldSpot("handR")); broom.position.copy(l.add(r).multiplyScalar(0.5)); broom.rotation.set(-1.95, 0, 0); return; }      // just sweeping
       if (broom.visible) { broom.position.set(0, 0.86, 0.12); broom.rotation.x = -0.15 + Math.sin(time * 9) * 0.05; effects.addBit("star", puppet.root.localToWorld(V(between(-0.1, 0.1), 0.86, -0.75)), V(-rule.facing, -1, 0), SPARKLE, 0.07, 0.5, 1); }
       if (bucket.visible) { const l = puppet.root.worldToLocal(puppet.worldSpot("handL")), r = puppet.root.worldToLocal(puppet.worldSpot("handR")); bucket.position.copy(l.add(r).multiplyScalar(0.5)); bucket.position.y -= 0.18; bucket.rotation.x = t < 9 ? -0.2 : 1.5; }
     } };

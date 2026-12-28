@@ -111,7 +111,7 @@ function showLabels() {
   for (const name of MODES) set(name, mode === name);
   document.body.classList.toggle("climbing", mode === "arcade"); $("go").textContent = mode !== "arcade" ? "Fight!" : continuing() ? "Continue!" : "Start!";
   $("tab-stage").textContent = "Stage: " + STAGES[place].name;
-  $("sound").textContent = "Sound: " + onOff(soundOn); $("quality").textContent = "Graphics: " + quality; $("items").textContent = "Items: " + onOff(wantItems); $("smashes").textContent = "Final Smashes: " + onOff(wantSmashes);
+  $("sound").textContent = "Sound: " + onOff(soundOn); $("music").textContent = "Music: " + onOff(musicOn); $("quality").textContent = "Graphics: " + quality; $("items").textContent = "Items: " + onOff(wantItems); $("smashes").textContent = "Final Smashes: " + onOff(wantSmashes);
 }
 
 
@@ -156,6 +156,7 @@ $("how").onclick = () => {                      // the move list, while paused
 $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
+$("music").onclick = () => { startSound(); toggleMusic(); showLabels(); };
 $("items").onclick = () => { wantItems = !wantItems; showLabels(); };
 $("smashes").onclick = () => { wantSmashes = !wantSmashes; showLabels(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };

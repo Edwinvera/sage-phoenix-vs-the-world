@@ -178,7 +178,7 @@ class FighterView {
   follow(rule, label, color) {
     this.show(true);
     this.rule = rule; this.label = label; this.color = color;
-    Object.assign(this, { step: 0, lastFoot: 0, turn: rule.facing * 0.8, flip: 0, roll: 0, trick: 1, flipsSeen: 0, swung: null, pose: this.body.idle(0), lie: 0, squash: 0 });
+    Object.assign(this, { step: 0, lastFoot: 0, turn: rule.facing * 0.8, flip: 0, roll: 0, trick: 1, flipsSeen: 0, swung: null, still: 0, bored: null, goof: { spin: 0, flip: 0, wheel: 0, lift: 0, squash: 1 }, pose: this.body.idle(0), lie: 0, squash: 0 });
     if (this.tag.material.map) this.tag.material.map.dispose();
     this.tag.material.map = drawnTexture(256, 128, c => {
       c.font = "bold 64px 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineJoin = "round";
@@ -202,6 +202,7 @@ class FighterView {
           const running = Math.min(1, speed / 4.5);
           if (running > 0.12) { pose = blendPoses(idle, this.body.run(this.step), Math.min(1, running * 1.3)); turn = 0.72 + running * 0.62; snap = 34; }
           else if (rule.downHeld) pose = P.crouch;
+          else if (this.bored) return { pose: boredPose(BORED[this.kind], this.bored.t, idle, rule.facing), turn: this.bored.turn * rule.facing, snap: 40, spin: 0, flip: 0, lie: 0, wheel: 0 };
         } else {
           turn = 1.05;
           pose = rule.hovering ? P.hover : blendPoses(P.fall, P.rise, limit(rule.vy / 8 + 0.4, 0, 1));
@@ -279,6 +280,10 @@ class FighterView {
       }
       this.roll = rule.state === "hurt" && rule.tumbling ? this.roll - dt * limit(Math.hypot(rule.kx, rule.ky) * 0.9, 4, 16) : 0;
     }
+    // Nobody's playing with them? Then they entertain themselves (bored.js)
+    const bored = this.bored = getBored(this, dt), goof = this.goof;
+    if (bored) Object.assign(goof, { spin: bored.spin * rule.facing, flip: bored.flip, wheel: bored.wheel * rule.facing, lift: bored.lift, squash: bored.squash });
+    else for (const part in goof) { const rest = part === "squash" ? 1 : 0, circle = Math.PI * 2; if (["spin", "flip", "wheel"].includes(part)) goof[part] -= Math.round(goof[part] / circle) * circle; goof[part] += (rest - goof[part]) * Math.min(1, dt * 22); }      // back to normal, quickly
     const want = this.choosePose(rule), ease = 1 - Math.exp(-dt * want.snap);
     if (!frozen) this.pose = blendPoses(this.pose, want.pose, ease);
     this.turn += (want.turn - this.turn) * (1 - Math.exp(-dt * 18));
@@ -308,15 +313,16 @@ class FighterView {
     if (!frozen && move && rule.move === "bellySlide" && move.dash && rule.moveTime >= move.dash.from && rule.moveTime < move.dash.to && rule.grounded) effects.runDust(V(rule.x - rule.facing * 0.5, rule.y + 0.05, 0.2), rule.facing);
     if (charging && Math.random() < 0.35) effects.addBit("star", V(rule.x + between(-0.9, 0.9), rule.y + between(0.1, 1.9), between(0, 0.5)), V(0, 1.6, 0), this.look.sparks, 0.05 + charging * 0.05, 0.35, 0);
 
-    pivot.position.set(rule.x + wiggle, rule.y + this.middle - this.lie * (body.sink || (this.middle < 0.9 ? 0.2 : 1)), rule.state === "cling" ? 0.38 : 0);      // hugging from the front
-    pivot.rotation.set(want.flip, this.turn + want.spin, want.wheel);
+    pivot.position.set(rule.x + wiggle, rule.y + this.middle * goof.squash + goof.lift - this.lie * (body.sink || (this.middle < 0.9 ? 0.2 : 1)), rule.state === "cling" ? 0.38 : 0);      // hugging from the front
+    pivot.rotation.set(want.flip + goof.flip, this.turn + want.spin + goof.spin, want.wheel + goof.wheel); pivot.scale.set(1 / Math.sqrt(goof.squash), goof.squash, 1 / Math.sqrt(goof.squash));
     spot.position.set(rule.x, rule.y, 0);
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
     const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped", "clung", "slip", "smashed", "faint"].includes(rule.state), shout = ["attack", "grab", "throw", "cling", "smash"].includes(rule.state) || rule.cheering;
     const sad = rule.state === "smash" && match.smash && match.smash.s.type === "tears", melting = rule.state === "smashed" && match.smash && match.smash.s.type === "tears" && match.smash.caught < 40;
-    body.face.update(dt, sad ? (match.showing > 0 || match.smash.t < 6 ? "puppy" : "cry") : melting ? "smile" : ouch ? "ouch" : shout ? "shout" : "smile");
-    body.update(dt, charging || (move ? 0.7 : 0), rule);
+    if (bored && bored.shut && body.face.untilBlink !== undefined) body.face.untilBlink = -0.06;
+    body.face.update(dt, sad ? (match.showing > 0 || match.smash.t < 6 ? "puppy" : "cry") : melting ? "smile" : bored ? bored.face || "smile" : ouch ? "ouch" : shout ? "shout" : "smile");
+    body.update(dt, charging || (move ? 0.7 : bored && bored.power || 0), bored && bored.rush ? Object.assign(Object.create(rule), { vx: bored.rush }) : rule, bored);
     this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0; this.honey.visible = rule.slowed > 0 && !hidden;
     if (this.honey.visible) this.honey.scale.setScalar(Math.min(1, rule.slowed / 25));
     if (rule.mixed > 0 && Math.random() < 0.2) { const a = -this.clock * 7; effects.addBit("star", V(rule.x + Math.cos(a) * 0.55, rule.y + body.top + 0.2, Math.sin(a) * 0.4), V(0, 0, 0), ["#ffc21a", "#ffffff"], 0.09, 0.4, 0); }
@@ -493,7 +499,7 @@ function advance() {
   tapped.clear();
   match.events.slice().forEach(react);
   for (const fighter of views) fighter.update(STEP);
-  effects.update(STEP);
+  effects.update(STEP); moveFloaters(STEP);
   itemShow.update(STEP, match, views); finalShow.update(STEP, match, views);
   if (picking && !demo) cheerUp();
   if (picking && tab !== "stage" && !demo) return;                                  // nobody can see the stage
