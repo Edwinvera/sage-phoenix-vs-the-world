@@ -36,6 +36,8 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
     const a = STAGES[stage].home || kinds[0], b = kinds.filter(k => k !== a)[(s * 3 + i * 7) % 15], place = { stage, items: true };
     let w = duel(a, "Medium", b, "Medium", 60, place), share = w[0] / (w[0] + w[1]);
     if (share < 0.35 || share > 0.65) { const more = duel(a, "Medium", b, "Medium", 120, place); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
+    // Some of these run out of time a lot, so luck can last. Still lopsided? 300 more, and judge them all
+    if (share < 0.27 || share > 0.73) { const more = duel(a, "Medium", b, "Medium", 300, place); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
     check(STAGES[stage].name + ": " + KINDS[a].name + " and " + KINDS[b].name, share > 0.27 && share < 0.73, w + ", " + w.time + " s");
   }
   // The final boss: a robot that doesn't know his tricks should win on Easy, and sweat on Hard
