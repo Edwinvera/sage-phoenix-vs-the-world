@@ -13,6 +13,9 @@
 
 // ----- Part 1. Numbers to play with -----
 const FRAME = 1 / 60;
+// Every browser works out sin and cos a tiny, tiny bit differently, way behind the decimal point.
+// Online, two computers must get EXACTLY the same fight, so we round that tiny bit away.
+const same = { round: v => Math.round(v * 1e9) / 1e9, sin: a => same.round(Math.sin(a)), cos: a => same.round(Math.cos(a)), hypot: (x, y) => same.round(Math.sqrt(x * x + y * y)) };
 const GRAVITY = 34, FALL_SPEED = 14, FAST_FALL_SPEED = 21;
 const JUMP_SPEED = 14.4, SHORT_HOP_SPEED = 9.8;    // tap jump for a short hop, hold for a full one
 const GROUND_ACCEL = 60, AIR_ACCEL = 27, STOPPING = 46;
@@ -33,37 +36,37 @@ const STAGES = {
     platforms: [{ x: -4.1, y: 2.5, half: 1.6 }, { x: 4.1, y: 2.5, half: 1.6 }, { x: 0, y: 4.7, half: 1.6 }] },
   // Bars of soap that slide back and forth, and a sponge that doesn't
   bathroom: { name: "Uncle Poop's Bathroom", half: 7.9, blast: BLAST,
-    platforms: [{ half: 1.6, path: t => [-4.0 + Math.sin(t * 0.7) * 1.5, 2.5] }, { half: 1.6, path: t => [4.0 + Math.sin(t * 0.7) * 1.5, 2.5] }, { x: 0, y: 4.8, half: 1.4 }] },
+    platforms: [{ half: 1.6, path: t => [-4.0 + same.sin(t * 0.7) * 1.5, 2.5] }, { half: 1.6, path: t => [4.0 + same.sin(t * 0.7) * 1.5, 2.5] }, { x: 0, y: 4.8, half: 1.4 }] },
   // Pipes that go up and down, and slime that shoots out of the floor. It bubbles first!
   sewer: { name: "Twisted Sewer", half: 7.2, blast: BLAST,
-    platforms: [{ half: 1.6, path: t => [-4.2, 2.6 + Math.sin(t * 0.8) * 0.8] }, { half: 1.6, path: t => [4.2, 2.6 - Math.sin(t * 0.8) * 0.8] }],
+    platforms: [{ half: 1.6, path: t => [-4.2, 2.6 + same.sin(t * 0.8) * 0.8] }, { half: 1.6, path: t => [4.2, 2.6 - same.sin(t * 0.8) * 0.8] }],
     slime: { spots: [-2.6, 5.2, 0, -5.2, 2.6], every: 660, warning: 110, lasts: 45, r: 0.62, high: 5.2, damage: 8, base: 17, grow: 4, angle: 86 } },
   // Two floating books and a chandelier that swings
   house: { name: "Uncle Ed's House", half: 8.4, blast: BLAST,
-    platforms: [{ x: -5.0, y: 2.4, half: 1.5 }, { x: 5.0, y: 2.4, half: 1.5 }, { half: 1.5, path: t => { const a = Math.sin(t * 0.9) * 0.36; return [Math.sin(a) * 7, 11.7 - Math.cos(a) * 7]; } }] },
+    platforms: [{ x: -5.0, y: 2.4, half: 1.5 }, { x: 5.0, y: 2.4, half: 1.5 }, { half: 1.5, path: t => { const a = same.sin(t * 0.9) * 0.36; return [same.sin(a) * 7, 11.7 - same.cos(a) * 7]; } }] },
   // ----- Everybody's home. home = who lives there -----
   gym: { name: "Sage's Gym", home: "sage", half: 7.9, blast: BLAST,                                  // a balance beam up top, two swings that aren't quite in step
-    platforms: [{ half: 1.3, path: t => { const a = Math.sin(t * 1.1) * 0.3; return [-4.4 + Math.sin(a) * 6, 8.6 - Math.cos(a) * 6]; } }, { half: 1.3, path: t => { const a = Math.sin(t * 1.1 + 1) * 0.3; return [4.4 + Math.sin(a) * 6, 8.6 - Math.cos(a) * 6]; } }, { x: 0, y: 4.9, half: 1.9 }] },
+    platforms: [{ half: 1.3, path: t => { const a = same.sin(t * 1.1) * 0.3; return [-4.4 + same.sin(a) * 6, 8.6 - same.cos(a) * 6]; } }, { half: 1.3, path: t => { const a = same.sin(t * 1.1 + 1) * 0.3; return [4.4 + same.sin(a) * 6, 8.6 - same.cos(a) * 6]; } }, { x: 0, y: 4.9, half: 1.9 }] },
   arcade: { name: "Phoenix's Arcane Arcade", home: "phoenix", half: 7.6, blast: BLAST,               // three rings that circle slowly
-    platforms: [0, 1, 2].map(i => ({ half: 1.25, path: t => { const a = t * 0.35 + i * Math.PI * 2 / 3; return [Math.cos(a) * 4.4, 3.6 + Math.sin(a) * 1.2]; } })) },
+    platforms: [0, 1, 2].map(i => ({ half: 1.25, path: t => { const a = t * 0.35 + i * Math.PI * 2 / 3; return [same.cos(a) * 4.4, 3.6 + same.sin(a) * 1.2]; } })) },
   ballroom: { name: "Pooperton's Ballroom", home: "pooperton", half: 8.2, blast: BLAST, platforms: [{ x: -4.8, y: 2.6, half: 1.7 }, { x: 4.8, y: 2.6, half: 1.7 }] },
   toyShelf: { name: "Redy's Toy Shelf", home: "redy", half: 7.6, blast: BLAST, platforms: [{ x: -4.6, y: 2.2, half: 1.3 }, { x: -1.5, y: 3.9, half: 1.2 }, { x: 4.0, y: 2.8, half: 1.7 }] },
   honeyHollow: { name: "Honey Hollow", home: "babyBear", half: 7.8, blast: BLAST,                    // a leaf that floats up and down
-    platforms: [{ x: -4.3, y: 2.4, half: 1.5 }, { x: 4.3, y: 2.4, half: 1.5 }, { half: 1.4, path: t => [Math.sin(t * 0.5) * 1.2, 4.6 + Math.sin(t) * 0.4] }] },
+    platforms: [{ x: -4.3, y: 2.4, half: 1.5 }, { x: 4.3, y: 2.4, half: 1.5 }, { half: 1.4, path: t => [same.sin(t * 0.5) * 1.2, 4.6 + same.sin(t) * 0.4] }] },
   backyard: { name: "Otis's Backyard", home: "otis", half: 8.4, blast: BLAST, platforms: [{ x: -4.6, y: 2.7, half: 1.7 }, { x: 3.6, y: 2.4, half: 1.5 }] },
   beach: { name: "Daisy's Beach", home: "daisy", half: 8.4, blast: BLAST,                            // surfboards bobbing on the waves
-    platforms: [{ half: 1.7, path: t => [-4.4 + Math.sin(t * 0.6) * 0.8, 2.5 + Math.sin(t * 1.2) * 0.25] }, { half: 1.7, path: t => [4.4 - Math.sin(t * 0.6) * 0.8, 2.5 - Math.sin(t * 1.2) * 0.25] }] },
-  barber: { name: "The Barber Shop", home: "beard", half: 7.6, blast: BLAST, platforms: [{ x: -4.2, y: 2.4, half: 1.6 }, { x: 4.2, y: 2.4, half: 1.6 }, { half: 1.5, path: t => [Math.sin(t * 0.6) * 2.4, 4.7] }] },
+    platforms: [{ half: 1.7, path: t => [-4.4 + same.sin(t * 0.6) * 0.8, 2.5 + same.sin(t * 1.2) * 0.25] }, { half: 1.7, path: t => [4.4 - same.sin(t * 0.6) * 0.8, 2.5 - same.sin(t * 1.2) * 0.25] }] },
+  barber: { name: "The Barber Shop", home: "beard", half: 7.6, blast: BLAST, platforms: [{ x: -4.2, y: 2.4, half: 1.6 }, { x: 4.2, y: 2.4, half: 1.6 }, { half: 1.5, path: t => [same.sin(t * 0.6) * 2.4, 4.7] }] },
   // Underwater! float = how strong gravity is (1 = normal), so everyone sinks slowly
   tank: { name: "The Fish Tank", home: "bumblebee", half: 7.9, float: 0.86, blast: BLAST,
-    platforms: [{ x: -4.4, y: 2.6, half: 1.6 }, { x: 4.4, y: 2.6, half: 1.6 }, { half: 1.2, path: t => [Math.sin(t * 0.4) * 1.5, 4.9 + Math.sin(t * 0.9) * 0.3] }] },
+    platforms: [{ x: -4.4, y: 2.6, half: 1.6 }, { x: 4.4, y: 2.6, half: 1.6 }, { half: 1.2, path: t => [same.sin(t * 0.4) * 1.5, 4.9 + same.sin(t * 0.9) * 0.3] }] },
   laundry: { name: "The Sparkling Laundry Room", home: "cleanQueen", half: 7.9, blast: BLAST,        // baskets on a clothesline
-    platforms: [{ half: 1.5, path: t => [-4.2 + Math.sin(t * 0.55) * 1.2, 2.6] }, { half: 1.5, path: t => [4.2 + Math.sin(t * 0.55) * 1.2, 2.6] }, { x: 0, y: 4.8, half: 1.4 }] },
+    platforms: [{ half: 1.5, path: t => [-4.2 + same.sin(t * 0.55) * 1.2, 2.6] }, { half: 1.5, path: t => [4.2 + same.sin(t * 0.55) * 1.2, 2.6] }, { x: 0, y: 4.8, half: 1.4 }] },
   blockWorld: { name: "Block World", home: "blocky", half: 7.6, blast: BLAST,                        // blocks that slide along a grid, stopping at each end
-    platforms: [{ half: 1.2, path: t => [-4.2, 2.9 + limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [4.2, 2.9 - limit(Math.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [limit(Math.sin(t * 0.5) * 2.4, -1.3, 1.3), 4.9] }] },
+    platforms: [{ half: 1.2, path: t => [-4.2, 2.9 + limit(same.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [4.2, 2.9 - limit(same.sin(t * 0.7) * 1.6, -0.8, 0.8)] }, { half: 1.2, path: t => [limit(same.sin(t * 0.5) * 2.4, -1.3, 1.3), 4.9] }] },
   classroom: { name: "Gingy's Classroom", home: "gingy", half: 8.0, blast: BLAST, platforms: [{ x: -4.6, y: 2.3, half: 1.5 }, { x: 0, y: 3.9, half: 1.9 }, { x: 4.6, y: 2.3, half: 1.5 }] },
   // Everybody weighs less up here! home is empty: The World only visits
-  moon: { name: "The Moon", half: 8.6, float: 0.82, blast: BLAST, platforms: [{ half: 1.6, path: t => [-5.0, 2.7 + Math.sin(t * 0.7) * 0.3] }, { half: 1.6, path: t => [5.0, 2.7 - Math.sin(t * 0.7) * 0.3] }] },
+  moon: { name: "The Moon", half: 8.6, float: 0.82, blast: BLAST, platforms: [{ half: 1.6, path: t => [-5.0, 2.7 + same.sin(t * 0.7) * 0.3] }, { half: 1.6, path: t => [5.0, 2.7 - same.sin(t * 0.7) * 0.3] }] },
   couch: { name: "Couch Canyon", home: "butt", half: 8.2, blast: BLAST, platforms: [{ x: -5.0, y: 2.5, half: 1.6 }, { x: 5.0, y: 2.5, half: 1.6 }, { x: 0, y: 4.4, half: 1.5 }] }
 };
 STAGES.bathroom.home = "unclePoop"; STAGES.sewer.home = "poopiest"; STAGES.house.home = "uncleEd";
@@ -397,7 +400,7 @@ function smashZones(z, match) {
     case "vacuum": { const ahead = (foe.x - x) * way; if (ahead > 0 && ahead < s.long && Math.abs(foe.y - y) < 3.4) pullIn(foe, x + way * 0.8, y + 0.4, 20, s.pull * limit(t / 20, 0, 1)); return t > 12 ? [{ x: x + way * 1.0, y: y + 0.8, w: 0.55, h: 0.9 }] : []; }
     // Follows you, then stops. That's your chance to get out
     case "meteor": { const lock = s.lasts - 42; if (t < lock) { const go = 9 * FRAME; z.x = limit(z.x + limit(foe.x - z.x, -go, go), -half, half); z.y = Math.max(0, foe.platform ? foe.y : 0); } return t > s.lasts - 20 ? [{ x: z.x, y: z.y + 1.2, w: s.wide, h: 1.6 }] : []; }
-    case "swarm": { const dx = foe.x - z.x, dy = foe.y + foe.stats.tall / 2 - z.y, far = Math.hypot(dx, dy) || 1, go = Math.min(far, s.speed * limit(t / 40, 0, 1) * FRAME); z.x += dx / far * go; z.y += dy / far * go; return t > 30 ? [{ x: z.x, y: z.y, w: s.r, h: s.r }] : []; }
+    case "swarm": { const dx = foe.x - z.x, dy = foe.y + foe.stats.tall / 2 - z.y, far = same.hypot(dx, dy) || 1, go = Math.min(far, s.speed * limit(t / 40, 0, 1) * FRAME); z.x += dx / far * go; z.y += dy / far * go; return t > 30 ? [{ x: z.x, y: z.y, w: s.r, h: s.r }] : []; }
     case "zoom": {
       if (t < 16) return [];
       me.x += z.way * s.speed * FRAME; me.facing = z.way;
@@ -411,7 +414,7 @@ function smashZones(z, match) {
 }
 function pullIn(foe, x, y, reach, speed) {
   if (foe.safe || foe.vanished || ["gone", "entry", "ledge", "climb", "roll", "spotDodge"].includes(foe.state)) return;
-  const dx = x - foe.x, dy = y - foe.y; if (Math.hypot(dx, dy) > reach) return;
+  const dx = x - foe.x, dy = y - foe.y; if (same.hypot(dx, dy) > reach) return;
   const slower = foe.state === "shield" ? 0.4 : 1, half = foe.platform ? foe.platform.half : foe.place.half, middle = foe.platform ? foe.platform.x : 0;
   foe.x += limit(dx, -speed * FRAME, speed * FRAME) * slower; if (foe.grounded) { if (Math.abs(foe.x - middle) > half && !foe.platform) foe.x = limit(foe.x, middle - half, middle + half); } else foe.y += limit(dy, -speed * FRAME, speed * FRAME) * 0.5;
 }
@@ -655,7 +658,7 @@ class Fighter {
     if (t === 10) { this.vanished = true; this.safe = Math.max(this.safe, 11); this.tell("portalIn"); }
     if (t === 18) {
       // Step through in small hops, so the island still gets in the way
-      const up = (input.up ? 1 : 0) - (input.down ? 1 : 0), dx = way, dy = up || (way ? 0 : 1), size = Math.hypot(dx, dy);
+      const up = (input.up ? 1 : 0) - (input.down ? 1 : 0), dx = way, dy = up || (way ? 0 : 1), size = same.hypot(dx, dy);
       this.grounded = false; this.platform = null;
       for (let i = 0; i < 22; i++) {
         const oldY = this.y;
@@ -679,7 +682,7 @@ class Fighter {
     if (!this.grounded && this.moveTime < at) { this.vx *= 0.8; this.float(); }
     if (this.moveTime !== at) return;
     const foe = this.other(), busy = ["gone", "entry", "held", "holding", "throw", "ledge", "climb", "shield"].includes(foe.state);
-    if (busy || foe.boss || foe.safe || foe.vanished || this.swapWait || Math.hypot(foe.x - this.x, foe.y - this.y) > SWAP_REACH) return this.tell("fizzle");
+    if (busy || foe.boss || foe.safe || foe.vanished || this.swapWait || same.hypot(foe.x - this.x, foe.y - this.y) > SWAP_REACH) return this.tell("fizzle");
     for (const spot of ["x", "y", "grounded", "platform"]) [this[spot], foe[spot]] = [foe[spot], this[spot]];
     this.vx = this.vy = foe.vx = foe.vy = foe.kx = foe.ky = 0;
     this.swapWait = SWAP_WAIT; this.facing = Math.sign(foe.x - this.x) || this.facing;
@@ -871,7 +874,7 @@ class Fighter {
       this.vy = Math.max(this.vy - pull * FRAME, -falling);
       if (this.fastFall && this.vy < 0) this.vy = -FAST_FALL_SPEED;
     }
-    const launch = Math.hypot(this.kx, this.ky);
+    const launch = same.hypot(this.kx, this.ky);
     if (launch > 0) {
       const slower = Math.max(0, launch - LAUNCH_SLOWDOWN * (this.grounded ? 2 : 1) * FRAME) / launch;
       this.kx *= slower; this.ky *= slower;
@@ -939,7 +942,7 @@ class Fighter {
 function touches(x, y, r, target) {
   const { wide, tall } = target.stats, low = target.state === "down" ? 0.3 : wide, high = target.state === "down" ? 0.4 : tall - wide;
   const dx = x - target.x, dy = y - limit(y, target.y + low, target.y + high);
-  return dx * dx + dy * dy < (r + wide) ** 2;
+  return dx * dx + dy * dy < (r + wide) * (r + wide);
 }
 function takeHit(match, attacker, target, hit, way, spot) {
   if (target.safe > 0 || target.state === "gone") return false;
@@ -974,7 +977,7 @@ function takeHit(match, attacker, target, hit, way, spot) {
   if (angle < 0 && target.grounded) angle = 70;      // can't be knocked down through the floor, so bounce
   const a = angle * Math.PI / 180;
   target.vx = target.vy = 0;
-  target.kx = Math.cos(a) * speed * way; target.ky = Math.sin(a) * speed;
+  target.kx = same.cos(a) * speed * way; target.ky = same.sin(a) * speed;
   target.tumbling = speed > TUMBLE_SPEED;
   target.facing = -way; target.freeze = pause; target.fastFall = false; target.hovering = false;
   target.stun = Math.round(4 + speed * STUN_PER_SPEED);
@@ -1009,6 +1012,7 @@ class Match {
   constructor(kinds, options = {}) {
     this.events = []; this.shots = []; this.time = 0; this.winner = null; this.endless = !!options.endless;
     this.countdown = options.countdown || 0; this.stage = STAGES[options.stage || "coachwood"]; this.random = options.random || Math.random;
+    if (options.seed !== undefined) { this.dice = options.seed; this.random = () => { this.dice = (Math.imul(this.dice, 1664525) + 1013904223) >>> 0; return this.dice / 4294967296; }; }      // online: both computers roll the same dice
     this.ground = { x: 0, y: 0, wasY: 0, half: this.stage.half };
     this.platforms = this.stage.platforms.map(p => Object.assign({}, p)); this.movePlatforms(); this.slime = null;
     this.items = []; this.wantItems = !!options.items; this.nextItem = 300;
@@ -1312,4 +1316,4 @@ class Match {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { Fighter, BOSSES, takeHit, touches, pullIn, FRAME, STAGES, ITEMS, SMASHES, SMASH_MOVIES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
+if (typeof module !== "undefined") module.exports = { same, Fighter, BOSSES, takeHit, touches, pullIn, FRAME, STAGES, ITEMS, SMASHES, SMASH_MOVIES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };

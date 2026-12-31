@@ -456,7 +456,8 @@ function readInput(player) {
 const GAME_KEYS = new Set([...SOLO_KEYS, ...DUO_KEYS].flatMap(keys => Object.values(keys).flat()));
 window.addEventListener("keydown", e => {
   if (!document.body.classList.contains("ready")) return;          // still on the title screen
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === "INPUT") return;
+  if (!$("online").hidden) { if (e.code === "Escape") $("online-close").click(); return; }
   if (!playing && e.target.closest && e.target.closest("button") && (e.code === "Space" || e.code === "Enter")) return;
   if (playing && GAME_KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat) { down.add(e.code); tapped.add(e.code); } return; }
   if (e.repeat) return;
@@ -469,7 +470,7 @@ window.addEventListener("keydown", e => {
   if (e.code === "KeyR" && playing && mode === "practice") resetPractice();
 });
 window.addEventListener("keyup", e => down.delete(e.code));
-window.addEventListener("blur", () => { letGo(); if (playing) openMenu("pause"); });
+window.addEventListener("blur", () => { letGo(); if (playing && mode !== "online") openMenu("pause"); });
 for (const button of document.querySelectorAll("[data-hold]")) {
   const name = button.dataset.hold;
   button.addEventListener("pointerdown", e => { e.preventDefault(); button.setPointerCapture(e.pointerId); down.add(name); tapped.add(name); });
@@ -503,9 +504,10 @@ function advance() {
   gameTime += STEP;
   if (match.countdown > 0 && match.countdown % 50 === 0) { showBig(String(match.countdown / 50), 600); SOUNDS.tick(); }
   const demo = picking && tab === "moves"; hushed = demo && acting.round > 0;          // a demo makes noise once, not forever
-  match.step(demo ? actingInputs() : match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
+  match.step(demo ? actingInputs() : match.idle ? [{}, {}] : mode === "online" ? onlineInputs() : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
   tapped.clear();
   match.events.slice().forEach(react);
+  if (mode === "online") useFix();
   finalShow.direct(STEP, match, views);
   for (const fighter of views) fighter.update(STEP);
   effects.update(STEP); moveFloaters(STEP);
@@ -545,8 +547,8 @@ function loop(now) {
   // On a normal 60-a-second screen, take exactly one step per picture. Without this,
   // tiny timing wobbles give 0 steps, then 2, and running looks jerky.
   if (Math.abs(passed - STEP) < STEP * 0.3) { passed = STEP; leftover = 0; }
-  leftover = Math.min(0.1, leftover + Math.max(0, passed) + 1e-6);
-  while (leftover >= STEP) { leftover -= STEP; advance(); }
+  leftover = Math.min(0.1, leftover + Math.max(0, passed) * pace() + 1e-6);
+  while (leftover >= STEP) { if (!canStep()) { leftover = Math.min(leftover, STEP); break; } leftover -= STEP; advance(); }        // online, we may have to wait for our friend
   draw();
 }
 // Who starts all this? The Start button: see title.js

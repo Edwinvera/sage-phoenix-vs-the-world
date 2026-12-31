@@ -229,7 +229,7 @@ function startSong(name) {
 }
 // Which song fits right now?
 const themeOf = kind => SONGS[kind] ? kind : "moon";                       // The World lives on the Moon
-const youWon = () => match.winner !== null && (match.winner === 0 || mode === "duo" && match.winner > 0);
+const youWon = () => match.winner !== null && (match.winner === mySide() || mode === "duo" && match.winner > 0);
 function songNow() {
   if (!musicOn) return null;
   if (atTitle || encore()) return "title";

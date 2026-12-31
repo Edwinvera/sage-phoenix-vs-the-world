@@ -12,7 +12,7 @@ let mode = "solo", skill = "Easy", place = "coachwood", wantItems = true, wantSm
 let picks = ["sage", "phoenix"], choosing = 0, looking = null;     // choosing: which side you're picking for (-1 = both done). looking: who the mouse is on
 let playing = false, picking = false, tab = "fighters", hoping = null, cheers = [0, 0];
 const alone = () => mode === "solo" || mode === "arcade";           // you against the computer
-const SIDES_SAY = { arcade: ["You", "Final boss"], solo: ["You", "Computer"], duo: ["Player 1", "Player 2"], practice: ["You", "Practice pal"] };
+const SIDES_SAY = { arcade: ["You", "Final boss"], solo: ["You", "Computer"], duo: ["Player 1", "Player 2"], practice: ["You", "Practice pal"], online: ["You", "Friend"] };
 // Who's up there right now? Your picks, except where you're having a look at someone else
 function faceOff() { if (tab === "ladder") return [run.hero, beside]; if (mode === "arcade") return [looking || picks[0], BOSS]; const pair = picks.slice(); if (looking && choosing >= 0 && !picks.includes(looking)) pair[choosing] = looking; return pair; }
 
@@ -86,20 +86,21 @@ function drawShowdown() {
 // ----- Part 3. Opening and closing -----
 // why: "pick" = the showdown screen, "pause", or "over"
 function openMenu(why) {
+  if (mode === "online" && why === "pause") say({ t: "paused", on: true });
   playing = false; letGo(); picking = why === "pick"; hushed = false; $("rules").hidden = false; $("manual").hidden = !picking; $("how").textContent = "Move list";
   document.body.classList.add("menu"); document.body.classList.toggle("picking", picking); document.body.classList.remove("laddering");
   (picking ? $("rules-tab") : $("panel")).append($("rules"));                    // one set of buttons, shared by both screens
   if (picking) { looking = null; showTab("fighters"); }
   else {
     const over = why === "over", winner = over && match.winner >= 0 ? match.fighters[match.winner] : null;
-    $("title").textContent = !over ? "Paused" : winner ? (mode === "solo" ? (match.winner ? "The computer wins!" : "You win!") : winner.stats.name + " wins!") : "It's a tie!";
+    $("title").textContent = !over ? "Paused" : winner ? (mode === "online" ? (match.winner === mySide() ? "You win!" : "Your friend wins!") : mode === "solo" ? (match.winner ? "The computer wins!" : "You win!") : winner.stats.name + " wins!") : "It's a tie!";
     if (over && mode === "arcade") $("title").textContent = "So close!";
-    $("resume").hidden = over; $("rematch").hidden = !over; $("rematch").textContent = mode === "arcade" ? "Try again" : "Rematch"; $("change").textContent = mode === "arcade" ? "Leave arcade" : "Change fighters";
+    $("resume").hidden = over; $("rematch").hidden = !over; $("rematch").textContent = mode === "arcade" ? "Try again" : "Rematch"; $("change").textContent = mode === "arcade" ? "Leave arcade" : "Change fighters"; if (mode === "online") online.ready = [false, false];
     $("note").hidden = !(over && mode === "arcade"); if (mode === "arcade") $("note").textContent = "Good news: beating you was hard work. " + statsOf(arcadeFoe()).name + (arcadeFoe() === BOSS ? " starts a little less grumpy this time." : " starts at " + headStart() + "% this time."); showLabels();
   }
   (picking ? $("go") : why === "over" ? $("rematch") : $("resume")).focus({ preventScroll: true });
 }
-function closeMenu() { picking = false; document.body.classList.remove("menu", "picking"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); resize(); }
+function closeMenu() { if (mode === "online") say({ t: "paused", on: false }); picking = false; document.body.classList.remove("menu", "picking"); if (document.activeElement) document.activeElement.blur(); letGo(); playing = true; lastTime = performance.now(); resize(); }
 function showTab(name) {
   tab = name; looking = null; document.body.classList.toggle("touring", name === "stage"); document.body.classList.toggle("learning", name === "moves"); if (name === "stage") setStage(place);
   for (const other of ["fighters", "stage", "moves", "rules"]) { $("tab-" + other).setAttribute("aria-pressed", other === name); $({ fighters: "roster", stage: "places", moves: "moves-tab", rules: "rules-tab" }[other]).hidden = other !== name; }
@@ -108,12 +109,13 @@ function showTab(name) {
 }
 function showLabels() {
   const pair = faceOff(), set = (id, on) => $(id).setAttribute("aria-pressed", on), onOff = on => on ? "On" : "Off";
-  pair.forEach((kind, i) => { const side = $("slot" + i); side.setAttribute("aria-pressed", choosing === i); side.dataset.wait = !cast[kind]; $("slot" + i + "-name").textContent = statsOf(kind).name; $("who" + i).textContent = SIDES_SAY[mode][i] + (choosing === i ? ": choose!" : ""); });
+  pair.forEach((kind, i) => { const side = $("slot" + i); side.setAttribute("aria-pressed", choosing === i); side.dataset.wait = !cast[kind]; $("slot" + i + "-name").textContent = statsOf(kind).name; $("who" + i).textContent = online && mode === "online" ? onlineSays(i) : SIDES_SAY[mode][i] + (choosing === i ? ": choose!" : ""); });
   for (const kind in LOOKS) { const card = $("pick-" + kind), who = mode === "arcade" ? (picks[0] === kind ? 0 : -1) : picks.indexOf(kind); card.setAttribute("aria-pressed", who >= 0); card.dataset.who = who < 0 ? "" : who + 1; }
   for (const name in LEVELS_OF_BRAIN) set("level-" + name, skill === name);
   for (const name in STAGES) set("place-" + name, place === name);
   for (const name of MODES) set(name, mode === name);
-  document.body.classList.toggle("climbing", mode === "arcade"); $("go").textContent = mode !== "arcade" ? "Fight!" : continuing() ? "Continue!" : "Start!";
+  document.body.classList.toggle("climbing", mode === "arcade"); set("online-tab", mode === "online"); if (online) $("room-code").textContent = "Room " + online.code;
+  $("go").textContent = online && mode === "online" ? (online.ready[online.me] ? "Wait!" : "I'm ready!") : mode !== "arcade" ? "Fight!" : continuing() ? "Continue!" : "Start!";
   $("tab-stage").textContent = "Stage: " + STAGES[place].name;
   $("sound").textContent = "Sound: " + onOff(soundOn); $("music").textContent = "Music: " + onOff(musicOn); $("quality").textContent = "Graphics: " + quality; $("items").textContent = "Items: " + onOff(wantItems); $("smashes").textContent = "Final Smashes: " + onOff(wantSmashes);
 }
@@ -123,15 +125,17 @@ function showLabels() {
 // Point at someone and they step up. Click to pick them, then it's the other side's turn.
 function choose(kind) {
   if (kind === SECRET && !unlocked) { hint(RIDDLE); return; }
+  if (mode === "online") { ask({ pick: kind }); return; }
   startSound(); if (choosing < 0 || mode === "arcade") choosing = 0;
   const other = 1 - choosing, both = choosing === 1;
   if (picks[other] === kind) picks[other] = picks[choosing];           // they're taken? Then you two trade
   picks[choosing] = kind; cheers[choosing] = 70; choosing = mode === "arcade" ? 0 : both ? -1 : other; looking = null; SOUNDS.pickUp(); meet();
 }
-function lookAt(kind) { if (kind === looking || (kind === SECRET && !unlocked)) return; const before = faceOff().join(); looking = kind; if (faceOff().join() !== before) meet(); }
+function lookAt(kind) { if (mode === "online" || kind === looking || (kind === SECRET && !unlocked)) return; const before = faceOff().join(); looking = kind; if (faceOff().join() !== before) meet(); }
 function choosePlace(name) {
   if (name === SECRET_PLACE && !unlocked) { hint("Whose house is that? Find the secret fighter first. " + RIDDLE); return; }
   if (name === "moon" && !moonOpen()) { hint("That one's far away! Win Arcade mode to get there."); return; }
+  if (mode === "online") { ask({ place: name }); return; }
   place = name; setStage(name); meet();
 }
 function makeCard(id, box, name, picture, color, pick) {
@@ -145,14 +149,14 @@ for (const kind in LOOKS) {
 $("pick-cleanQueen").classList.add("bonus");
 $("roster").onpointerleave = () => lookAt(null);
 for (const name in STAGES) makeCard("place-" + name, "places", STAGES[name].name, "place-" + name, "#cfe3ee", () => choosePlace(name));
-for (const i of [0, 1]) $("slot" + i).onclick = () => { if (mode === "arcade" && i) return; choosing = i; if (tab !== "fighters") showTab("fighters"); else showLabels(); };
+for (const i of [0, 1]) $("slot" + i).onclick = () => { if (mode === "arcade" && i) return; if (mode !== "online") choosing = i; if (tab !== "fighters") showTab("fighters"); else showLabels(); };
 for (const name of ["fighters", "stage", "moves", "rules"]) $("tab-" + name).onclick = () => showTab(name);
 const MODES = ["arcade", "solo", "duo", "practice"];
-for (const name of MODES) $(name).onclick = () => { mode = name; if (name === "arcade") choosing = 0; showLabels(); if (tab === "moves") showMoves(acting.kind); else if (tab === "stage" && name === "arcade") showTab("fighters"); else meet(); };
+for (const name of MODES) $(name).onclick = () => { leaveRoom(); mode = name; if (name === "arcade") choosing = 0; showLabels(); if (tab === "moves") showMoves(acting.kind); else if (tab === "stage" && name === "arcade") showTab("fighters"); else meet(); };
 for (const name in LEVELS_OF_BRAIN) $("level-" + name).onclick = () => { skill = name; showLabels(); };
-$("go").onclick = () => mode === "arcade" ? startArcade() : startMatch(mode);
-$("rematch").onclick = () => startMatch(mode);
-$("change").onclick = () => { choosing = 0; openMenu("pick"); };
+$("go").onclick = () => mode === "online" ? ask({ ready: !online.ready[online.me] }) : mode === "arcade" ? startArcade() : startMatch(mode);
+$("rematch").onclick = () => mode === "online" ? ask({ ready: !online.ready[online.me] }) : startMatch(mode);
+$("change").onclick = () => { if (mode === "online") { say({ t: "lobby" }); backToRoom(); return; } choosing = 0; openMenu("pick"); };
 $("how").onclick = () => {                      // the move list, while paused
   const open = $("manual").hidden; $("manual").hidden = !open; $("rules").hidden = open; $("how").textContent = open ? "Back" : "Move list";
   if (open) { openManual($("panel"), picks); showMoves(picks[0]); }
@@ -161,8 +165,9 @@ $("resume").onclick = () => { startSound(); closeMenu(); };
 $("pause").onclick = () => openMenu("pause");
 $("sound").onclick = () => { startSound(); toggleSound(); showLabels(); };
 $("music").onclick = () => { startSound(); toggleMusic(); showLabels(); };
-$("items").onclick = () => { wantItems = !wantItems; showLabels(); };
-$("smashes").onclick = () => { wantSmashes = !wantSmashes; showLabels(); };
+const hostOnly = () => { if (online && !online.host) { hint("In a room, whoever made it decides that."); return true; } };      // and nobody changes it halfway: the next fight uses it
+$("items").onclick = () => { if (hostOnly()) return; wantItems = !wantItems; showLabels(); if (online && online.friend) tellRoom(); };
+$("smashes").onclick = () => { if (hostOnly()) return; wantSmashes = !wantSmashes; showLabels(); if (online && online.friend) tellRoom(); };
 $("quality").onclick = () => { setQuality({ Auto: "High", High: "Low", Low: "Auto" }[quality]); showLabels(); };
 
 
@@ -191,13 +196,13 @@ function startMatch(newMode) {
   mode = newMode; startSound(); looking = null; hushed = false;
   const arcade = mode === "arcade", kinds = arcade ? [run.hero, arcadeFoe()] : picks.slice(), where = arcade ? stageFor(arcadeFoe()) : place;
   setStage(where);
-  match = new Match(kinds, { stage: where, items: wantItems, smashes: wantSmashes, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150 });
+  match = new Match(kinds, { stage: where, items: wantItems, smashes: wantSmashes, endless: mode === "practice", countdown: mode === "practice" ? 0 : 150, seed: mode === "online" ? online.fight.seed : undefined });
   brain = arcade ? setUpArcade(match) : mode === "solo" ? new Brain(skill) : null;
   effects.clear(); itemShow.clear(); finalShow.clear();
   for (const fighter of Object.values(cast)) fighter.show(false);
   views = kinds.map(getFighter);
-  views[0].follow(match.fighters[0], mode === "duo" ? "P1" : "YOU", "#ff8fd0");
-  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", arcade: "CPU", duo: "P2" }[mode], "#7de3ff");
+  views[0].follow(match.fighters[0], mode === "duo" ? "P1" : mySide() ? "FRIEND" : "YOU", "#ff8fd0");
+  views[1].follow(match.fighters[1], { practice: "PAL", solo: "CPU", arcade: "CPU", duo: "P2", online: mySide() ? "YOU" : "FRIEND" }[mode], "#7de3ff");
   document.body.dataset.mode = mode;
   match.fighters.forEach((f, i) => { $("name" + i).textContent = f.stats.name; $("card" + i).style.setProperty("--color", lookOf(f.kind).color); });
   document.body.classList.toggle("boss", !!match.fighters[1].boss);
@@ -218,7 +223,7 @@ function updateScores() {
     $("percent" + i).style.color = "hsl(" + (48 - heat * 48) + " 100% " + (p < 1 ? 100 : 72 - heat * 22) + "%)";
     $("lives" + i).textContent = match.endless ? "Knockouts: " + f.kos : "●".repeat(Math.max(0, f.lives)) + "○".repeat(Math.max(0, (f.startLives || LIVES) - f.lives));
     $("lives" + i).setAttribute("aria-label", match.endless ? "" : f.lives + " lives left");
-    $("meter" + i).style.transform = "scaleX(" + f.meter / METER_FULL + ")"; $("card" + i).classList.toggle("full", full); if (i === 0) document.body.classList.toggle("smash-ready", full);
+    $("meter" + i).style.transform = "scaleX(" + f.meter / METER_FULL + ")"; $("card" + i).classList.toggle("full", full); if (i === mySide()) document.body.classList.toggle("smash-ready", full);
   });
 }
 function bumpPercent(i) { const e = $("percent" + i); e.classList.remove("bump"); void e.offsetWidth; e.classList.add("bump"); }

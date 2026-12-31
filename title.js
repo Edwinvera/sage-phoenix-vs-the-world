@@ -48,7 +48,7 @@ async function pressStart() {
     conduct(); await breathe(30); jobs[i][1]();                // the little rest lets the picture move and the bar grow
   }
   atTitle = false; SOUNDS.win(); $("title-screen").classList.add("leaving"); setTimeout(() => $("title-screen").remove(), 700);
-  requestAnimationFrame(now => { lastTime = now; loop(now); });
+  requestAnimationFrame(now => { lastTime = now; loop(now); }); acceptInvite();
 }
 function setUpShow() { effects = new Effects(scene); itemShow = new ItemShow(scene); finalShow = new FinalShow(scene); setStage(place); setQuality(quality); }
 function openUp() {

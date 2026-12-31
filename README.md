@@ -166,6 +166,7 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `bored.js` | What each fighter does when you stand still for a few seconds |
 | `main.js` | Lights, camera, controls and the game loop |
 | `title.js` | The title screen, and getting everybody ready when you press Start |
+| `online.js` | Playing with a friend on another computer: room codes, sending buttons back and forth, and the referee |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
 | `arcade.js` | Arcade mode: the story, who you fight, saving, and an ending for everybody. All the words are at the top |
 | `world.js` | The final boss's rules: his attacks, his health, and how tough each level is |
@@ -174,7 +175,9 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `pictures/` | Pictures for the cards. `tests/pictures.js` takes them again if you change how someone looks |
 | `tests/fight.test.js` | Checks the rules, and has robots play 200 matches. Run `node tests/fight.test.js` |
 | `tests/computer.test.js` | Checks the computer opponent, and that every pair of fighters is a fair match. Run `node tests/computer.test.js` (add `1 4` for part 1 of 4, to run parts at the same time) |
+| `tests/online.test.js` | Two robot browsers play each other over a slow, fake internet. The top of the file says how to run it |
 | `lib/three.bundle.js` | Three.js 0.180.0, the 3D library (MIT license, in `lib/`) |
+| `lib/peerjs.min.js` | PeerJS 1.5.5, which introduces two computers to each other (MIT license, in `lib/`) |
 
 Every character and place is made in code. The only image files are the photos on the menu cards, and the game took those itself.
 

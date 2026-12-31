@@ -72,7 +72,7 @@ class World extends Fighter {
   do_free() {
     if (this.match.idle) { this.y = 0; return; }          // just posing for the menu
     const hero = this.other(), side = this.sideOfHero(); this.facing = -side; this.spin *= 0.85;
-    this.floatTo(limit(hero.x + side * 3.3, 2 - this.place.half, this.place.half - 2), HOVER + Math.sin(this.time * 0.05) * 0.12, 0.022);
+    this.floatTo(limit(hero.x + side * 3.3, 2 - this.place.half, this.place.half - 2), HOVER + same.sin(this.time * 0.05) * 0.12, 0.022);
     if (this.match.winner !== null || hero.state === "gone" || hero.state === "entry") return;
     if (--this.resting > 0) return;
     if (!this.bag.length) {                              // like drawing cards: you see each attack once before any comes back
@@ -85,7 +85,7 @@ class World extends Fighter {
   do_dizzy() { this.floatTo(this.x, 0, 0.15); this.spin *= 0.9; if (this.time > this.level.tired) this.go("free"); }
   do_faint() { this.floatTo(this.x, 0, 0.15); if (this.time > this.faintFor + 60) this.go("free"); }         // Sage's puppy eyes work on planets too
   do_smashed() { this.satellite = null; if (!this.match.smash) this.go("free"); }
-  do_beaten() { this.spin *= 0.9; this.floatTo(this.x * 0.99, 0.5 + Math.abs(Math.sin(this.time * 0.09)) * 0.5, 0.12); }
+  do_beaten() { this.spin *= 0.9; this.floatTo(this.x * 0.99, 0.5 + Math.abs(same.sin(this.time * 0.09)) * 0.5, 0.12); }
 
   // ----- Part 3. His attacks -----
   // Each one counts frames with t. tempo makes time go faster for him when he's angry
@@ -130,7 +130,7 @@ class World extends Fighter {
     const t = this.beat() - 42; this.floatTo(this.x, HOVER, 0.08); this.facing = -this.side;
     if (t < 0) { this.aimY = limit(this.other().y + 0.9, 0.8, 4.2); return; }
     if (!this.satellite) this.tell("worldThrow");
-    const out = Math.sin(Math.min(1, t / 96) * Math.PI); this.satellite = { x: this.x + this.facing * (1.6 + out * 9.5), y: HOVER + this.stats.wide + (this.aimY - HOVER - this.stats.wide) * Math.min(1, out * 2.4) };
+    const out = same.sin(Math.min(1, t / 96) * Math.PI); this.satellite = { x: this.x + this.facing * (1.6 + out * 9.5), y: HOVER + this.stats.wide + (this.aimY - HOVER - this.stats.wide) * Math.min(1, out * 2.4) };
     if (t === 48) this.struck = false;
     this.touch("satellite", this.satellite.x, this.satellite.y, 0.55, t < 48 ? this.facing : -this.facing);
     if (t >= 96) { this.satellite = null; this.rest(this.angry); }

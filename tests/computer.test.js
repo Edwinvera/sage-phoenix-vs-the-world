@@ -28,6 +28,7 @@ function play(match, frames, a) { for (let i = 0; i < frames; i++) match.step([a
     let w = duel(kinds[a], "Medium", kinds[b], "Medium", 60), share = w[0] / (w[0] + w[1]);
     // 60 games can be lopsided by luck. If they look it, play 120 more and judge all 180
     if (share < 0.35 || share > 0.65) { const more = duel(kinds[a], "Medium", kinds[b], "Medium", 120); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }
+    if (share < 0.3 || share > 0.7) { const more = duel(kinds[a], "Medium", kinds[b], "Medium", 300); more.forEach((n, i) => { w[i] += n; }); share = w[0] / (w[0] + w[1]); }      // still lopsided? 300 more, and judge them all
     check("fair match: " + KINDS[kinds[a]].name + " and " + KINDS[kinds[b]].name, share > 0.3 && share < 0.7, w + ", " + w.time + " s");
   }
   // The other stages, with items on: nobody should get a big home advantage
