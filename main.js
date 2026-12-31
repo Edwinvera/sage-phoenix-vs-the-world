@@ -455,6 +455,7 @@ function readInput(player) {
 }
 const GAME_KEYS = new Set([...SOLO_KEYS, ...DUO_KEYS].flatMap(keys => Object.values(keys).flat()));
 window.addEventListener("keydown", e => {
+  if (!document.body.classList.contains("ready")) return;          // still on the title screen
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (!playing && e.target.closest && e.target.closest("button") && (e.code === "Space" || e.code === "Enter")) return;
   if (playing && GAME_KEYS.has(e.code)) { e.preventDefault(); if (!e.repeat) { down.add(e.code); tapped.add(e.code); } return; }
@@ -548,17 +549,4 @@ function loop(now) {
   while (leftover >= STEP) { leftover -= STEP; advance(); }
   draw();
 }
-
-// Let the "Sculpting..." message show before the heavy work starts
-setTimeout(() => {
-  effects = new Effects(scene);
-  itemShow = new ItemShow(scene); finalShow = new FinalShow(scene);
-  setStage(place);
-  setQuality(quality);
-  picks.forEach(getFighter); openMenu("pick");
-  for (let i = 0; i < 60; i++) advance();   // let the hair and cape settle
-  draw();
-  $("loading").remove();
-  document.body.classList.add("ready");
-  if (!/[?&]still/.test(location.search)) { requestAnimationFrame(now => { lastTime = now; loop(now); }); setTimeout(makeTheRest, 300); }
-}, 60);
+// Who starts all this? The Start button: see title.js

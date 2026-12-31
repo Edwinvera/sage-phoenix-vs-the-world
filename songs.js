@@ -185,6 +185,22 @@ Object.assign(SONGS, {
         arp: "1 3 5 8 5 3 1 5", bass: "1 . 1 1 . 1 5 .", drums: "T H S H K K S S" }
     } },
 
+  // Everybody up! The title screen, and the wait while the fighters are sculpted
+  title: { title: "Wake Up, World!", loud: 1, bpm: 164, bar: 8, beat: 2, low: "F2", order: "ABACAB",
+    band: { lead: ["reed", 0.2, { harmony: 1 }], answer: ["musicbox", 0.25], arp: ["bell", 0.1], bass: ["tuba", 0.19], chop: ["thin", 0.17], drums: [0.27] },
+    parts: {
+      A: { chords: "C Am F G C Am F G",
+        lead: `G5 . E5 G5 C6 - G5 . | A5 . E5 A5 C6 - . . | A5 . F5 A5 C6 . D6 C6 | B5 - G5 . D5 - . . | E6 . E6 D6 C6 . G5 . | C6 . A5 . E5 . A5 . | C6 D6 C6 A5 F5 . A5 . | B5 . D6 . G6 - . .`,
+        arp: [". . . . . . . .", ". . . . . . 8 5'"], bass: "1 . 5 . 8 . 5 .", chop: ". x . x . x . x", drums: ["K H S H K K S H", "K H S H K H SC C"] },
+      B: { chords: "F G Em Am F G C G7",
+        lead: `A5 - - C6 F6 - C6 . | B5 - - D6 G6 - D6 . | G5 . B5 . E6 . B5 . | C6 - B5 A5 E5 - . . | F5 A5 C6 . F6 . E6 D6 | D6 . B5 . G5 A5 B5 . | C6 . G5 . E6 . D6 . | D6 . B5 G5 F6 . . .`,
+        arp: "1 3 5 8 5 3 5 3", bass: "1 . 1 8 . 1 5 .", chop: ". . x . . . x .", drums: "K H SC H K K SC H" },
+      C: { chords: "C C F F C C G7 G7",                                                    // the band asks, everybody claps
+        lead: `C5 . E5 . G5 . . . | . . . . . . . . | C5 . F5 . A5 . . . | . . . . . . . . | E5 . G5 . C6 . . . | . . . . . . . . | D5 F5 G5 B5 D6 - B5 - | G5 A5 B5 D6 F6 - . .`,
+        answer: `. . . . . . . . | C6 . E6 . G6 . E6 . | . . . . . . . . | A5 . C6 . F6 . C6 . | . . . . . . . . | G5 . C6 . E6 . G6 . | . . . . . . . . | . . . . . . . .`,
+        bass: "1 . . . 5 . 8 .", drums: ["K . K . K C . C", "KC . C . KC C C ."] }
+    } },
+
   // For staring at the fighters and changing your mind eleven times
   menu: { title: "Pick a Side", loud: 1, bpm: 108, bar: 8, beat: 2, swing: 0.28, low: "F2", order: "AABA",
     band: { lead: ["musicbox", 0.292], arp: ["bell", 0.101], bass: ["round", 0.238], chop: ["thin", 0.16], drums: [0.202] },

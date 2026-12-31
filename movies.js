@@ -23,7 +23,7 @@ const swing = (time, speed, much = 1) => Math.sin(time * speed) * much;
 
 class Actor {
   constructor(view, victim) {
-    this.view = view; this.boss = !view.body.poses; this.base = this.boss ? 0.52 : victim ? limit(1.4 / view.body.top, 1, 1.4) : 1;       // little ones get a bit bigger, so you can see them this.reset();
+    this.view = view; this.boss = !view.body.poses; this.base = this.boss ? 0.52 : victim ? limit(1.4 / view.body.top, 1, 1.4) : 1; this.reset();       // little ones get a bit bigger, so you can see them
   }
   reset() { Object.assign(this, ACTOR, { size: this.base, cut: true }); }
   get tall() { return this.view.body.top * this.size; }

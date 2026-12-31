@@ -12,11 +12,39 @@
   body { font-family: "Trebuchet MS", "Arial Rounded MT Bold", sans-serif; font-size: 16px; color: #1d2440; user-select: none; -webkit-user-select: none; }
   #screen { position: fixed; inset: 0; }
   #screen canvas { display: block; touch-action: none; }
-  #loading { position: fixed; inset: 0; display: grid; place-items: center; font-size: 1.5rem; font-weight: bold; color: #1d2440; }
-  body:not(.ready) :is(#menu, #select, #scores, #touch, #pause) { display: none; }
+  body:not(.ready) :is(#menu, #select, #scores, #touch, #pause) { display: none !important; }       /* !important, or the Paused panel sneaks out while everybody is being sculpted */
   button { font: inherit; font-weight: bold; color: inherit; background: #fff; border: 0; border-radius: 14px; min-height: 46px; padding: 8px 16px; cursor: pointer; box-shadow: 0 4px 0 rgba(20, 30, 70, .28); }
   button:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(20, 30, 70, .28); }
   button:focus-visible { outline: 3px solid #ff4fa3; outline-offset: 2px; }
+
+  /* The title screen (title.js). Everything moves with transform and opacity only: that's the cheap kind, even on an old laptop */
+  #title-screen { --u: min(1vw, 1.72vh); position: fixed; inset: 0; z-index: 20; overflow: hidden; background: linear-gradient(#2a1466 0%, #7a2fb8 34%, #ff5fa2 66%, #ffc65c 100%); }
+  #title-screen * { pointer-events: none; } #title-screen img { position: absolute; }
+  #title-rays { position: absolute; left: 50%; top: 58%; width: 240vmax; height: 240vmax; margin: -120vmax; border-radius: 50%; background: repeating-conic-gradient(rgba(255, 236, 150, .26) 0 9deg, transparent 9deg 18deg); -webkit-mask: radial-gradient(#000 8%, transparent 52%); mask: radial-gradient(#000 8%, transparent 52%); animation: title-turn 90s linear infinite; }
+  #title-stars i { position: absolute; width: calc(var(--big) * var(--u)); aspect-ratio: 1; background: #fff6c9; clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); animation: title-twinkle var(--slow) var(--wait) ease-in-out infinite alternate; }
+  .title-cloud { position: absolute; left: 0; width: calc(26 * var(--u)); height: calc(5 * var(--u)); border-radius: 99em; background: #fff; opacity: .5; animation: title-drift 60s linear infinite; }
+  .title-cloud::before { content: ""; position: absolute; left: 18%; bottom: 25%; width: 40%; aspect-ratio: 1; border-radius: 50%; background: inherit; } .title-cloud::after { content: ""; position: absolute; right: 18%; bottom: 35%; width: 28%; aspect-ratio: 1; border-radius: 50%; background: inherit; }
+  .title-spot { position: absolute; left: 50%; bottom: 0; width: 0; height: 0; }                       /* a pin in the bottom middle. Everybody stands around it */
+  #title-world { width: calc(54 * var(--u)); left: calc(-26.5 * var(--u)); bottom: calc(-6 * var(--u)); animation: title-rise 1.1s cubic-bezier(.2, 1.2, .4, 1) both, title-grumble 5s 1.1s ease-in-out infinite; }
+  #title-left, #title-right { width: calc(54 * var(--u)); bottom: calc(5 * var(--u)); animation: title-hop .62s ease-in-out infinite alternate; } #title-left { right: calc(17 * var(--u)); } #title-right { left: calc(17 * var(--u)); animation-delay: -.62s; }
+  #title-hill { position: absolute; left: -10vw; right: -10vw; bottom: calc(-18 * var(--u)); height: calc(29 * var(--u)); border-radius: 50% 50% 0 0; background: radial-gradient(ellipse at 50% 0, #a8f06a, #3fae4e 62%, #1f7a4a); border-top: calc(.7 * var(--u)) solid #d5ff9a; }
+  #title-sage, #title-phoenix { width: calc(39 * var(--u)); bottom: calc(1.5 * var(--u)); transform-origin: 50% 90%; filter: drop-shadow(0 calc(.6 * var(--u)) 0 rgba(29, 36, 64, .35)); animation: title-arrive .7s .25s cubic-bezier(.2, 1.3, .4, 1) both, title-bounce .62s 1s ease-in-out infinite alternate; } #title-sage { --from: -80vw; right: calc(3 * var(--u)); } #title-phoenix { --from: 80vw; left: calc(3 * var(--u)); animation-delay: .4s, .69s; }
+  #title-name { position: absolute; left: 0; right: 0; top: calc(2.4 * var(--u)); margin: 0; font: 900 calc(9 * var(--u))/.92 "Arial Rounded MT Bold", "Trebuchet MS", "Arial Black", sans-serif; letter-spacing: -.02em; color: #ffe066; text-align: center; rotate: -2.5deg; }
+  #title-name span { display: block; white-space: nowrap; } #title-name i { display: inline-block; font-style: normal; paint-order: stroke fill; -webkit-text-stroke: .2em #1d2440; filter: drop-shadow(0 .07em 0 #1d2440); animation: title-letter .55s calc(var(--i) * 35ms) cubic-bezier(.2, 1.5, .4, 1) both; } #title-name i.gap { width: .26em; }
+  #title-name .small { font-size: .74em; color: #7de3ff; } #title-name .and { color: #ff8fd0; }
+  #title-low { position: absolute; left: 0; right: 0; bottom: max(calc(3 * var(--u)), 14px); display: grid; justify-items: center; gap: 8px; }
+  #title-screen #start { pointer-events: auto; padding: .28em 1.5em .34em; min-height: 56px; border: .12em solid #1d2440; border-radius: 99em; background: linear-gradient(#ff8fc9, #ff2f8e); color: #fff; font: 900 clamp(1.9rem, calc(5.4 * var(--u)), 5rem)/1 "Arial Rounded MT Bold", "Trebuchet MS", "Arial Black", sans-serif; -webkit-text-stroke: .16em #1d2440; paint-order: stroke fill; box-shadow: 0 .16em 0 #1d2440; animation: title-pulse .62s ease-in-out infinite alternate; } #title-screen #start:hover { filter: brightness(1.1); } #title-screen #start:focus-visible { outline: 5px solid #ffe066; outline-offset: 4px; }
+  body:not(.awake) #start { visibility: hidden; }
+  #title-tip, #title-step { margin: 0; padding: 4px 16px; border-radius: 99px; background: #1d2440; color: #fff; font-size: 1rem; font-weight: bold; text-align: center; } .singing #title-tip { visibility: hidden; }
+  #title-bar { width: min(560px, 76vw, 66vh + 90px); height: clamp(22px, calc(3.6 * var(--u)), 34px); padding: 5px; border-radius: 99px; background: #1d2440; } #title-bar i { display: block; width: 100%; height: 100%; border-radius: 99px; overflow: hidden; clip-path: inset(0 calc(100% - var(--done, 0%)) 0 0 round 99px); background: linear-gradient(90deg, #ff4fa3, #ffb52e, #ffe066, #62d96b, #4db8ff, #a86bff); }
+  .sculpting #title-step { font-size: 1.15rem; } .sculpting #title-world { animation: title-grumble .5s ease-in-out infinite; }
+  #title-screen.leaving { transition: transform .55s cubic-bezier(.6, 0, .9, .4), opacity .3s .25s; transform: scale(2.4); opacity: 0; pointer-events: none; }
+  @keyframes title-turn { to { transform: rotate(360deg); } } @keyframes title-twinkle { from { transform: scale(.3) rotate(0); opacity: .3; } to { transform: scale(1) rotate(45deg); opacity: 1; } } @keyframes title-drift { from { transform: translateX(-40vw); } to { transform: translateX(110vw); } }
+  @keyframes title-rise { from { transform: translateY(100%); } } @keyframes title-grumble { 0%, 100% { transform: rotate(-3deg); } 50% { transform: translateY(-2.5%) rotate(3deg); } } @keyframes title-hop { to { transform: translateY(-4%); } }
+  @keyframes title-arrive { from { transform: translateX(var(--from)) rotate(20deg); } } @keyframes title-bounce { to { transform: translateY(-3%) scale(.985, 1.02); } } @keyframes title-letter { from { transform: translateY(-60vh) rotate(-30deg) scale(1.6); } } @keyframes title-pulse { to { transform: scale(1.06); } }
+  /* Tall screens (phones held upright): The World floats up high and everybody gets bigger */
+  @media (max-aspect-ratio: 1/1) { #title-screen { --u: min(1.5vw, 1vh); } #title-name { top: 7vh; font-size: calc(8.3 * var(--u)); } #title-hill { bottom: calc(-10 * var(--u)); height: calc(34 * var(--u)); } #title-world { width: calc(62 * var(--u)); left: calc(-30 * var(--u)); bottom: calc(30 * var(--u)); } #title-sage, #title-phoenix { bottom: calc(15 * var(--u)); } #title-sage { right: calc(-6 * var(--u)); } #title-phoenix { left: calc(-6 * var(--u)); } #title-left, #title-right { width: calc(44 * var(--u)); bottom: calc(22 * var(--u)); } #title-left { right: calc(4 * var(--u)); } #title-right { left: calc(4 * var(--u)); } #title-low { bottom: 5vh; } }
+  @media (prefers-reduced-motion: reduce) { #title-screen, #title-screen * { animation: none !important; } }
 
   .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; } .row > button { flex: 1 1 140px; } .levels > button { flex: 1 1 80px; }
   .go { background: #ffe066; font-size: 1.1rem; min-height: 52px; } [aria-pressed=true].hero { background: #7433d1; color: #fff; }
@@ -117,7 +145,15 @@
 </head>
 <body class="menu">
 <div id="screen"></div>
-<div id="loading">Sculpting the fighters...</div>
+<div id="title-screen">
+  <div id="title-rays"></div><div id="title-stars"></div>
+  <i class="title-cloud" style="top:16%"></i><i class="title-cloud" style="top:38%;animation-duration:84s;animation-delay:-50s"></i><i class="title-cloud" style="top:6%;animation-duration:72s;animation-delay:-30s"></i>
+  <div class="title-spot"><img id="title-world" src="pictures/title-theWorld.webp" alt=""></div>
+  <div id="title-hill"></div>
+  <div class="title-spot"><img id="title-left" src="pictures/title-left.webp" alt=""><img id="title-right" src="pictures/title-right.webp" alt=""><img id="title-sage" src="pictures/title-sage.webp" alt=""><img id="title-phoenix" src="pictures/title-phoenix.webp" alt=""></div>
+  <h1 id="title-name">Sage & Phoenix vs. The World</h1>
+  <div id="title-low"><p id="title-tip" hidden></p><button id="start">Start</button><p id="title-step" aria-live="polite" hidden></p><div id="title-bar" hidden><i></i></div></div>
+</div>
 <div id="scores">
   <div class="card" id="card0"><div id="name0"></div><div class="percent" id="percent0">0%</div><div class="lives" id="lives0"></div><div class="meter"><i id="meter0"></i><b id="ready0"></b></div></div>
   <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div><div class="meter"><i id="meter1"></i><b id="ready1"></b></div></div>
@@ -211,5 +247,6 @@
 <script src="moves.js"></script>
 <script src="menu.js"></script>
 <script src="arcade.js"></script>
+<script src="title.js"></script>
 </body>
 </html>

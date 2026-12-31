@@ -231,15 +231,18 @@ function startSong(name) {
 const themeOf = kind => SONGS[kind] ? kind : "moon";                       // The World lives on the Moon
 const youWon = () => match.winner !== null && (match.winner === 0 || mode === "duo" && match.winner > 0);
 function songNow() {
-  if (!musicOn || !match) return null;
+  if (!musicOn) return null;
+  if (atTitle || encore()) return "title";
   if (picking && tab === "ladder") return run && run.rung >= run.foes.length ? "victory" : themeOf(beside);      // arcade: whoever's talking brings their own music
   if (picking && tab === "moves") return themeOf(match.fighters[0].kind);                   // meet the fighter, hear their theme
   if (picking && tab !== "stage") return "menu";
   if (youWon()) return "victory";
   return match.stage.home || Object.keys(STAGES).find(name => STAGES[name] === match.stage);
 }
+// The title song finishes its first tune before the menu song takes over. Cutting it off would be rude
+const encore = () => nowPlaying && nowPlaying.name === "title" && picking && tab === "fighters" && nowPlaying.slice > 0 && nowPlaying.slice < 64;
 // Quieter in the menus, so you can think
-const songVolume = () => MUSIC_VOLUME * (youWon() ? 0.8 : match.winner !== null && !picking ? 0.25 : playing ? 1 : picking ? 0.6 : 0.3);
+const songVolume = () => MUSIC_VOLUME * (atTitle ? 0.85 : youWon() ? 0.8 : match.winner !== null && !picking ? 0.25 : playing ? 1 : picking ? 0.6 : 0.3);
 function conduct() {
   if (!audio || audio.state !== "running" || document.hidden) return;
   const want = songNow(), have = nowPlaying ? nowPlaying.name : null;
@@ -248,9 +251,11 @@ function conduct() {
   if (!nowPlaying) return;
   nowPlaying.out.gain.setTargetAtTime(songVolume() * (nowPlaying.song.loud || 1), audio.currentTime, 0.15);
   if (nowPlaying.time < audio.currentTime) nowPlaying.time = audio.currentTime + 0.05;     // we were away. Pick up where we left off
-  while (nowPlaying.time < audio.currentTime + 0.3) playSlice(nowPlaying);                 // always write a little bit ahead
+  const ahead = atTitle ? 1.6 : 0.3;                                                       // always write a little bit ahead. More while sculpting: that keeps the computer busy
+  while (nowPlaying.time < audio.currentTime + ahead) playSlice(nowPlaying);
 }
 function toggleMusic() { musicOn = !musicOn; }
 setInterval(conduct, 80);
-// Browsers won't let a page make noise until you touch something, so the first tap or key wakes up the band
-for (const touch of ["click", "keydown"]) window.addEventListener(touch, startSound, { once: true, capture: true });
+// Browsers won't let a page make noise until you touch something, so any tap or key wakes up
+// the band. It keeps listening, in case the browser puts the sound back to sleep later.
+for (const touch of ["pointerdown", "pointerup", "click", "keydown"]) window.addEventListener(touch, () => { if (!audio || audio.state !== "running") startSound(); }, true);

@@ -165,6 +165,7 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `songs.js` | All the other songs |
 | `bored.js` | What each fighter does when you stand still for a few seconds |
 | `main.js` | Lights, camera, controls and the game loop |
+| `title.js` | The title screen, and getting everybody ready when you press Start |
 | `menu.js` | The showdown screen, the pause panel and the scoreboard |
 | `arcade.js` | Arcade mode: the story, who you fight, saving, and an ending for everybody. All the words are at the top |
 | `world.js` | The final boss's rules: his attacks, his health, and how tough each level is |
