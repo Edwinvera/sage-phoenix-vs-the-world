@@ -341,14 +341,14 @@ OWN_MOVES.butt = likeAKid({ high: 0.72, size: 1.09, slower: 4, damage: 1.08 });
 // ----- Final Smashes -----
 // Hitting and getting hit fills your meter. When it's full, press special with no direction.
 // First everything stops while they show off. Then danger zones appear, and if one touches
-// you, you're caught: SMASH_HOLD frames of damage, then a huge launch. Dodge, jump or run!
+// you, you're caught: a little movie full of damage (SMASH_MOVIES), then a huge launch. Dodge, jump or run!
 //   type    how the danger zones move (see smashZones)
 //   lasts   frames until it gives up      free = the frame the show-off can move again
 //   ai      how close the computer wants to be: [nearest, farthest]
-const METER_FULL = 100, METER_HITTING = 0.42, METER_HURT = 0.36, SMASH_SHOW = 54, SMASH_HOLD = 72;
+const METER_FULL = 100, METER_HITTING = 0.42, METER_HURT = 0.36, SMASH_SHOW = 54;
 const SMASH_HIT = { tick: 2, damage: 12, base: 14, grow: 14, angle: 46 };
 const SMASHES = {
-  sage:       { name: "Manipulation",          type: "tears",  r: 4.2, lasts: 72, show: 110, hold: 120, faint: 130, damage: 12, ai: [0, 4] },
+  sage:       { name: "Manipulation",          type: "tears",  r: 4.2, lasts: 72, show: 110, faint: 130, damage: 12, ai: [0, 4] },
   phoenix:    { name: "Portal Storm",          type: "rain",   count: 9, gap: 9, wide: 0.75, lasts: 118, ai: [1, 12] },
   unclePoop:  { name: "The Big Flush",         type: "vortex", away: 3.4, reach: 6, pull: 5.2, r: 1.2, lasts: 120, ai: [1, 6] },
   poopiest:   { name: "King Corn",             type: "meteor", wide: 1.9, lasts: 96, ai: [0, 14] },
@@ -364,6 +364,26 @@ const SMASHES = {
   blocky:     { name: "Block Party",           type: "rain",   count: 8, gap: 10, wide: 0.85, lasts: 118, ai: [1, 12] },
   gingy:      { name: "Run, Run, Cookie Army", type: "sweep",  speed: 14, wide: 1.5, high: 1.8, lasts: 110, ai: [0, 14] },
   butt:       { name: "Full Moon",             type: "meteor", wide: 2.1, lasts: 100, ai: [0, 14] }
+};
+// Got someone? Then the fight stops, and a little movie plays (movies.js draws it).
+// long = how many frames it lasts.  hits = the frames where it hurts. All the hits together always do MOVIE_DAMAGE.
+const MOVIE_DAMAGE = 16, SMASH_MOVIES = {
+  sage:       { long: 180, hits: [74, 100, 110, 120, 130] },
+  phoenix:    { long: 176, hits: [72, 85, 96, 105, 113, 158] },
+  unclePoop:  { long: 178, hits: [48, 60, 72, 96, 110, 124, 160] },
+  poopiest:   { long: 174, hits: [72, 98, 108, 118, 128, 138, 148] },
+  pooperton:  { long: 178, hits: [36, 58, 70, 82, 93, 103, 140] },
+  redy:       { long: 172, hits: [55, 64, 73, 82, 91, 100, 109, 118, 158] },
+  babyBear:   { long: 176, hits: [98, 110, 122, 156] },
+  uncleEd:    { long: 178, hits: [36, 60, 68, 76, 84, 92, 100, 108] },
+  otis:       { long: 172, hits: [88, 100, 112, 124, 150] },
+  daisy:      { long: 178, hits: [136, 141, 146, 151, 156, 161, 168] },
+  beard:      { long: 176, hits: [40, 58, 72, 86, 100, 146, 160] },
+  bumblebee:  { long: 176, hits: [58, 70, 82, 94, 106] },
+  cleanQueen: { long: 178, hits: [38, 56, 68, 80, 92, 104, 154] },
+  blocky:     { long: 172, hits: [30, 48, 66, 84, 100, 134] },
+  gingy:      { long: 176, hits: [58, 70, 82, 94, 106, 140] },
+  butt:       { long: 180, hits: [104, 118, 132, 156] }
 };
 // Where is it dangerous right now? A list of boxes: x, y = the middle, w, h = half the width and height
 function smashZones(z, match) {
@@ -1000,6 +1020,7 @@ class Match {
     this.events.length = 0;
     if (this.countdown > 0) { this.countdown--; if (this.countdown === 0) this.events.push({ type: "start" }); return; }
     if (this.showing > 0) { this.showing--; return; }       // everyone freezes and watches
+    if (this.smash && this.smash.caught) { this.moveSmash(); return; }      // the movie's on! Nobody moves until it's over
     this.time++;
     this.movePlatforms();
     this.fighters.forEach((f, i) => f.step(this.winner === null ? inputs[i] || {} : {}));
@@ -1024,16 +1045,14 @@ class Match {
   moveSmash() {
     const z = this.smash, { s } = z, me = this.fighters[z.who], foe = this.fighters[1 - z.who]; z.t++;
     if (z.caught) {
-      if (s.type === "tears") return this.manipulate(z, me, foe);
-      if (++z.caught % 9 === 0) { foe.percent = Math.min(999, foe.percent + SMASH_HIT.tick); foe.tell("smashTick"); }
-      const lift = s.type === "vacuum" ? 0.3 : 1.2, ease = 0.12;
-      if (s.type === "sweep") z.x = limit(z.x + z.way * 2.5 * FRAME, -this.stage.half - 1, this.stage.half + 1);
-      const goal = { sweep: [z.x, 1.6], vacuum: [z.x + z.way * 0.9, z.y + lift], burst: [z.x + z.side * 2.0, z.y + lift], vortex: [z.x, z.y + lift], swarm: [z.x, z.y - 0.6] }[s.type] || [foe.x, z.from + (s.type === "meteor" ? 0 : 0.7)];
-      foe.x += (goal[0] - foe.x) * ease; foe.y += (goal[1] - foe.y) * ease;
-      if (z.caught < SMASH_HOLD) return;
-      const way = s.type === "sweep" || s.type === "beam" || s.type === "vacuum" ? z.way : Math.sign(foe.x - me.x) || z.way;
-      foe.safe = 0; foe.go("free"); this.smash = null; if (me.state === "smash") me.go("free"); foe.tell("smashEnd", { kind: z.kind });
-      takeHit(this, me, foe, Object.assign({}, SMASH_HIT, { smash: true }), way, { x: foe.x, y: foe.y + 0.9 }); return;
+      const { long, hits } = SMASH_MOVIES[z.kind];
+      if (hits.includes(++z.caught)) { foe.percent = Math.min(999, foe.percent + MOVIE_DAMAGE / hits.length); foe.tell("smashTick"); }
+      if (z.caught < long) return;
+      this.smash = null; if (me.state === "smash") me.go("free"); foe.safe = 0; foe.tell("smashEnd", { kind: z.kind });
+      if (s.type === "tears") {                            // Sage's puppy eyes: no launch, but you're out cold!
+        Object.assign(foe, { y: 0, grounded: true, platform: null, percent: Math.min(999, foe.percent + s.damage) }); foe.faintFor = s.faint; foe.go("faint"); return;
+      }
+      foe.go("free"); takeHit(this, me, foe, Object.assign({}, SMASH_HIT, { smash: true }), ["sweep", "beam", "vacuum"].includes(s.type) ? z.way : Math.sign(foe.x - me.x) || z.way, { x: foe.x, y: foe.y + 0.9 }); return;
     }
     z.zones = smashZones(z, this);
     if (z.blocked > 0) z.blocked--;
@@ -1043,23 +1062,15 @@ class Match {
         if (!z.blocked) { z.blocked = 16; foe.shield -= 17; foe.tell("block", { x: foe.x, y: foe.y + 1, damage: 12 }); if (foe.shield <= 0) foe.breakShield(); }
         continue;
       }
-      this.dropItem(foe); z.caught = 1; z.side = Math.sign(foe.x - z.x) || 1; z.from = foe.y;
+      this.dropItem(foe); z.caught = 1; z.side = Math.sign(foe.x - z.x) || 1;
       Object.assign(foe, { grounded: false, platform: null, vx: 0, vy: 0, kx: 0, ky: 0, freeze: 0, stun: 0, tumbling: false, safe: 2, percent: Math.min(999, foe.percent + SMASH_HIT.tick) });
-      foe.go("smashed"); foe.tell("smashCaught"); return;
+      foe.go("smashed"); foe.tell("smashCaught");
+      // Where they'll be when the movie's over
+      const half = this.stage.half, spot = { tears: [limit(z.x + z.side * 1.9, 0.6 - half, half - 0.6), 0], sweep: [limit(z.x + z.way * 3, -half - 1, half + 1), 1.6], vacuum: [z.x + z.way * 0.9, z.y + 0.3], burst: [z.x + z.side * 2, z.y + 1.2], vortex: [z.x, z.y + 1.2], swarm: [z.x, z.y - 0.6], meteor: [foe.x, foe.y] }[s.type] || [foe.x, foe.y + 0.7];
+      [foe.x, foe.y] = spot; return;
     }
     if (s.free === z.t && me.state === "smash") me.go("free");
     if (z.t >= s.lasts) { this.smash = null; if (me.state === "smash") me.go("free"); this.events.push({ type: "smashMissed", who: z.who, x: z.x, y: z.y }); }
-  }
-  // Sage's puppy eyes: first you give up, then you get dizzy, then you faint. No launch, but you're out cold!
-  manipulate(z, me, foe) {
-    const { s } = z, edge = this.stage.half - 0.6, floor = 0;
-    if (++z.caught % 9 === 0 && z.caught <= 72) { foe.percent = Math.min(999, foe.percent + SMASH_HIT.tick); foe.tell("smashTick"); }
-    if (z.caught === 45) foe.tell("dazed");
-    foe.x += (limit(z.x + z.side * 1.9, -edge, edge) - foe.x) * 0.10; foe.y += (floor - foe.y) * 0.14; foe.facing = Math.sign(z.x - foe.x) || -z.side;
-    if (z.caught < s.hold) return;
-    this.smash = null; if (me.state === "smash") me.go("free");
-    Object.assign(foe, { y: floor, grounded: true, platform: null, safe: 0, percent: Math.min(999, foe.percent + s.damage) });
-    foe.faintFor = s.faint; foe.go("faint"); foe.tell("smashEnd", { kind: z.kind });
   }
   // ----- Places that move -----
   movePlatforms() {
@@ -1301,4 +1312,4 @@ class Match {
   }
 }
 
-if (typeof module !== "undefined") module.exports = { Fighter, BOSSES, takeHit, touches, pullIn, FRAME, STAGES, ITEMS, SMASHES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };
+if (typeof module !== "undefined") module.exports = { Fighter, BOSSES, takeHit, touches, pullIn, FRAME, STAGES, ITEMS, SMASHES, SMASH_MOVIES, METER_FULL, Match, MOVES, OWN_MOVES, SHOTS, THROWS, KINDS, STAGE, INPUTS, LIVES, limit };

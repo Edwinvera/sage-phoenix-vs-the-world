@@ -206,11 +206,11 @@ class SwingingChain {
       dots[i].lerp(goals[i], this.stiff * (1 - i / dots.length * 0.6));
     }
     // Balls that push the dots away, so hair doesn't go through your back
-    const bumps = (this.bumps || [["head", 0, 0.33, 0, 0.48], ["chest", 0, 0.05, 0, 0.30]]).map(([bone, x, y, z, r]) => [this.puppet.worldSpot(bone, x, y, z), r]);
+    const bumps = (this.bumps || [["head", 0, 0.33, 0, 0.48], ["chest", 0, 0.05, 0, 0.30]]).map(([bone, x, y, z, r]) => [this.puppet.worldSpot(bone, x, y, z), r * (this.puppet.size || 1)]);
     for (let again = 0; again < 4; again++) for (let i = 2; i < dots.length; i++) {
       for (const [middle, r] of bumps) pushOut(dots[i], middle, r);
       const string = dots[i].clone().sub(dots[i - 1]);
-      dots[i].copy(dots[i - 1]).addScaledVector(string.normalize(), this.lengths[i - 1]);
+      dots[i].copy(dots[i - 1]).addScaledVector(string.normalize(), this.lengths[i - 1] * (this.puppet.size || 1));
     }
     const local = dots.map(d => this.puppet.root.worldToLocal(d.clone()));
     this.bones.forEach((bone, i) => {
@@ -288,7 +288,7 @@ class Cape {
     const balls = [["chest", 0, 0.12, 0.0, 0.20], ["chest", 0, 0.0, 0.0, 0.19], ["hips", 0, 0.03, 0, 0.19],
       ["hips", 0, -0.09, 0, 0.18], ["legL", 0, -0.13, 0, 0.115], ["legR", 0, -0.13, 0, 0.115],
       ["shinL", 0, 0, 0, 0.105], ["shinR", 0, 0, 0, 0.105], ["shinL", 0, -0.13, 0, 0.10], ["shinR", 0, -0.13, 0, 0.10]]
-      .map(([bone, x, y, z, r]) => [this.puppet.worldSpot(bone, x, y, z), r]);
+      .map(([bone, x, y, z, r]) => [this.puppet.worldSpot(bone, x, y, z), r * (this.puppet.size || 1)]);
     for (let again = 0; again < 5; again++) {
       for (const [a, b, length, give] of this.strings) {
         gap.copy(dots[b]).sub(dots[a]);

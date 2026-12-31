@@ -157,7 +157,8 @@ A big hit makes you drop what you're holding. Up and down attacks still work whi
 | `stages.js` | The other stages: the bathroom, the sewer and Uncle Ed's house |
 | `homes.js` | Everybody's home arena, all 13 of them |
 | `items.js` | What soap, corn, burritos and toilet paper look like |
-| `finals.js` | What Final Smashes look like. The rules for them are in `fight.js`, in `SMASHES` |
+| `finals.js` | The start of every Final Smash: the showing off and the danger zones. The rules are in `fight.js`, in `SMASHES` |
+| `movies.js` | The little movie that plays when a Final Smash catches someone, one for each fighter. When it hurts is in `fight.js`, in `SMASH_MOVIES` |
 | `brain.js` | The computer opponent. It only gets to press buttons, like you. |
 | `sounds.js` | Sound effects, made with code |
 | `music.js` | The band that plays the songs, the four stinky themes, and their farts |

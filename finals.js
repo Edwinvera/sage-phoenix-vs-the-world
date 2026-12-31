@@ -2,8 +2,9 @@
 // finals.js: WHAT FINAL SMASHES LOOK LIKE
 // The rules (where it's dangerous, and when) are in fight.js, in SMASHES.
 // Each recipe below gets z = the smash happening right now:
-//   z.t   how many steps since it started   z.caught   how long it's had someone
+//   z.t   how many steps since it started
 //   z.x, z.y   where it is                  z.way      which way it faces
+// Once it catches someone, a little movie takes over (movies.js).
 // =====================================================================
 const WOOF = ["#d9a8ff", "#ffffff", "#a05ce0"], WATER = ["#7fe0ff", "#ffffff", "#3fb5ff"], BUZZ = ["#ffc928", "#fff3a0"];
 const clear = (color, opacity, more) => toyMaterial(color, Object.assign({ transparent: true, opacity, roughness: 0.05, rim: 1.4, rimColor: "#ffffff", depthWrite: false }, more));
@@ -16,7 +17,7 @@ const FINALS = {
   burst(group, z) {
     const field = makeForcefield(z.s.r), core = effects.makeGlow("#ffd6f2", 5); group.add(field, core); const hoops = [0, 1, 2].map(i => addMesh(group, new THREE.TorusGeometry(1, 0.022, 8, 60), glowing(GLITTER[i], 1.4)));
     return time => {
-      const r = z.caught ? z.s.r * (1 + Math.sin(time * 30) * 0.02) : Math.max(0.01, z.size); group.position.set(z.x, z.y + 1, 0); core.scale.setScalar(2 + r * 1.6); core.material.opacity = 0.6;
+      const r = Math.max(0.01, z.size); group.position.set(z.x, z.y + 1, 0); core.scale.setScalar(2 + r * 1.6); core.material.opacity = 0.6;
       rippleForcefield(field, 20 + z.t % 40, 999); field.scale.setScalar(r / z.s.r); hoops.forEach((h, i) => { h.scale.setScalar(r * (0.72 + i * 0.13)); h.rotation.set(time * (1.4 + i), time * (1.1 - i * 0.5), i); });
       for (let i = 0; i < 4; i++) { const a = Math.random() * 6.3; effects.addBit("star", V(z.x + Math.cos(a) * r, z.y + 1 + Math.sin(a) * r, between(-0.5, 0.8)), V(-Math.sin(a) * 5, Math.cos(a) * 5, 0), RAINBOW, between(0.08, 0.2), 0.5, 0); }
     };
@@ -27,7 +28,7 @@ const FINALS = {
     const puddle = addMesh(group, new THREE.CylinderGeometry(1, 1, 0.05, 48), clear("#7fd4ff", 0.6)), rings = [0, 1, 2].map(() => addMesh(group, new THREE.TorusGeometry(1, 0.03, 8, 60), new THREE.MeshBasicMaterial({ color: "#c9f1ff", transparent: true, depthWrite: false })));
     const word = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawnTexture(640, 192, c => { c.font = "bold 130px 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 32; c.strokeStyle = "#17477a"; c.strokeText("WAAAAH!", 320, 142); c.fillStyle = "#bdf0ff"; c.fillText("WAAAAH!", 320, 142); }), transparent: true, depthWrite: false })); group.add(word); let sobs = 0;
     return time => {
-      const on = softly(z.t, 6, 16), r = z.caught ? z.s.r : Math.max(0.01, z.size), now = Math.floor(time / 0.62); group.position.set(z.x, z.y, 0);
+      const on = softly(z.t, 6, 16), r = Math.max(0.01, z.size), now = Math.floor(time / 0.62); group.position.set(z.x, z.y, 0);
       jets.forEach((jet, i) => { jet.visible = on > 0; jet.scale.set(on * (1 + Math.sin(time * 23 + i) * 0.05), 1 + Math.sin(time * 31 + i * 2) * 0.05, 1); }); puddle.position.y = 0.03 - z.y; puddle.scale.set(Math.max(0.01, Math.min(r, 3.4)), 1, Math.max(0.01, Math.min(r * 0.4, 1.3)));
       rings.forEach((ring, i) => { const k = (time * 1.1 + i / 3) % 1; ring.position.set(0, 1.2, 0); ring.scale.setScalar(Math.max(0.01, k * r)); ring.material.opacity = on * (1 - k) * 0.9; });
       const pop = 1 + Math.sin(time * 26) * 0.06; word.position.set(Math.sin(time * 40) * 0.03, 2.75, 0.6); word.scale.set(2.9 * pop * on, 0.87 * pop * on, 1);
@@ -78,37 +79,36 @@ const FINALS = {
     // The target on the floor. If you're standing on it: don't
     const mark = new THREE.Group(); group.add(mark); const red = new THREE.MeshBasicMaterial({ color: "#ff3355", transparent: true, opacity: 0.85, depthWrite: false }); for (const r of [1, 0.6]) addMesh(mark, new THREE.TorusGeometry(z.s.wide * r, 0.06, 6, 40).rotateX(Math.PI / 2), red); let landed = false;
     return time => {
-      const land = z.s.lasts - 20, drop = z.caught ? 1 : limit((z.t - land + 13) / 13, 0, 1) ** 2, wait = 6.4 + Math.sin(time * 5) * 0.15 + (1 - softly(z.t, 0, 18)) * 9; group.position.set(z.x, z.y, 0); thing.position.y = wait * (1 - drop);
-      const squash = landed ? Math.max(0, 1 - (z.caught ? z.caught : z.t - land) / 16) * 0.35 : 0, shake = z.caught ? Math.sin(time * 60) * 0.05 : 0; thing.scale.set(1 + squash, 1 - squash, 1 + squash); thing.position.x = shake; thing.rotation.z = drop < 1 ? Math.sin(time * 3) * 0.08 : 0; mark.visible = drop < 1; mark.scale.setScalar(1 + Math.sin(time * 14) * 0.06); mark.position.y = 0.05;
+      const land = z.s.lasts - 20, drop = limit((z.t - land + 13) / 13, 0, 1) ** 2, wait = 6.4 + Math.sin(time * 5) * 0.15 + (1 - softly(z.t, 0, 18)) * 9; group.position.set(z.x, z.y, 0); thing.position.y = wait * (1 - drop);
+      const squash = landed ? Math.max(0, 1 - (z.t - land) / 16) * 0.35 : 0; thing.scale.set(1 + squash, 1 - squash, 1 + squash); thing.rotation.z = drop < 1 ? Math.sin(time * 3) * 0.08 : 0; mark.visible = drop < 1; mark.scale.setScalar(1 + Math.sin(time * 14) * 0.06); mark.position.y = 0.05;
       if (drop >= 1 && !landed) { landed = true; view.shake = 3; SOUNDS.slam(); SOUNDS.out(); effects.shockwave(V(z.x, z.y + 0.6, 0), 6, "#ffffff"); effects.ringDust(V(z.x, z.y + 0.1, 0), 3); effects.burst("star", V(z.x, z.y + 0.5, 0), 50, 12, { poopiest: CORN, pooperton: ["#d92b3a", "#ffffff", "#ffd98a"], butt: ["#fff0a8", "#ff5f8a", "#ffffff"] }[z.kind], 0.16, 0.8, 8); }
     };
   },
   // ----- Bees? BEES! -----
   swarm(group, z) {
     const many = 26, ballShape = new THREE.SphereGeometry(1, 12, 9), bodies = crowd(group, ballShape.clone().scale(1.4, 1, 1), toyMaterial("#ffc928", { roughness: 0.4, rim: 0.8 }), many), bands = crowd(group, new THREE.TorusGeometry(0.93, 0.24, 6, 14).rotateY(Math.PI / 2), toyMaterial("#2a1c10"), many), heads = crowd(group, ballShape, toyMaterial("#2a1c10", { roughness: 0.4 }), many), wings = crowd(group, ballShape.clone().scale(0.7, 0.16, 2.1), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55, depthWrite: false }), many);
-    return time => { const wide = z.caught ? 0.9 : 1.25 - 0.4 * softly(z.t, 0, 30); for (let i = 0; i < many; i++) { const a = time * (5 + i % 5) + i * 2.4, b = time * (3 + i % 3) + i, r = wide * (0.35 + (i % 7) / 8), x = z.x + Math.cos(a) * r, y = z.y + Math.sin(b) * r * 0.8, deep = Math.sin(a) * r, s = 0.12 + (i % 3) * 0.02; bodies.place(i, x, y, deep, s); bands.place(i, x, y, deep, s * 1.02); heads.place(i, x - Math.sign(Math.sin(a)) * s * 1.5, y, deep, s * 0.62); wings.place(i, x, y + s, deep, s * (0.8 + Math.sin(time * 70 + i) * 0.3)); } if (Math.random() < 0.4) effects.addBit("star", V(z.x + between(-1, 1), z.y + between(-0.8, 0.8), 0.5), V(0, 0, 0), BUZZ, 0.09, 0.4, 0); if (z.t % 26 === 0) SOUNDS.beeLift(); };
+    return time => { const wide = 1.25 - 0.4 * softly(z.t, 0, 30); for (let i = 0; i < many; i++) { const a = time * (5 + i % 5) + i * 2.4, b = time * (3 + i % 3) + i, r = wide * (0.35 + (i % 7) / 8), x = z.x + Math.cos(a) * r, y = z.y + Math.sin(b) * r * 0.8, deep = Math.sin(a) * r, s = 0.12 + (i % 3) * 0.02; bodies.place(i, x, y, deep, s); bands.place(i, x, y, deep, s * 1.02); heads.place(i, x - Math.sign(Math.sin(a)) * s * 1.5, y, deep, s * 0.62); wings.place(i, x, y + s, deep, s * (0.8 + Math.sin(time * 70 + i) * 0.3)); } if (Math.random() < 0.4) effects.addBit("star", V(z.x + between(-1, 1), z.y + between(-0.8, 0.8), 0.5), V(0, 0, 0), BUZZ, 0.09, 0.4, 0); if (z.t % 26 === 0) SOUNDS.beeLift(); };
   },
   // ----- WOOF -----
   beam(group, z) {
     const long = z.s.long, arcs = [...Array(9)].map((_, i) => addMesh(group, new THREE.TorusGeometry(1, 0.075, 8, 30, 2.3).rotateZ(-1.15), new THREE.MeshBasicMaterial({ color: new THREE.Color(WOOF[i % 3]).multiplyScalar(1.4), transparent: true, depthWrite: false }))), word = new THREE.Sprite(new THREE.SpriteMaterial({ map: drawnTexture(512, 192, c => { c.font = "bold 150px 'Trebuchet MS', sans-serif"; c.textAlign = "center"; c.lineJoin = "round"; c.lineWidth = 34; c.strokeStyle = "#3a1360"; c.strokeText("WOOF!", 256, 150); c.fillStyle = "#ffe066"; c.fillText("WOOF!", 256, 150); }), transparent: true, depthWrite: false })); group.add(word); group.scale.x = z.way; group.position.set(z.x, z.y + 1, 0.2);
-    return time => { const t = z.t, on = z.caught ? 1 : softly(t, 6, 12) * (1 - softly(t, z.s.lasts - 8, z.s.lasts)); arcs.forEach((arc, i) => { const k = ((time * 2.6 + i / 9) % 1); arc.position.x = 0.5 + k * long; arc.scale.set(0.5 + k * 0.7, z.s.high * (0.5 + k * 0.6), 1); arc.material.opacity = on * Math.min(1, (1 - k) * 4); }); const pop = 1 + Math.sin(time * 34) * 0.08; word.position.set(2.2 + softly(t, 8, 40) * 0.8, 1.9, 0.8); word.scale.set(3.4 * pop, 1.28 * pop, 1); word.material.opacity = on; if (on > 0.5) view.shake = Math.max(view.shake, 0.8); if (t === 11 || t === 26 || t === 41) SOUNDS.megaWoof(); };
+    return time => { const t = z.t, on = softly(t, 6, 12) * (1 - softly(t, z.s.lasts - 8, z.s.lasts)); arcs.forEach((arc, i) => { const k = ((time * 2.6 + i / 9) % 1); arc.position.x = 0.5 + k * long; arc.scale.set(0.5 + k * 0.7, z.s.high * (0.5 + k * 0.6), 1); arc.material.opacity = on * Math.min(1, (1 - k) * 4); }); const pop = 1 + Math.sin(time * 34) * 0.08; word.position.set(2.2 + softly(t, 8, 40) * 0.8, 1.9, 0.8); word.scale.set(3.4 * pop, 1.28 * pop, 1); word.material.opacity = on; if (on > 0.5) view.shake = Math.max(view.shake, 0.8); if (t === 11 || t === 26 || t === 41) SOUNDS.megaWoof(); };
   },
   // ----- Too fast to see -----
   zoom(group, z) {
     const flame = new THREE.Group(); group.add(flame); const streaks = [0, 1, 2, 3, 4].map(i => addMesh(flame, new THREE.PlaneGeometry(5 + i % 3, 0.16).translate(-3, 0, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(["#ffc27a", "#ffffff", "#ff7a5c"][i % 3]).multiplyScalar(1.2), transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide }), [0, 0.15 + i * 0.28, 0.35]));
-    return time => { flame.visible = z.t >= 16 && !z.caught; flame.position.set(z.x, z.y, 0); flame.scale.x = z.way * (0.8 + Math.sin(time * 50) * 0.2); if (!flame.visible) return; for (let i = 0; i < 4; i++) effects.addBit(i % 2 ? "puff" : "star", V(z.x - z.way * between(0.2, 1), z.y + between(0, 1.1), between(-0.3, 0.3)), V(-z.way * 3, between(0, 1.5), 0), i % 2 ? DUST : HOWL, between(0.08, 0.18), 0.4, 0); if (z.t % 14 === 0) SOUNDS.lickChase(); };
+    return time => { flame.visible = z.t >= 16; flame.position.set(z.x, z.y, 0); flame.scale.x = z.way * (0.8 + Math.sin(time * 50) * 0.2); if (!flame.visible) return; for (let i = 0; i < 4; i++) effects.addBit(i % 2 ? "puff" : "star", V(z.x - z.way * between(0.2, 1), z.y + between(0, 1.1), between(-0.3, 0.3)), V(-z.way * 3, between(0, 1.5), 0), i % 2 ? DUST : HOWL, between(0.08, 0.18), 0.4, 0); if (z.t % 14 === 0) SOUNDS.lickChase(); };
   },
   // ----- Hair. Everywhere. -----
   flood(group, z) {
-    const lock = once("lock", () => { const parts = []; for (let k = 0; k < 5; k++) { const a = k * 1.256, wave = (t, turn) => [Math.cos(a) * 0.20 + Math.sin(t * 5 + k) * 0.12 * t, t * (0.85 + (k % 3) * 0.16), Math.sin(a) * 0.34 + Math.cos(t * 4 + k) * 0.10 * t]; for (let i = 0; i < 4; i++) parts.push(limb("x", wave(i / 4), wave((i + 1) / 4), 0.13 - i * 0.022, 0.108 - i * 0.026, { melt: 0.05 })); } return sculpt(parts, { detail: 0.06 }); }), many = 110, hair = crowd(group, lock, toyMaterial(WHISKERS[0], { matte: true, rim: 1, rimColor: "#e0a070" }), many), spots = [...Array(many)].map((_, i) => ({ at: (i + 0.5) / many * 2 - 1, z: ((i * 7) % 5 - 2) * 0.5, tall: 0.8 + (i * 13 % 7) / 9 })); hair.mesh.castShadow = true; const half = match.stage.half, most = half + 0.4;
-    return time => { const size = z.caught ? Math.max(z.size, 1) : z.size, gone = z.caught ? 0 : softly(z.t, z.s.lasts - 14, z.s.lasts), middle = limit(z.x, size - most, most - size); spots.forEach((s, i) => { const x = s.at * (most + 0.2), in_ = limit((size - Math.abs(x - middle)) * 1.6, 0, 1) * (1 - gone); hair.place(i, x + Math.sin(time * 9 + i) * 0.07, -0.25, s.z, Math.max(0.001, in_ * 1.05), s.tall * (1 + Math.sin(time * 11 + i * 1.7) * 0.16)); }); if (z.t % 12 === 0) SOUNDS.scuttleSnatch(); };
+    const lock = hairLock(), many = 110, hair = crowd(group, lock, toyMaterial(WHISKERS[0], { matte: true, rim: 1, rimColor: "#e0a070" }), many), spots = [...Array(many)].map((_, i) => ({ at: (i + 0.5) / many * 2 - 1, z: ((i * 7) % 5 - 2) * 0.5, tall: 0.8 + (i * 13 % 7) / 9 })); hair.mesh.castShadow = true; const half = match.stage.half, most = half + 0.4;
+    return time => { const size = z.size, gone = softly(z.t, z.s.lasts - 14, z.s.lasts), middle = limit(z.x, size - most, most - size); spots.forEach((s, i) => { const x = s.at * (most + 0.2), in_ = limit((size - Math.abs(x - middle)) * 1.6, 0, 1) * (1 - gone); hair.place(i, x + Math.sin(time * 9 + i) * 0.07, -0.25, s.z, Math.max(0.001, in_ * 1.05), s.tall * (1 + Math.sin(time * 11 + i * 1.7) * 0.16)); }); if (z.t % 12 === 0) SOUNDS.scuttleSnatch(); };
   },
   // ----- From one side to the other -----
   sweep(group, z) {
     if (z.kind === "bumblebee") {
-      const wave = once("wave", () => { const parts = []; for (let i = 0; i < 11; i++) { const t = i / 10, x = -1.5 + 1.1 * t ** 0.6 + Math.max(0, t - 0.55) * 4.2, y = -0.4 + t * 5.2 - Math.max(0, t - 0.68) ** 2 * 26, r = 1.25 - t * 0.85; parts.push(limb("x", [x, y, -2.3], [x, y, 2.0], r, r, { melt: 0.35 })); } return sculpt(parts, { detail: 0.2, wobble: (x, y, z) => Math.sin(z * 2.2 + y) * 0.10, pad: 0.2 }); });
-      const water = addMesh(group, wave, clear("#2f9fe8", 0.86, { roughness: 0.08, rim: 1.2, rimColor: "#bff3ff", depthWrite: true })); water.scale.x = z.way; const foam = crowd(group, new THREE.SphereGeometry(1, 12, 9), toyMaterial("#ffffff", { matte: true, rim: 0.6, rimColor: "#9fe6ff" }), 40);
-      return time => { group.position.set(z.x, z.caught ? 0 : -6 * (1 - softly(z.t, 0, 14)), 0); water.scale.y = 1 + Math.sin(time * 7) * 0.03; for (let i = 0; i < 40; i++) { const top = i < 26; foam.place(i, z.way * (top ? 0.75 + Math.sin(i * 5) * 0.35 : 0.4 + (i % 4) * 0.35), top ? 4.1 + Math.cos(i * 3) * 0.35 + Math.sin(time * 9 + i) * 0.1 : 0.15 + Math.sin(time * 12 + i) * 0.12, -2.1 + (i % 13) * 0.35, 0.20 + (i % 4) * 0.07); } for (let i = 0; i < 3; i++) effects.addBit("star", V(z.x + z.way * between(0.3, 1.5), between(0.2, 4.6), between(-1, 1.4)), V(z.way * 4, between(1, 4), 0), WATER, between(0.08, 0.2), 0.5, 9); if (z.t % 24 === 1) SOUNDS.sploosh(); view.shake = Math.max(view.shake, 0.35); };
+      const water = addMesh(group, bigWave(), clear("#2f9fe8", 0.86, { roughness: 0.08, rim: 1.2, rimColor: "#bff3ff", depthWrite: true })); water.scale.x = z.way; const foam = crowd(group, new THREE.SphereGeometry(1, 12, 9), toyMaterial("#ffffff", { matte: true, rim: 0.6, rimColor: "#9fe6ff" }), 40);
+      return time => { group.position.set(z.x, -6 * (1 - softly(z.t, 0, 14)), 0); water.scale.y = 1 + Math.sin(time * 7) * 0.03; for (let i = 0; i < 40; i++) { const top = i < 26; foam.place(i, z.way * (top ? 0.75 + Math.sin(i * 5) * 0.35 : 0.4 + (i % 4) * 0.35), top ? 4.1 + Math.cos(i * 3) * 0.35 + Math.sin(time * 9 + i) * 0.1 : 0.15 + Math.sin(time * 12 + i) * 0.12, -2.1 + (i % 13) * 0.35, 0.20 + (i % 4) * 0.07); } for (let i = 0; i < 3; i++) effects.addBit("star", V(z.x + z.way * between(0.3, 1.5), between(0.2, 4.6), between(-1, 1.4)), V(z.way * 4, between(1, 4), 0), WATER, between(0.08, 0.2), 0.5, 9); if (z.t % 24 === 1) SOUNDS.sploosh(); view.shake = Math.max(view.shake, 0.35); };
     }
     const many = 14, body = crowd(group, cookieShapes().plain, toyMaterial("#f2a585", { matte: true, rim: 0.8, rimColor: "#ffd9a0" }), many), eye = new THREE.SphereGeometry(0.055, 8, 6), icing = crowd(group, eye, dull(COOKIE[3]), many * 2), buttons = crowd(group, eye, dull(COOKIE[2]), many * 2); body.mesh.castShadow = true; body.mesh.rotation.y = 0;
     return time => { group.position.x = z.x; for (let i = 0; i < many; i++) { const s = 0.72 + (i % 3) * 0.10, x = ((i % 5) - 2) * 0.72 + Math.sin(i * 9) * 0.2, deep = (Math.floor(i / 5) - 1) * 0.95, hop = Math.abs(Math.sin(time * 13 + i * 1.3)) * 0.42; body.place(i, x, hop, deep, s); for (const k of [0, 1]) { icing.place(i * 2 + k, x + (k ? 0.12 : -0.12) * s, hop + 1.47 * s, deep + 0.17 * s, s); buttons.place(i * 2 + k, x, hop + (0.8 + k * 0.2) * s, deep + 0.13 * s, s * 0.8); } } effects.runDust(V(z.x - z.way * between(-1, 1.6), 0.08, between(-0.5, 0.8)), z.way); if (z.t % 9 === 0) SOUNDS.cookieRun(); };
@@ -123,22 +123,67 @@ const FINALS = {
 };
 function makeCrown() { const gold = toyMaterial("#ffc62e", { roughness: 0.18, metalness: 0.35, rim: 0.9 }), crown = new THREE.Group(); addMesh(crown, cylinder(0.75, 0.4, 28, 0.65), gold); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; addMesh(crown, new THREE.ConeGeometry(0.24, 0.7, 10), gold, [Math.cos(a) * 0.62, 0.45, Math.sin(a) * 0.62]); addMesh(crown, new THREE.SphereGeometry(0.11, 10, 8), glowing("#ff5f7a", 1), [Math.cos(a) * 0.62, 0.85, Math.sin(a) * 0.62]); } return crown; }
 
-// Shows whatever smash is going on. Also dims the world while someone shows off
+// Shows whatever smash is going on: the showing off, the danger, and then the movie
 class FinalShow {
   constructor(scene) {
-    this.scene = scene; this.now = null; this.leaving = []; this.time = 0; this.dark = 0;
+    this.scene = scene; this.now = null; this.leaving = []; this.time = 0; this.dark = 0; this.film = null; this.movie = null; this.wallpapers = {};
     const rays = drawnTexture(512, 512, c => { c.translate(256, 256); for (let i = 0; i < 18; i++) { c.rotate(Math.PI / 9); const g = c.createRadialGradient(0, 0, 20, 0, 0, 250); g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(1, "rgba(255,255,255,0)"); c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 256, -0.075, 0.075); c.fill(); } });
-    this.curtain = new THREE.Mesh(new THREE.PlaneGeometry(200, 120), new THREE.MeshBasicMaterial({ color: "#1a1040", transparent: true, opacity: 0, depthWrite: false, fog: false })); this.curtain.position.z = -2.45; this.rays = new THREE.Mesh(new THREE.PlaneGeometry(15, 15), new THREE.MeshBasicMaterial({ map: rays, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); this.rays.position.z = -1.3; this.curtain.visible = this.rays.visible = false; scene.add(this.curtain, this.rays);
+    this.curtain = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false, fog: false })); this.rays = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.MeshBasicMaterial({ map: rays, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }));
+    // The black bars of a movie, and white flashes between shots. It sits right on the lens
+    this.lens = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, fog: false, transparent: true, uniforms: { bars: { value: 0 }, flash: { value: 0 }, color: { value: new THREE.Color("#ffffff") } },
+      vertexShader: "varying float high; void main() { high = position.y; gl_Position = vec4(position.xy, 0.0, 1.0); }", fragmentShader: "uniform float bars, flash; uniform vec3 color; varying float high; void main() { float bar = step(1.0 - bars, abs(high)); gl_FragColor = vec4(mix(color, vec3(0.02, 0.01, 0.04), bar), max(bar, flash)); }" })); this.lens.frustumCulled = false; this.lens.renderOrder = 1000; this.afterglow = 0;
+    this.curtain.visible = this.rays.visible = this.lens.visible = false; scene.add(this.curtain, this.rays, this.lens);
   }
+  // Runs before the fighters move, so they know where to stand
+  direct(dt, match, views) {
+    const z = match.smash;
+    if (this.film && this.film.z !== z) { if (this.movie) this.cutToFight(match, views); this.burn(); }
+    if (z && !this.film) this.film = new Movie(this.scene, z, views);            // build the set while they're showing off
+    if (z && z.caught && !this.movie) { this.alone(false); this.action(match); }
+    if (this.movie) this.movie.step(z.caught, dt);
+  }
+  action(match) {                                        // everybody off the stage, the movie's starting
+    const { film } = this, light = film.film.light; this.movie = film; document.body.classList.add("filming"); if (this.now) { this.remove(this.now.group); this.now = null; }
+    this.hidden = [stage.group, ...effects.shots.flatMap(s => [s.mesh, s.field]), ...effects.splats.map(s => s.mesh)].filter(thing => thing && thing.visible); for (const thing of this.hidden) thing.visible = false; for (const show of effects.shows) show.mesh.removeFromParent(); effects.shows = []; effects.bits = [];
+    film.group.visible = true; this.fog = scene.fog; scene.fog = null; this.behind = scene.background; if (film.film.back) scene.background = new THREE.Color(film.film.back); setLight(light); scene.environmentIntensity = light.room === undefined ? 0.55 : light.room;
+  }
+  cutToFight(match, views) {
+    this.movie = null; document.body.classList.remove("filming"); for (const thing of this.hidden) thing.visible = true; this.hidden = []; effects.shows = effects.shows.filter(show => { if (show.age) show.mesh.removeFromParent(); return !show.age; }); effects.bits = effects.bits.filter(bit => bit.life === bit.full);      // keep the launch, drop the movie's leftovers
+    scene.fog = this.fog; scene.background = this.behind; setLight(stage.light); scene.environmentIntensity = 0.55; camera.fov = 30; camera.updateProjectionMatrix(); for (const actor of views) actor.takeABow(); updateCamera(9); this.afterglow = 1;
+  }
+  burn() { if (this.film) this.remove(this.film.group, true); this.film = null; }
+  // Points the camera. false = nothing special going on
+  aim(camera) {
+    if (this.movie) { this.movie.aim(camera); return true; }
+    if (!match || !match.smash || !(match.showing > 0)) return false;
+    const z = match.smash, f = match.fighters[z.who], body = cast[f.kind].body, { from, to } = INTROS[f.kind], k = softly(1 - match.showing / (z.s.show || SMASH_SHOW), 0, 0.75), [around, high, far] = from.map((v, i) => v + (to[i] - v) * k), away = (body.top * 1.75 + 0.7) / 0.536 * far * Math.max(1, 1.2 / camera.aspect), close = limit((0.95 - far) * 2.2, 0, 1), turn = around * f.facing;
+    const middle = V(f.x, f.y + body.top * (0.42 + close * 0.32), 0); camera.position.set(Math.sin(turn) * Math.cos(high), Math.sin(high), Math.cos(turn) * Math.cos(high)).multiplyScalar(away).add(middle); if (camera.position.y < f.y + 0.15) camera.position.y = f.y + 0.15; camera.lookAt(middle); camera.position.x += Math.sin(gameTime * 71) * view.shake * 0.1; view.shake *= Math.exp(-STEP * 7); view.middle.copy(middle); view.distance = away; return true;
+  }
+  wallpaper(kind) {
+    const { back, paint } = INTROS[kind]; return this.wallpapers[kind] = this.wallpapers[kind] || (() => { const map = drawnTexture(128, 128, c => { c.fillStyle = back; c.fillRect(0, 0, 128, 128); paint(c); }); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(28, 28); return map; })();
+  }
+  // While someone's showing off, it's just them and their wallpaper
+  alone(on, foe) { if (on) { foe.show(false); this.solo = foe; this.set = stage.group; this.set.visible = false; } else if (this.solo) { this.set.visible = true; this.solo.show(true); this.solo = null; } document.body.classList.toggle("filming", on || !!this.movie); }
   update(dt, match, views) {
-    this.time += dt; const z = match.smash, showing = z && match.showing > 0;
+    this.time += dt; const z = match.smash, showing = z && match.showing > 0; this.alone(!!showing, showing && views[1 - z.who]); const { lens } = this, { bars, flash, color } = lens.material.uniforms;
+    // On the lens
+    this.afterglow = Math.max(0, this.afterglow - dt * 4); bars.value += ((this.movie ? this.movie.bars : showing ? 0.08 : 0) - bars.value) * (this.movie ? 1 : 1 - Math.exp(-dt * 14)); flash.value = this.movie ? this.movie.flash : this.afterglow; color.value.set(this.movie ? this.movie.flashColor : "#ffffff").convertLinearToSRGB(); lens.visible = bars.value > 0.004 || flash.value > 0.01;
+    if (this.movie) { for (const mesh of itemShow.seen.values()) mesh.visible = false; for (const s of effects.shots) s.mesh.visible = false; this.dark = 0; this.curtain.visible = this.rays.visible = false; return; }
     if (this.now && this.now.z !== z) { this.leaving.push({ group: this.now.group, age: 0 }); this.now = null; }
     if (z && !showing) { if (!this.now) { const group = new THREE.Group(); this.scene.add(group); this.now = { z, group, draw: FINALS[z.s.type](group, z) }; } this.now.draw(this.time); }
     this.leaving = this.leaving.filter(old => { old.age += dt; const k = 1 - old.age / 0.22; if (k > 0) { old.group.scale.setScalar(k); return true; } this.remove(old.group); return false; });
-    this.dark += ((showing ? 1 : 0) - this.dark) * (1 - Math.exp(-dt * 14)); const on = this.dark > 0.02; this.curtain.visible = this.rays.visible = on;
-    if (on && z) { const f = match.fighters[z.who], look = views[z.who]; this.curtain.position.set(f.x, f.y, -2.45); this.rays.position.set(f.x, f.y + look.body.top * 0.5, -1.3); this.rays.material.color.set(look.look.color); if (showing && Math.random() < 0.7) { const a = Math.random() * 6.3; effects.addBit("star", V(f.x + Math.cos(a) * 2.6, f.y + 1 + Math.sin(a) * 2.6, 0.2), V(-Math.cos(a) * 6, -Math.sin(a) * 6, 0), look.look.sparks, 0.14, 0.4, 0); } }
-    this.curtain.material.opacity = this.dark * 0.62; this.rays.material.opacity = this.dark * 0.9; this.rays.rotation.z = this.time * 0.7;
+    // Behind whoever's showing off: their own wallpaper, always facing the camera
+    this.dark += ((showing ? 1 : 0) - this.dark) * (1 - Math.exp(-dt * 14)); const on = this.dark > 0.02 && !!z; this.curtain.visible = this.rays.visible = on;
+    if (on) {
+      const f = match.fighters[z.who], look = views[z.who], map = this.wallpaper(f.kind), { drift } = INTROS[f.kind], back = camera.getWorldDirection(V(0, 0, 0)); if (this.curtain.material.map !== map) { this.curtain.material.map = map; this.curtain.material.needsUpdate = true; } map.offset.set(this.time * drift[0], this.time * drift[1]);
+      const middle = V(f.x, f.y + look.body.top * 0.5, 0); this.curtain.position.copy(middle).addScaledVector(back, 3.4); this.rays.position.copy(middle).addScaledVector(back, 2.2); this.curtain.quaternion.copy(camera.quaternion); this.rays.quaternion.copy(camera.quaternion); this.rays.rotateZ(this.time * 0.7); this.rays.material.color.set(look.look.color);
+      if (showing && Math.random() < 0.7) { const a = Math.random() * 6.3; effects.addBit("star", V(f.x + Math.cos(a) * 2.6, f.y + 1 + Math.sin(a) * 2.6, 0.2), V(-Math.cos(a) * 6, -Math.sin(a) * 6, 0), look.look.sparks, 0.14, 0.4, 0); }
+    }
+    this.curtain.material.opacity = this.dark; this.rays.material.opacity = this.dark * 0.55;
   }
-  remove(group) { const kept = new Set(Object.values(smashShapes).concat(moonShape()).concat(typeof cookieParts === "object" && cookieParts ? cookieParts.plain : [])); group.removeFromParent(); group.traverse(thing => { if (thing.isSprite || !thing.geometry) return; if (thing.isInstancedMesh) thing.dispose(); if (thing.material.type.startsWith("MeshBasic") && !thing.material.map) thing.material.dispose(); if (!kept.has(thing.geometry) && !thing.geometry.shared) thing.geometry.dispose(); }); }
-  clear() { if (this.now) this.remove(this.now.group); for (const old of this.leaving) this.remove(old.group); this.now = null; this.leaving = []; this.dark = 0; this.curtain.visible = this.rays.visible = false; }
+  remove(group, pictures) { const kept = new Set(Object.values(smashShapes).concat(moonShape()).concat(typeof cookieParts === "object" && cookieParts ? cookieParts.plain : [])); group.removeFromParent(); group.traverse(thing => { if (pictures && thing.material && thing.material.map && thing.material.map !== effects.glowPicture) thing.material.map.dispose(); if (thing.isSprite || !thing.geometry) return; if (thing.isInstancedMesh) thing.dispose(); if (thing.material.type.startsWith("MeshBasic") && !thing.material.map) thing.material.dispose(); if (!kept.has(thing.geometry) && !thing.geometry.shared) thing.geometry.dispose(); }); }
+  clear() {
+    if (this.movie) { this.movie = null; document.body.classList.remove("filming"); for (const thing of this.hidden) thing.visible = true; this.hidden = []; scene.fog = stage.fog; scene.background = this.behind; setLight(stage.light); scene.environmentIntensity = 0.55; camera.fov = 30; camera.updateProjectionMatrix(); for (const view of Object.values(cast)) { const { visible } = view.pivot; view.takeABow(); view.show(visible); } } this.burn();
+    if (this.now) this.remove(this.now.group); for (const old of this.leaving) this.remove(old.group); this.now = null; this.leaving = []; this.solo = null; for (const name in stagesBuilt) stagesBuilt[name].group.visible = stagesBuilt[name] === stage; document.body.classList.remove("filming"); this.dark = this.afterglow = 0; this.curtain.visible = this.rays.visible = this.lens.visible = false; this.lens.material.uniforms.bars.value = 0;
+  }
 }

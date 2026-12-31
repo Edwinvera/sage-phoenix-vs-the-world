@@ -109,16 +109,16 @@ window.addEventListener("resize", resize);
 // The camera keeps everyone in the picture, and backs up when they spread out
 const view = { turn: 0, tilt: 0, zoom: 1, middle: V(0, 2, 0), distance: 17, shake: 0 };
 function updateCamera(dt) {
+  if (finalShow.aim(camera)) return;                    // a movie, or someone showing off
   const seen = match ? match.fighters.filter(f => f.state !== "gone") : [];
   const xs = seen.map(f => limit(f.x, -12, 12)), ys = seen.map(f => limit(f.y, -5, 10));
   if (!xs.length) { xs.push(0); ys.push(0); }
   const close = picking && tab === "moves" && match && !match.smash;                                   // the move list: come closer
   const side = close ? 1.6 : 3.2, left = Math.min(...xs) - side, right = Math.max(...xs) + side, low = Math.min(...ys, 1) - (close ? 1.9 : 2.5), high = Math.max(...ys) + (close ? 2.5 : 3.4);
-  const star = match && match.showing > 0 && match.smash ? match.fighters[match.smash.who] : null;    // showing off? Zoom in!
-  const tall = star ? (match.smash.s.type === "tears" ? 1.9 : 4.4) : Math.max(high - low, (right - left) / camera.aspect, close ? 4.4 : 6.4);
+  const tall = Math.max(high - low, (right - left) / camera.aspect, close ? 4.4 : 6.4);
   const distance = tall / (2 * Math.tan(camera.fov * Math.PI / 360)) * view.zoom;
-  const middle = star ? V(star.x, star.y + (match.smash.s.type === "tears" ? 1.3 : 1.2), 0) : V((left + right) / 2, (low + high) / 2, 0);
-  const ease = 1 - Math.exp(-dt * (star ? 9 : 4.5));
+  const middle = V((left + right) / 2, (low + high) / 2, 0);
+  const ease = 1 - Math.exp(-dt * 4.5);
   view.middle.lerp(middle, ease); view.distance += (distance - view.distance) * ease;
   const tilt = THREE.MathUtils.clamp(0.10 + view.tilt, -0.05, 1.2);
   camera.position.set(Math.sin(view.turn) * Math.cos(tilt), Math.sin(tilt), Math.cos(view.turn) * Math.cos(tilt)).multiplyScalar(view.distance).add(view.middle);
@@ -244,16 +244,11 @@ class FighterView {
           const t = match.showing > 0 ? 0 : match.smash.t, sway = 0.5 + 0.5 * Math.sin(this.clock * 15);
           pose = t < 6 ? blendPoses(P.squat, P.plead, softly(match.smash.s.show - match.showing, 2, 20)) : blendPoses(P.wail, P.sob, sway); turn = t < 6 ? 0.08 : 0.25; snap = t < 6 ? 9 : 26; break;
         }
-        if (match.showing > 0 || !match.smash) { pose = blendPoses(P.squat, P.cheer, softly(SMASH_SHOW - match.showing, 4, 20)); turn = 0.2; }
+        if (match.showing > 0 || !match.smash) { const intro = INTROS[this.kind], k = SMASH_SHOW - match.showing; pose = attackPose(this.kind, this.body.poses, intro.move, glide(0, intro.frame, k / 26), blendPoses(P.squat, P.cheer, softly(k, 0, 10))); turn = intro.turn || 0.3; snap = 22; }
         else if (match.smash.s.type === "zoom") { pose = this.body.run(this.clock * 5); turn = 1.4; snap = 60; }
         else { pose = blendPoses(P.cheer, P.reach || P.cheer, 0.5 + 0.5 * Math.sin(this.clock * 12)); turn = 0.8; }
         break;
-      case "smashed":
-        if (match.smash && match.smash.s.type === "tears") {      // give up... get dizzy... timber!
-          const c = match.smash.caught; if (c < 45) { pose = blendPoses(P.dizzy, P.squat, 0.35); turn = 0.8; snap = 7; } else { pose = P.dizzy; turn = 0.6; spin = Math.sin(this.clock * 6) * 0.7; wheel = Math.sin(this.clock * 5) * 0.12; }
-          if (c > 98) topple = softly(c, 98, 118); break;
-        }
-        pose = P.tumble; turn = 1; flip = this.clock * 13; snap = 40; break;
+      case "smashed": pose = P.tumble; turn = 1; break;          // for one frame, until the movie starts
       case "helpless": pose = P.tumble; turn = 0.9; spin = Math.sin(this.clock * 5) * 0.5; break;
       case "dizzy": pose = P.dizzy; spin = Math.sin(this.clock * 4) * 0.35; break;
       case "ledge": pose = P.ledge; turn = 1.45; snap = 30; break;
@@ -266,7 +261,20 @@ class FighterView {
     return { pose, turn: turn * rule.facing, snap, spin: spin * rule.facing, flip, lie, wheel };
   }
 
+  // Acting in a Final Smash movie (movies.js): the director says where to stand and what to do
+  perform(dt, act) {
+    const { body, pivot, spot } = this, s = act.size, q = act.squash, pose = act.pose || body.idle(this.clock, this.rule); this.clock += dt; body.puppet.size = s;
+    this.pose = act.cut ? pose : blendPoses(this.pose, pose, 1 - Math.exp(-dt * act.snap)); if (act.cut) this.unstretch(); act.cut = false;
+    pivot.position.set(act.x, act.y + this.middle * s * q, act.z); pivot.rotation.set(act.flip, act.turn, act.wheel); pivot.scale.set(s / Math.sqrt(q), s * q, s / Math.sqrt(q));
+    body.puppet.applyPose(this.pose); pivot.updateMatrixWorld(true); body.face.update(dt, act.face);
+    body.update(dt, act.move ? 0.7 : 0, Object.assign(Object.create(this.rule), { state: act.move ? "attack" : "free", move: act.move, moveTime: act.moveTime, charge: 0, vx: act.run, vy: 0, grounded: act.grounded }));
+    for (const thing of body.puppet.swings) thing.update(dt);
+    pivot.visible = act.on; spot.visible = false; for (const extra of body.extras || []) extra.visible = act.on && extra !== body.mound; this.wrap.visible = this.yolk.visible = false;
+  }
+  takeABow() { this.body.puppet.size = 1; this.pivot.scale.setScalar(1); this.spot.visible = true; this.unstretch(); }      // the movie's over
+
   update(dt) {
+    if (finalShow.movie) return this.perform(dt, finalShow.movie.actorFor(this));
     const { rule, body, pivot, spot } = this, hidden = rule.state === "gone" || rule.vanished;
     const frozen = rule.freeze > 0;
     this.clock += dt;
@@ -319,9 +327,9 @@ class FighterView {
     body.puppet.applyPose(this.pose);
     pivot.updateMatrixWorld(true);
     const ouch = ["hurt", "down", "dizzy", "held", "stuck", "wrapped", "clung", "slip", "smashed", "faint"].includes(rule.state), shout = ["attack", "grab", "throw", "cling", "smash"].includes(rule.state) || rule.cheering;
-    const sad = rule.state === "smash" && match.smash && match.smash.s.type === "tears", melting = rule.state === "smashed" && match.smash && match.smash.s.type === "tears" && match.smash.caught < 40;
+    const sad = rule.state === "smash" && match.smash && match.smash.s.type === "tears";
     if (bored && bored.shut && body.face.untilBlink !== undefined) body.face.untilBlink = -0.06;
-    body.face.update(dt, sad ? (match.showing > 0 || match.smash.t < 6 ? "puppy" : "cry") : melting ? "smile" : bored ? bored.face || "smile" : ouch ? "ouch" : shout ? "shout" : "smile");
+    body.face.update(dt, sad ? (match.showing > 0 || match.smash.t < 6 ? "puppy" : "cry") : bored ? bored.face || "smile" : ouch ? "ouch" : shout ? "shout" : "smile");
     body.update(dt, charging || (move ? 0.7 : bored && bored.power || 0), bored && bored.rush ? Object.assign(Object.create(rule), { vx: bored.rush }) : rule, bored);
     this.wrap.visible = rule.state === "wrapped"; this.yolk.visible = rule.mixed > 0; this.honey.visible = rule.slowed > 0 && !hidden;
     if (this.honey.visible) this.honey.scale.setScalar(Math.min(1, rule.slowed / 25));
@@ -340,7 +348,7 @@ class FighterView {
     this.bubble.visible = rule.state === "shield";
     this.bubble.scale.setScalar(KINDS[this.kind].wide * 0.95 + 0.07 + 0.78 * Math.max(0, rule.shield) / SHIELD_FULL + (frozen ? 0.08 : 0));
     this.halo.visible = rule.state === "entry";
-    if ((["dizzy", "faint"].includes(rule.state) || (rule.state === "smashed" && match.smash && match.smash.s.type === "tears" && match.smash.caught > 44)) && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + (rule.state === "faint" ? 0.8 : this.body.top + 0.2), Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
+    if (["dizzy", "faint"].includes(rule.state) && Math.random() < 0.3) { const a = this.clock * 6; effects.addBit("star", V(rule.x + Math.cos(a) * 0.5, rule.y + (rule.state === "faint" ? 0.8 : this.body.top + 0.2), Math.sin(a) * 0.4), V(0, 0, 0), ["#ffe066", "#ffffff"], 0.1, 0.35, 0); }
   }
 }
 
@@ -349,7 +357,7 @@ class FighterView {
 function reactToSmash(event, who, at) {
   switch (event.type) {
     case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
-    case "smashTick": effects.hit(at.add(V(between(-0.4, 0.4), between(0.5, 1.4), 0)), 0.3, views[1 - event.who].look.sparks); SOUNDS.smashTick(); view.shake = Math.max(view.shake, 0.8); bumpPercent(event.who); break;
+    case "smashTick": SOUNDS.smashTick(); bumpPercent(event.who); break;       // the movie shows the rest
     case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, views[1 - event.who].look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
   }
 }
@@ -361,9 +369,8 @@ function react(event) {
     case "smash": showSmash(event.name, who.look.color, Math.max(1.5, match.showing / 60 + 0.35)); if (match.smash && match.smash.s.type === "tears") SOUNDS.puppy(); else { SOUNDS.smash(); view.shake = 1.2; } break;
     case "ready": effects.burst("star", at.add(V(0, 1, 0)), 40, 6, READY, 0.14, 0.7, 0); effects.shockwave(at, 2.4, "#ffe066"); SOUNDS.ready(); break;
     case "smashCaught": case "smashTick": case "smashEnd":
-      if (event.kind !== "sage" && !(match.smash && match.smash.s.type === "tears")) { reactToSmash(event, who, at); break; }
-      bumpPercent(event.who); if (event.type === "smashEnd") { effects.ringDust(at, 1.6); view.shake = 1.4; SOUNDS.faint(); break; }      // THUD
-      if (event.type === "smashCaught" || match.smash.caught < 40) effects.hearts(at.clone().add(V(0, who.body.top, 0.3))); if (event.type === "smashCaught") SOUNDS.aww(); else SOUNDS.sniff(); break;
+      if (event.kind === "sage") { bumpPercent(event.who); effects.ringDust(at, 1.6); view.shake = 1.4; SOUNDS.faint(); break; }      // THUD
+      reactToSmash(event, who, at); break;
     case "smashMissed": effects.burst("puff", at.add(V(0, 0.8, 0)), 16, 4, DUST, 0.14, 0.6, 0); SOUNDS.fizzle(); break;
     case "latch": effects.burst("star", at.add(V(0, 1, 0.4)), 16, 4, who.look.sparks, 0.09, 0.5, 6); SOUNDS.latch(); break;
     case "chew": effects.burst("star", at.add(V(0, 1.2, 0.4)), 8, 3, WHISKERS, 0.08, 0.4, 7); SOUNDS.chew(); view.shake = Math.max(view.shake, 0.25); bumpPercent(event.who); break;
@@ -498,6 +505,7 @@ function advance() {
   match.step(demo ? actingInputs() : match.idle ? [{}, {}] : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
   tapped.clear();
   match.events.slice().forEach(react);
+  finalShow.direct(STEP, match, views);
   for (const fighter of views) fighter.update(STEP);
   effects.update(STEP); moveFloaters(STEP);
   itemShow.update(STEP, match, views); finalShow.update(STEP, match, views);

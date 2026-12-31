@@ -18,12 +18,15 @@ function faceOff() { if (tab === "ladder") return [run.hero, beside]; if (mode =
 
 // Sculpting takes a moment, so nobody is made until they're needed. The game
 // opens with two fighters, and the rest get made while you're choosing.
+// When everyone's done it stops, and meet() wakes it up if somebody is still missing.
+let making = 0;
 function getFighter(kind) { return cast[kind] = cast[kind] || (BOSSES[kind] ? new WorldView(kind) : new FighterView(kind)); }
 function makeTheRest() {
-  const free = kind => !cast[kind] && (kind !== SECRET || unlocked || run), kind = hoping && free(hoping) ? hoping : Object.keys(LOOKS).find(free);
+  clearTimeout(making); making = 0;
+  const free = kind => !cast[kind] && (kind !== SECRET || unlocked || run), kind = hoping && free(hoping) ? hoping : [...Object.keys(LOOKS), BOSS].find(free);
   if (!kind) return;
   if (!playing) { getFighter(kind); if (picking && tab !== "moves" && faceOff().includes(kind)) meet(); }          // not during a fight: it would skip
-  setTimeout(makeTheRest, playing ? 1000 : hoping && free(hoping) ? 10 : 160);
+  clearTimeout(making); making = setTimeout(makeTheRest, playing ? 1000 : hoping && free(hoping) ? 10 : 160);
 }
 
 
@@ -54,6 +57,7 @@ function meet() {
   effects.clear(); itemShow.clear(); finalShow.clear();
   views = []; match.fighters.forEach((f, i) => { f.x = tab === "stage" ? (i ? 1.8 : -1.8) : (i ? 3 : -3); f.facing = i ? -1 : 1; if (cast[f.kind]) { cast[f.kind].follow(f, "", "#fff"); views.push(cast[f.kind]); } });
   hoping = pair.find(kind => !cast[kind]) || null; showLabels();
+  if (hoping && document.body.classList.contains("ready")) { clearTimeout(making); making = setTimeout(makeTheRest, 10); }
 }
 function cheerUp() { match.fighters.forEach((f, i) => { f.cheering = cheers[i] > 0; if (cheers[i] > 0) cheers[i]--; }); }
 function drawShowdown() {

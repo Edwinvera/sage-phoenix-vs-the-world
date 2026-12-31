@@ -68,7 +68,14 @@ class WorldView {
   follow(rule) { this.rule = rule; this.show(true); this.turn = rule.facing * 0.5; this.roll = this.squash = this.squashSpeed = this.heat = 0; }
   unstretch() {}
   bump(power) { this.squashSpeed -= power; this.ouch = 14; }
-  update(dt) {
+  perform(dt, act) {                                   // acting in a movie, just like the others (main.js)
+    const real = this.rule; this.rule = Object.assign(Object.create(real), { x: act.x, y: act.y, facing: 1, freeze: 1, state: act.face === "ouch" ? "dizzy" : "free" }); this.ouch = 0; this.update(dt, true); this.rule = real;
+    const s = act.size, q = act.squash; this.pivot.position.set(act.x, act.y + this.r * s * q, act.z); this.pivot.rotation.set(act.flip, act.turn * 0.6, act.wheel, "YXZ"); this.pivot.scale.set(s / Math.sqrt(q), s * q, s / Math.sqrt(q)); act.cut = false;
+    this.pivot.visible = act.on; this.spot.visible = this.satellite.visible = false; for (const mark of this.marks) mark.visible = false;
+  }
+  takeABow() { this.pivot.rotation.set(0, 0, 0); this.show(true); }
+  update(dt, acting = false) {
+    if (finalShow.movie && !acting) return this.perform(dt, finalShow.movie.actorFor(this));
     const { rule } = this, state = rule.state, t = rule.time, fighting = !match.idle && !picking, tired = ["dizzy", "faint", "smashed"].includes(state), glad = this.glad || state === "beaten", rolling = state === "roll" && rule.spin, angry = fighting && rule.angry && !glad;
     if (!rule.freeze || this.ouch <= 0) this.clock += dt; if (this.ouch > 0) this.ouch--;
     // Where he is, and which way he's looking
