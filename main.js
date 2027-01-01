@@ -274,7 +274,7 @@ class FighterView {
   takeABow() { this.body.puppet.size = 1; this.pivot.scale.setScalar(1); this.spot.visible = true; this.unstretch(); }      // the movie's over
 
   update(dt) {
-    if (finalShow.movie) return this.perform(dt, finalShow.movie.actorFor(this));
+    if (finalShow.movie) { const act = finalShow.movie.actorFor(this); if (act) this.perform(dt, act); return; }
     const { rule, body, pivot, spot } = this, hidden = rule.state === "gone" || rule.vanished;
     const frozen = rule.freeze > 0;
     this.clock += dt;
@@ -354,11 +354,12 @@ class FighterView {
 
 
 // Getting caught in a Final Smash, chewed up and launched
+const hitter = event => views[event.by === undefined ? (event.who ? 0 : 1) : event.by];                     // who did that?
 function reactToSmash(event, who, at) {
   switch (event.type) {
-    case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
+    case "smashCaught": effects.hit(at.add(V(0, 1, 0)), 1, hitter(event).look.sparks); SOUNDS.smashCaught(); view.shake = 2; bumpPercent(event.who); break;
     case "smashTick": SOUNDS.smashTick(); bumpPercent(event.who); break;       // the movie shows the rest
-    case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, views[1 - event.who].look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, views[1 - event.who].look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
+    case "smashEnd": effects.hit(at.add(V(0, 1, 0)), 1, hitter(event).look.sparks); effects.shockwave(at, 7, "#ffffff"); effects.flash(at, 9, hitter(event).look.color, 0.35); SOUNDS.smashEnd(); view.shake = 3.4; break;
   }
 }
 // ----- Part 3. Reacting to the fight -----
@@ -388,7 +389,7 @@ function react(event) {
     case "land": if (event.speed > 6) { effects.ringDust(at, limit(event.speed / 14, 0.5, 1.4)); SOUNDS.land(); } break;
     case "hit": {
       const power = limit((event.speed - 5) / 28, 0, 1);
-      effects.hit(at, power, views[1 - event.who].look.sparks); SOUNDS.hit(power); if (who.bump) who.bump(1 + power * 3);
+      effects.hit(at, power, hitter(event).look.sparks); SOUNDS.hit(power); if (who.bump) who.bump(1 + power * 3);
       view.shake = Math.max(view.shake, power * 2.2); bumpPercent(event.who); break;
     }
     case "block": effects.flash(at, 1.1, "#bfe6ff", 0.14); SOUNDS.block(); break;
@@ -492,7 +493,7 @@ picture.addEventListener("dblclick", () => { view.turn = view.tilt = 0; view.zoo
 // ----- Part 5. The game loop -----
 // The game always moves in steps of 1/60 second, so it plays the same on every computer.
 const STEP = 1 / 60;
-let match = null, brain = null, views = [], cast = {}, effects, stage, itemShow, finalShow, gameTime = 0, leftover = 0, lastTime = 0;
+let match = null, brain = null, brains = [], views = [], cast = {}, effects, stage, itemShow, finalShow, gameTime = 0, leftover = 0, lastTime = 0;
 
 // Your practice pal stands still, but does try to get back to the island
 function palInput(f) {
@@ -504,7 +505,7 @@ function advance() {
   gameTime += STEP;
   if (match.countdown > 0 && match.countdown % 50 === 0) { showBig(String(match.countdown / 50), 600); SOUNDS.tick(); }
   const demo = picking && tab === "moves"; hushed = demo && acting.round > 0;          // a demo makes noise once, not forever
-  match.step(demo ? actingInputs() : match.idle ? [{}, {}] : mode === "online" ? onlineInputs() : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
+  match.step(demo ? actingInputs() : match.idle ? [{}, {}] : mode === "online" ? onlineInputs() : mode === "melee" ? match.fighters.map((f, i) => i ? brains[i].think(match, f) : readInput(0)) : [readInput(0), mode === "duo" ? readInput(1) : brain ? brain.think(match, match.fighters[1]) : palInput(match.fighters[1])]);
   tapped.clear();
   match.events.slice().forEach(react);
   if (mode === "online") useFix();
@@ -546,8 +547,9 @@ function loop(now) {
   if (paused) { draw(); return; }
   // On a normal 60-a-second screen, take exactly one step per picture. Without this,
   // tiny timing wobbles give 0 steps, then 2, and running looks jerky.
-  if (Math.abs(passed - STEP) < STEP * 0.3) { passed = STEP; leftover = 0; }
-  leftover = Math.min(0.1, leftover + Math.max(0, passed) * pace() + 1e-6);
+  const hurry = pace();                                       // a bit under 1 if we're ahead of our friends (online.js)
+  if (Math.abs(passed - STEP) < STEP * 0.3) { passed = STEP; if (hurry === 1) leftover = 0; }      // throw leftovers away while slowing down, and we'd stop completely!
+  leftover = Math.min(0.1, leftover + Math.max(0, passed) * hurry + 1e-6);
   while (leftover >= STEP) { if (!canStep()) { leftover = Math.min(leftover, STEP); break; } leftover -= STEP; advance(); }        // online, we may have to wait for our friend
   draw();
 }

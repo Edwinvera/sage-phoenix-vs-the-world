@@ -43,11 +43,11 @@ class Actor {
 class Movie {
   constructor(scene, z, views) {
     this.z = z; this.kind = z.kind; this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
-    const [hero, foe] = [views[z.who], views[1 - z.who]]; this.hero = new Actor(hero); this.foe = new Actor(foe, true);
+    const [hero, foe] = [views[z.who], views[z.target]]; this.target = z.target; this.hero = new Actor(hero); this.foe = new Actor(foe, true);
     this.look = hero.look; this.shot = -1; this.t = 0; this.time = 0; this.flash = 1; this.flashColor = "#ffffff"; this.eye = [0, 1, 8, 0, 1, 0, 30, 0];
     this.film = MOVIES[z.kind](this); this.long = SMASH_MOVIES[z.kind].long; this.hits = SMASH_MOVIES[z.kind].hits;
   }
-  actorFor(view) { return this.hero.view === view ? this.hero : this.foe; }
+  actorFor(view) { return this.hero.view === view ? this.hero : this.foe.view === view ? this.foe : null; }        // null: not in this movie. They wait outside
   cam(x, y, z, atX = 0, atY = 1, atZ = 0, fov = 30, roll = 0) { this.eye = [x, y, z, atX, atY, atZ, fov, roll]; }
   at(frame) { return this.t === frame; }
   every(frames, from = 0, to = 999) { return this.t >= from && this.t < to && this.t % frames === 0; }

@@ -75,7 +75,7 @@ class WorldView {
   }
   takeABow() { this.pivot.rotation.set(0, 0, 0); this.show(true); }
   update(dt, acting = false) {
-    if (finalShow.movie && !acting) return this.perform(dt, finalShow.movie.actorFor(this));
+    if (finalShow.movie && !acting) { const act = finalShow.movie.actorFor(this); if (act) this.perform(dt, act); return; }
     const { rule } = this, state = rule.state, t = rule.time, fighting = !match.idle && !picking, tired = ["dizzy", "faint", "smashed"].includes(state), glad = this.glad || state === "beaten", rolling = state === "roll" && rule.spin, angry = fighting && rule.angry && !glad;
     if (!rule.freeze || this.ouch <= 0) this.clock += dt; if (this.ouch > 0) this.ouch--;
     // Where he is, and which way he's looking

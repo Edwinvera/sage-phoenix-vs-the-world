@@ -315,5 +315,20 @@ const seen = () => { const list = []; const each = m => m.events.forEach(e => li
   const share = wins[0] / (wins[0] + wins[1]);
   check("Sage and Phoenix are a fair match", share > 0.35 && share < 0.65, "Sage won " + wins[0] + ", Phoenix " + wins[1]);
 }
+
+// ----- Melee: three fighters -----
+{
+  const three = (...x) => { const m = new Match(["sage", "phoenix", "gingy"], {}); m.fighters.forEach((f, i) => { f.x = x[i]; }); return m; };
+  const steps = (m, n, ...b) => { const list = []; for (let i = 0; i < n; i++) { m.step(m.fighters.map((f, k) => b[k] ? b[k](i, f) : {})); list.push(...m.events.map(e => ({ ...e }))); } return list; };
+  let m = three(0, 1, -5); m.fighters[0].facing = 1; let list = steps(m, 40, i => ({ attack: i === 1 })); check("three: you hit whoever is in front of you", m.fighters[1].percent > 0 && !m.fighters[2].percent); check("three: a hit says who did it", list.some(e => e.type === "hit" && e.who === 1 && e.by === 0));
+  m = three(0, 0.9, -3); m.fighters[0].facing = 1; steps(m, 60, i => ({ shield: i > 0 && i < 30, attack: i === 3 })); const [a, b, c] = m.fighters; check("three: a grab holds one of them", a.state === "holding" && b.state === "held" && c.state === "free", [a.state, b.state, c.state].join()); c.x = a.x - 0.5; steps(m, 5); check("three: and keeps hold when the other one comes closer", a.state === "holding" && a.mate() === b);
+  const out = (m, i) => { m.fighters[i].x = 40; steps(m, 1); };
+  m = three(-3, 0, 3); m.fighters[1].lives = 1; m.fighters[1].blame = [2, m.time]; out(m, 1); check("three: the last one who hit you gets the point", m.fighters[2].kos === 1 && m.fighters[0].kos === 0); check("three: the other two fight on", m.winner === null); steps(m, 200); check("three: whoever is out stays out", m.fighters[1].state === "gone" && m.rivals(m.fighters[0]).length === 1 && m.nearest(m.fighters[0]) === m.fighters[2]);
+  m.fighters[0].lives = 1; out(m, 0); check("three: the last one standing wins", m.winner === 2 && m.fighters[2].cheering);
+  m = three(-3, 0, 3); for (const f of m.fighters) { f.lives = 1; f.x = 40; } steps(m, 1); check("three: everybody out at once is a tie", m.winner === -1, m.winner);
+  m = three(0, -5, 1.2); m.fighters[0].facing = 1; m.fighters[0].meter = METER_FULL; steps(m, 200, i => ({ special: i === 2 })); check("three: a smash catches whoever is in the way", m.fighters[2].percent > 0 && !m.fighters[1].percent, m.fighters.map(f => f.percent).join());
+  m = three(-3, 0, 3); m.step([{}, { quit: true }, {}]); check("three: leaving means you're out", m.fighters[1].lives === 0 && m.winner === null); m.step([{ quit: true }, {}, {}]); check("three: and the last one left wins", m.winner === 2);
+}
+
 console.log(failed ? failed + " FAILED" : "All good!");
 process.exit(failed ? 1 : 0);

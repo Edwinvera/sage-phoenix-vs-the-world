@@ -390,14 +390,14 @@ const MOVIE_DAMAGE = 16, SMASH_MOVIES = {
 };
 // Where is it dangerous right now? A list of boxes: x, y = the middle, w, h = half the width and height
 function smashZones(z, match) {
-  const { s, t, x, y, way } = z, me = match.fighters[z.who], foe = match.fighters[1 - z.who], half = match.stage.half;
+  const { s, t, x, y, way } = z, me = match.fighters[z.who], foe = match.nearest(me, z), foes = match.rivals(me), half = match.stage.half;
   switch (s.type) {
     case "burst": case "tears": { const r = s.r * limit((t - 14) / 26, 0, 1); z.size = r; return r > 0.1 ? [{ x, y: y + 1, w: r * 0.9, h: r * 0.85 }] : []; }
     case "beam": return t > 10 && t < s.lasts - 8 ? [{ x: x + way * (s.long / 2 + 0.3), y: y + 1, w: s.long / 2, h: s.high }] : [];
     // One after another, from one side to the other
     case "rain": return z.drops.filter(d => t >= d.at && t < d.at + 12).map(d => ({ x: d.x, y: 5, w: s.wide, h: 6 }));
-    case "vortex": pullIn(foe, z.x, z.y + 0.5, s.reach, s.pull * limit(t / 30, 0, 1)); return t > 24 ? [{ x: z.x, y: z.y + 1.2, w: s.r, h: 1.5 }] : [];
-    case "vacuum": { const ahead = (foe.x - x) * way; if (ahead > 0 && ahead < s.long && Math.abs(foe.y - y) < 3.4) pullIn(foe, x + way * 0.8, y + 0.4, 20, s.pull * limit(t / 20, 0, 1)); return t > 12 ? [{ x: x + way * 1.0, y: y + 0.8, w: 0.55, h: 0.9 }] : []; }
+    case "vortex": for (const f of foes) pullIn(f, z.x, z.y + 0.5, s.reach, s.pull * limit(t / 30, 0, 1)); return t > 24 ? [{ x: z.x, y: z.y + 1.2, w: s.r, h: 1.5 }] : [];
+    case "vacuum": { for (const f of foes) { const ahead = (f.x - x) * way; if (ahead > 0 && ahead < s.long && Math.abs(f.y - y) < 3.4) pullIn(f, x + way * 0.8, y + 0.4, 20, s.pull * limit(t / 20, 0, 1)); } return t > 12 ? [{ x: x + way * 1.0, y: y + 0.8, w: 0.55, h: 0.9 }] : []; }
     // Follows you, then stops. That's your chance to get out
     case "meteor": { const lock = s.lasts - 42; if (t < lock) { const go = 9 * FRAME; z.x = limit(z.x + limit(foe.x - z.x, -go, go), -half, half); z.y = Math.max(0, foe.platform ? foe.y : 0); } return t > s.lasts - 20 ? [{ x: z.x, y: z.y + 1.2, w: s.wide, h: 1.6 }] : []; }
     case "swarm": { const dx = foe.x - z.x, dy = foe.y + foe.stats.tall / 2 - z.y, far = same.hypot(dx, dy) || 1, go = Math.min(far, s.speed * limit(t / 40, 0, 1) * FRAME); z.x += dx / far * go; z.y += dy / far * go; return t > 30 ? [{ x: z.x, y: z.y, w: s.r, h: s.r }] : []; }
@@ -478,7 +478,7 @@ const makeFighter = (match, index, kind, x, facing) => BOSSES[kind] ? BOSSES[kin
 
 class Fighter {
   constructor(match, index, kind, x, facing) {
-    Object.assign(this, { match, place: match.stage, index, kind, stats: statsOf(kind), x, y: 0, facing, lives: LIVES, percent: 0, meter: 0, kos: 0, falls: 0 });
+    Object.assign(this, { match, place: match.stage, index, kind, stats: statsOf(kind), x, y: 0, facing, lives: LIVES, percent: 0, meter: 0, kos: 0, falls: 0, partner: null, blame: null });
     this.reset();
   }
   reset() {
@@ -712,8 +712,8 @@ class Fighter {
 
   // ----- Latching on, slipping, and getting smashed -----
   do_cling() {
-    const foe = this.other(), { cling } = this.moveInfo(this.clingMove); this.safe = Math.max(this.safe, 2);
-    if (foe.state !== "clung") { this.airJump = true; this.vy = 6; this.vx = 0; return this.go("free"); }
+    const foe = this.mate(), { cling } = this.moveInfo(this.clingMove); this.safe = Math.max(this.safe, 2);
+    if (foe.state !== "clung" || foe.partner !== this.index) { this.airJump = true; this.vy = 6; this.vx = 0; return this.go("free"); }
     const on = { face: foe.stats.tall * 0.62, legs: 0.05, wrap: foe.stats.tall * 0.25 }[cling.at];
     this.x = foe.x; this.y = foe.y + on; this.vx = this.vy = this.kx = this.ky = 0;
     if (this.time % cling.every === 0) { foe.percent = Math.min(999, foe.percent + cling.damage); foe.tell("chew"); }
@@ -724,8 +724,8 @@ class Fighter {
     takeHit(this.match, this, foe, Object.assign({}, cling.end, { grow: cling.end.grow * this.stats.power }), this.facing, { x: foe.x, y: foe.y + 1 });
   }
   do_clung() {
-    const by = this.other(); this.vx = 0; this.safe = 2;
-    if (by.state !== "cling") { this.grabSafe = 50; return this.go("free"); }
+    const by = this.mate(); this.vx = 0; this.safe = 2;
+    if (by.state !== "cling" || by.partner !== this.index) { this.grabSafe = 50; return this.go("free"); }
     for (const b of INPUTS) if (this.pressed(b)) by.clingLeft -= 6;                 // mash to shake it off!
   }
   slipOn(frames) {                       // feet up, head down
@@ -745,10 +745,14 @@ class Fighter {
   // Shield + attack. It goes right through shields.
   startGrab() { this.vx *= 0.6; this.go("grab"); this.tell("reach"); }
   do_grab() { this.vx = toward(this.vx, 0, 30 * FRAME); if (this.time >= 34) this.go("free"); }     // the reaching is in checkGrabs
-  other() { return this.match.fighters[1 - this.index]; }
+  // Who am I fighting? With three of you: whoever is closest
+  other() { return this.match.nearest(this); }
+  // Who am I holding, or who's holding me? That stays the same, even if somebody else comes closer
+  mate() { return this.match.fighters[this.partner]; }
+  pairUp(foe) { this.partner = foe.index; foe.partner = this.index; }
   do_holding(input, way) {
-    const foe = this.other(); this.vx = 0;
-    if (foe.state !== "held") return this.go("free");
+    const foe = this.mate(); this.vx = 0;
+    if (foe.state !== "held" || foe.partner !== this.index) return this.go("free");
     if (--this.holdLeft <= 0) return this.letGo(foe);
     if (this.time < 12) return;
     if (this.pressed("attack")) {
@@ -763,9 +767,9 @@ class Fighter {
     foe.tell("escape");
   }
   do_throw() {
-    const foe = this.other(); this.vx = 0;
+    const foe = this.mate(); this.vx = 0;
     if (this.time === 5 && this.throwName === "back") this.facing = -this.facing;
-    if (this.time < 10 && foe.state !== "held") return this.go("free");
+    if (this.time <= 10 && (foe.state !== "held" || foe.partner !== this.index)) return this.go("free");
     if (this.time === 10) {
       const t = THROWS[this.throwName], power = this.stats.power;
       foe.safe = 0; foe.grabSafe = 50;
@@ -775,8 +779,8 @@ class Fighter {
     if (this.time >= 26) this.go("free");
   }
   do_held() {
-    const by = this.other();
-    if (by.state !== "holding" && !(by.state === "throw" && by.time <= 10)) { this.grounded = false; this.grabSafe = 50; return this.go("free"); }
+    const by = this.mate();
+    if (by.partner !== this.index || by.state !== "holding" && !(by.state === "throw" && by.time <= 10)) { this.grounded = false; this.grabSafe = 50; return this.go("free"); }
     if (by.state === "holding") for (const b of INPUTS) if (this.pressed(b)) by.holdLeft -= 7;          // mash to get away
     const lift = by.state === "throw" && by.throwName === "up" ? by.time * 0.07 : 0;
     this.x = by.x + by.facing * (this.stats.wide + by.stats.wide - 0.08); this.y = by.y + 0.12 + lift; this.facing = -by.facing;
@@ -856,7 +860,7 @@ class Fighter {
   // ----- Out, and coming back -----
   do_gone() {
     if (this.time < 75 || (this.lives <= 0 && !this.match.endless)) return;
-    const kept = { percent: 0, x: this.index ? 2 : -2, y: 7.2 };
+    const kept = { percent: 0, x: this.match.crowd ? (this.index - 1) * 3 : this.index ? 2 : -2, y: 7.2 };
     Object.assign(this, kept); this.reset(); this.grounded = false; this.facing = this.index ? -1 : 1;
     this.go("entry"); this.safe = 260; this.tell("return");
   }
@@ -946,6 +950,7 @@ function touches(x, y, r, target) {
 }
 function takeHit(match, attacker, target, hit, way, spot) {
   if (target.safe > 0 || target.state === "gone") return false;
+  const by = attacker ? attacker.index : undefined; if (attacker && target.state !== "shield") target.blame = [by, match.time];      // if they fall out soon, that's your knockout
   if (target.boss) return target.ouch(match, attacker, hit, way, spot);
   const pause = Math.round(4 + hit.damage * 0.45);
   if (countering(target)) {                          // Phoenix's mirror or Redy's squish: right back at you!
@@ -966,12 +971,12 @@ function takeHit(match, attacker, target, hit, way, spot) {
   }
   const speed = (hit.base + hit.grow * target.percent / 100) / target.stats.weight;
   if (toughNow(target) > speed) {                    // Otis doesn't even notice
-    target.freeze = Math.round(pause / 2); target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way }); return pause;
+    target.freeze = Math.round(pause / 2); target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way, by }); return pause;
   }
   if (hit.daze && !target.dazeSafe && target.grounded) {
     target.vx = target.kx = target.ky = 0; target.facing = -way; target.freeze = pause; target.vanished = false;
     target.dizzyFor = hit.daze; target.dazeSafe = 240; target.go("dizzy");
-    target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way }); target.tell("dazed"); return pause;
+    target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed: 5, way, by }); target.tell("dazed"); return pause;
   }
   let angle = hit.angle;
   if (angle < 0 && target.grounded) angle = 70;      // can't be knocked down through the floor, so bounce
@@ -987,7 +992,7 @@ function takeHit(match, attacker, target, hit, way, spot) {
   if (hit.slow) { target.slowed = hit.slow; target.tell("honeyed"); }
   if (hit.mix && !target.mixed) { target.mixed = hit.mix; target.tell("mixed"); }
   target.go("hurt");
-  target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed, way });
+  target.tell("hit", { x: spot.x, y: spot.y, damage: hit.damage, speed, way, by });
   return pause;
 }
 function toughNow(f) {
@@ -1017,11 +1022,22 @@ class Match {
     this.platforms = this.stage.platforms.map(p => Object.assign({}, p)); this.movePlatforms(); this.slime = null;
     this.items = []; this.wantItems = !!options.items; this.nextItem = 300;
     this.wantSmashes = !!options.smashes; this.smash = null; this.showing = 0;       // lying around, waiting to be picked up
-    this.fighters = kinds.map((kind, i) => makeFighter(this, i, kind, i ? 3 : -3, i ? -1 : 1));
+    this.crowd = kinds.length > 2;                     // three's a crowd!
+    this.fighters = kinds.map((kind, i) => makeFighter(this, i, kind, this.crowd ? (i - 1) * 4.5 : i ? 3 : -3, this.crowd ? (i === 2 ? -1 : 1) : i ? -1 : 1));
   }
+  // Everybody you can fight. Whoever lost all their lives is just watching
+  rivals(me) { return this.crowd ? this.fighters.filter(f => f !== me && (f.lives > 0 || this.endless)) : this.fighters.filter(f => f !== me); }
+  nearest(me, spot = me) {
+    if (!this.crowd) return this.fighters[1 - me.index];
+    let best = null, least = Infinity;
+    for (const f of this.rivals(me)) { const dx = f.x - spot.x, dy = f.y - spot.y, far = dx * dx + dy * dy + (["gone", "entry"].includes(f.state) ? 1e6 : 0); if (far < least) { least = far; best = f; } }
+    return best || this.fighters[me.index ? 0 : 1];
+  }
+  // Somebody left an online fight. Their fighter goes home too
+  quit(f) { if (this.winner !== null || f.lives <= 0) return; this.dropItem(f); f.lives = 1; f.blame = null; this.knockOut(f); }
   // inputs: for each fighter, { left: true, attack: true, ... }
   step(inputs) {
-    this.events.length = 0;
+    this.events.length = 0; inputs.forEach((input, i) => { if (input && input.quit) this.fighters[i].quitting = true; });
     if (this.countdown > 0) { this.countdown--; if (this.countdown === 0) this.events.push({ type: "start" }); return; }
     if (this.showing > 0) { this.showing--; return; }       // everyone freezes and watches
     if (this.smash && this.smash.caught) { this.moveSmash(); return; }      // the movie's on! Nobody moves until it's over
@@ -1036,23 +1052,25 @@ class Match {
     this.checkGrabs();
     this.keepApart();
     for (const f of this.fighters) this.checkOut(f);
+    for (const f of this.fighters) if (f.quitting) this.quit(f);
+    if (this.crowd) for (const f of this.fighters) this.whoWon(f);      // look once everybody has fallen: all at once is a tie
   }
   // ----- Final Smashes -----
   startSmash(f) {
     const s = SMASHES[f.kind], half = this.stage.half; f.meter = 0; f.vx = f.vy = f.kx = f.ky = 0; f.go("smash"); f.safe = 2;
-    const z = this.smash = { who: f.index, kind: f.kind, s, t: 0, x: f.x, y: f.y, way: f.facing, caught: 0, pass: 0, size: 0, zones: [], blocked: 0 };
+    const z = this.smash = { who: f.index, kind: f.kind, s, t: 0, x: f.x, y: f.y, way: f.facing, caught: 0, pass: 0, size: 0, zones: [], blocked: 0, target: this.nearest(f).index };       // target: who got caught. Until then, a good guess
     if (s.type === "vortex") { z.x = limit(f.x + f.facing * s.away, 1.5 - half, half - 1.5); z.y = Math.max(0, f.platform ? f.y : 0); }
     if (s.type === "swarm") z.y += 2.4;
     if (s.type === "rain") z.drops = [...Array(s.count)].map((_, i) => ({ at: 26 + i * s.gap, x: f.facing * (-half + 0.6 + (i + 0.5) / s.count * (half * 2 - 1.2)) }));
     this.showing = s.show || SMASH_SHOW; f.tell("smash", { name: s.name });
   }
   moveSmash() {
-    const z = this.smash, { s } = z, me = this.fighters[z.who], foe = this.fighters[1 - z.who]; z.t++;
+    const z = this.smash, { s } = z, me = this.fighters[z.who], foe = this.fighters[z.target]; z.t++;
     if (z.caught) {
       const { long, hits } = SMASH_MOVIES[z.kind];
       if (hits.includes(++z.caught)) { foe.percent = Math.min(999, foe.percent + MOVIE_DAMAGE / hits.length); foe.tell("smashTick"); }
       if (z.caught < long) return;
-      this.smash = null; if (me.state === "smash") me.go("free"); foe.safe = 0; foe.tell("smashEnd", { kind: z.kind });
+      this.smash = null; if (me.state === "smash") me.go("free"); foe.safe = 0; foe.tell("smashEnd", { kind: z.kind, by: z.who });
       if (s.type === "tears") {                            // Sage's puppy eyes: no launch, but you're out cold!
         Object.assign(foe, { y: 0, grounded: true, platform: null, percent: Math.min(999, foe.percent + s.damage) }); foe.faintFor = s.faint; foe.go("faint"); return;
       }
@@ -1060,15 +1078,15 @@ class Match {
     }
     z.zones = smashZones(z, this);
     if (z.blocked > 0) z.blocked--;
-    for (const zone of z.zones) {
+    for (const foe of this.rivals(me)) for (const zone of z.zones) {
       if (foe.safe || foe.vanished || ["gone", "entry"].includes(foe.state) || Math.abs(foe.x - zone.x) > zone.w + foe.stats.wide * 0.7 || foe.y > zone.y + zone.h || foe.y + foe.stats.tall < zone.y - zone.h) continue;
       if (foe.state === "shield") {                       // a shield can take a little of this. Not much!
         if (!z.blocked) { z.blocked = 16; foe.shield -= 17; foe.tell("block", { x: foe.x, y: foe.y + 1, damage: 12 }); if (foe.shield <= 0) foe.breakShield(); }
         continue;
       }
-      this.dropItem(foe); z.caught = 1; z.side = Math.sign(foe.x - z.x) || 1;
+      this.dropItem(foe); z.caught = 1; z.target = foe.index; z.side = Math.sign(foe.x - z.x) || 1;
       Object.assign(foe, { grounded: false, platform: null, vx: 0, vy: 0, kx: 0, ky: 0, freeze: 0, stun: 0, tumbling: false, safe: 2, percent: Math.min(999, foe.percent + SMASH_HIT.tick) });
-      foe.go("smashed"); foe.tell("smashCaught");
+      foe.go("smashed"); foe.tell("smashCaught", { by: z.who });
       // Where they'll be when the movie's over
       const half = this.stage.half, spot = { tears: [limit(z.x + z.side * 1.9, 0.6 - half, half - 0.6), 0], sweep: [limit(z.x + z.way * 3, -half - 1, half + 1), 1.6], vacuum: [z.x + z.way * 0.9, z.y + 0.3], burst: [z.x + z.side * 2, z.y + 1.2], vortex: [z.x, z.y + 1.2], swarm: [z.x, z.y - 0.6], meteor: [foe.x, foe.y] }[s.type] || [foe.x, foe.y + 0.7];
       [foe.x, foe.y] = spot; return;
@@ -1162,21 +1180,21 @@ class Match {
       takeHit(this, f, foe, { damage: Math.round((cling.damage * cling.ticks + cling.end.damage) * 0.7) }, f.facing, { x: f.x + f.facing * 0.5, y: f.y + 0.8 }); return;
     }
     if (foe.safe || foe.grabSafe || f.state !== "attack" || ["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw", "cling"].includes(foe.state)) return;
-    f.clingMove = f.move; f.clingLeft = 40 + Math.min(60, foe.percent * 0.5); f.facing = Math.sign(foe.x - f.x) || f.facing; f.go("cling"); f.grounded = false; f.platform = null;
+    f.clingMove = f.move; f.clingLeft = 40 + Math.min(60, foe.percent * 0.5); f.facing = Math.sign(foe.x - f.x) || f.facing; f.pairUp(foe); f.go("cling"); f.grounded = false; f.platform = null;
     foe.vx = foe.kx = foe.ky = 0; foe.vy = Math.min(0, foe.vy); foe.freeze = 0; foe.stun = 0; foe.fastFall = false; foe.vanished = false; foe.buffer = {}; foe.facing = -f.facing; foe.go("clung"); foe.safe = 2;
     f.tell("latch");
   }
   checkGrabs() {
-    const caught = this.fighters.filter(f => {
-      const foe = f.other();
-      if (!foe || f.state !== "grab" || f.time < 7 || f.time > 10) return false;
+    const caught = []; for (const f of this.fighters) if (f.state === "grab" && f.time >= 7 && f.time <= 10) for (const foe of this.rivals(f)) {
       const ahead = (foe.x - f.x) * f.facing;
-      return ahead > -0.3 && ahead < GRAB_REACH + f.stats.wide + foe.stats.wide - 0.8 && Math.abs(foe.y - f.y) < 0.9 && !foe.safe && !foe.grabSafe && !foe.vanished &&
-        !["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw"].includes(foe.state);
-    });
-    if (caught.length === 2) { for (const f of caught) { f.go("free"); f.kx = -f.facing * 8; f.grabSafe = 20; f.tell("escape"); } return; }
-    for (const f of caught) {
-      const foe = f.other();
+      if (ahead > -0.3 && ahead < GRAB_REACH + f.stats.wide + foe.stats.wide - 0.8 && Math.abs(foe.y - f.y) < 0.9 && !foe.safe && !foe.grabSafe && !foe.vanished &&
+        !["hurt", "down", "gone", "entry", "ledge", "climb", "held", "holding", "throw"].includes(foe.state)) { caught.push([f, foe]); break; }
+    }
+    for (const [f, foe] of caught) {
+      if (f.state !== "grab") continue;                // somebody grabbed you first
+      if (caught.some(([a, b]) => a === foe && b === f)) { for (const one of [f, foe]) { one.go("free"); one.kx = -one.facing * 8; one.grabSafe = 20; one.tell("escape"); } continue; }     // you grabbed each other!
+      if (foe.state === "held") continue;              // somebody else was faster
+      f.pairUp(foe);
       f.go("holding"); f.holdLeft = HOLD_FRAMES + Math.min(80, foe.percent * 0.5); f.vx = 0;
       foe.go("held"); foe.grounded = false; foe.platform = null; foe.freeze = 0; foe.stun = 0; foe.buffer = {}; foe.fastFall = false;
       f.tell("grab");
@@ -1287,8 +1305,10 @@ class Match {
     this.shots = this.shots.filter(shot => !shot.done);
   }
   keepApart() {             // two kids can't stand in the same spot
-    const [a, b] = this.fighters;
-    if (!b || !a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "faint", "holding", "throw", "held", "cling", "clung", "smash", "smashed"].includes(f.state) || f.vanished)) return;
+    for (let i = 0; i < this.fighters.length; i++) for (let j = i + 1; j < this.fighters.length; j++) this.pushApart(this.fighters[i], this.fighters[j]);
+  }
+  pushApart(a, b) {
+    if (!a.grounded || !b.grounded || a.y !== b.y || [a, b].some(f => ["roll", "gone", "down", "faint", "holding", "throw", "held", "cling", "clung", "smash", "smashed"].includes(f.state) || f.vanished)) return;
     const gap = b.x - a.x;
     const room = (a.stats.wide + b.stats.wide) * 0.94;
     if (Math.abs(gap) > room) return;
@@ -1303,14 +1323,22 @@ class Match {
     if (f.boss || f.state === "gone" || f.state === "entry") return;
     // Flying off the top only counts if you were knocked there
     if (Math.abs(f.x) < side && f.y > bottom && !(f.y > top && f.state === "hurt")) return;
-    f.falls++; f.lives--;
-    const other = this.fighters[1 - f.index];
-    if (other) other.kos++;
+    this.knockOut(f);
+  }
+  knockOut(f) {
+    const { side, top, bottom } = this.stage.blast; f.falls++; f.lives--;
+    // Who gets the point? With three: whoever hit them last, if that wasn't ages ago
+    const by = this.crowd ? f.blame && this.time - f.blame[1] < 480 ? this.fighters[f.blame[0]] : null : this.fighters[1 - f.index];
+    if (by) by.kos++; f.blame = null;
     f.tell("out", { lives: f.lives, x: limit(f.x, -side, side), y: limit(f.y, bottom, top) });
     f.vx = f.vy = f.kx = f.ky = 0; f.go("gone");
+    if (!this.crowd) this.whoWon(f);
+  }
+  whoWon(f) {
     if (f.lives <= 0 && !this.endless && this.winner === null) {
-      this.winner = other.lives > 0 ? other.index : -1;   // -1 = a tie: both out at once
-      if (other.lives > 0) other.cheering = true;
+      const left = this.fighters.filter(one => one.lives > 0); if (left.length > 1) return;       // the other two fight on!
+      this.winner = left.length ? left[0].index : -1;    // -1 = a tie: everybody out at once
+      if (left.length) left[0].cheering = true;
       this.events.push({ type: "win", who: this.winner });
     }
   }

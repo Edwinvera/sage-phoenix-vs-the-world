@@ -136,10 +136,11 @@ class FinalShow {
   }
   // Runs before the fighters move, so they know where to stand
   direct(dt, match, views) {
-    const z = match.smash;
+    const z = match.smash, film = look => this.movie.actorFor(look);
     if (this.film && this.film.z !== z) { if (this.movie) this.cutToFight(match, views); this.burn(); }
     if (z && !this.film) this.film = new Movie(this.scene, z, views);            // build the set while they're showing off
-    if (z && z.caught && !this.movie) { this.alone(false); this.action(match); }
+    if (z && z.caught && !this.movie && this.film.target !== z.target) { this.burn(); this.film = new Movie(this.scene, z, views); }      // it hit somebody else than we thought
+    if (z && z.caught && !this.movie) { this.alone(false); this.action(match); this.outside = views.filter(look => !film(look)); for (const look of this.outside) look.show(false); }
     if (this.movie) this.movie.step(z.caught, dt);
   }
   action(match) {                                        // everybody off the stage, the movie's starting
@@ -149,7 +150,7 @@ class FinalShow {
   }
   cutToFight(match, views) {
     this.movie = null; document.body.classList.remove("filming"); for (const thing of this.hidden) thing.visible = true; this.hidden = []; effects.shows = effects.shows.filter(show => { if (show.age) show.mesh.removeFromParent(); return !show.age; }); effects.bits = effects.bits.filter(bit => bit.life === bit.full);      // keep the launch, drop the movie's leftovers
-    scene.fog = this.fog; scene.background = this.behind; setLight(stage.light); scene.environmentIntensity = 0.55; camera.fov = 30; camera.updateProjectionMatrix(); for (const actor of views) actor.takeABow(); updateCamera(9); this.afterglow = 1;
+    scene.fog = this.fog; scene.background = this.behind; setLight(stage.light); scene.environmentIntensity = 0.55; camera.fov = 30; camera.updateProjectionMatrix(); for (const look of this.outside || []) look.show(true); this.outside = null; for (const actor of views) actor.takeABow(); updateCamera(9); this.afterglow = 1;
   }
   burn() { if (this.film) this.remove(this.film.group, true); this.film = null; }
   // Points the camera. false = nothing special going on
@@ -163,9 +164,9 @@ class FinalShow {
     const { back, paint } = INTROS[kind]; return this.wallpapers[kind] = this.wallpapers[kind] || (() => { const map = drawnTexture(128, 128, c => { c.fillStyle = back; c.fillRect(0, 0, 128, 128); paint(c); }); map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(28, 28); return map; })();
   }
   // While someone's showing off, it's just them and their wallpaper
-  alone(on, foe) { if (on) { foe.show(false); this.solo = foe; this.set = stage.group; this.set.visible = false; } else if (this.solo) { this.set.visible = true; this.solo.show(true); this.solo = null; } document.body.classList.toggle("filming", on || !!this.movie); }
+  alone(on, foes) { if (on) { for (const foe of foes) foe.show(false); this.solo = foes; this.set = stage.group; this.set.visible = false; } else if (this.solo) { this.set.visible = true; for (const foe of this.solo) foe.show(true); this.solo = null; } document.body.classList.toggle("filming", on || !!this.movie); }
   update(dt, match, views) {
-    this.time += dt; const z = match.smash, showing = z && match.showing > 0; this.alone(!!showing, showing && views[1 - z.who]); const { lens } = this, { bars, flash, color } = lens.material.uniforms;
+    this.time += dt; const z = match.smash, showing = z && match.showing > 0; this.alone(!!showing, showing && views.filter((look, i) => i !== z.who)); const { lens } = this, { bars, flash, color } = lens.material.uniforms;
     // On the lens
     this.afterglow = Math.max(0, this.afterglow - dt * 4); bars.value += ((this.movie ? this.movie.bars : showing ? 0.08 : 0) - bars.value) * (this.movie ? 1 : 1 - Math.exp(-dt * 14)); flash.value = this.movie ? this.movie.flash : this.afterglow; color.value.set(this.movie ? this.movie.flashColor : "#ffffff").convertLinearToSRGB(); lens.visible = bars.value > 0.004 || flash.value > 0.01;
     if (this.movie) { for (const mesh of itemShow.seen.values()) mesh.visible = false; for (const s of effects.shots) s.mesh.visible = false; this.dark = 0; this.curtain.visible = this.rays.visible = false; return; }

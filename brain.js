@@ -23,7 +23,7 @@ class Brain {
   do(...steps) { this.plan = steps.map(([frames, buttons]) => ({ frames, buttons })); }
 
   think(match, me) {
-    const foe = match.fighters[1 - me.index];
+    const foe = this.pickRival(match, me);
     this.memory.push({ x: foe.x, y: foe.y, vx: foe.vx, state: foe.state, move: foe.move, moveTime: foe.moveTime, facing: foe.facing,
       grounded: foe.grounded, percent: foe.percent, safe: foe.safe, wide: foe.stats.wide, brief: foe.dizzyFor < 100 });
     if (this.memory.length > this.level.late) this.memory.shift();
@@ -38,7 +38,7 @@ class Brain {
       case "hurt": return me.x > 0 ? { left: true } : { right: true };
       case "down": return this.getUp(me);
       case "ledge": return this.offTheLedge(me);
-      case "holding": return this.pickThrow(me, foe);
+      case "holding": return this.pickThrow(me, me.mate());
     }
     if (this.inTrouble(me)) { this.plan = []; return this.comeHome(me); }
     this.home = null;
@@ -57,6 +57,17 @@ class Brain {
     if (this.chance(this.level.rest)) return {};
     this.decide(match, me, seen);
     return this.plan.length ? this.plan[0].buttons : this.lastWalk || {};
+  }
+  // With three fighters: who to go after? Stick with someone for a while, or the robot can't make up its mind
+  pickRival(match, me) {
+    if (!match.crowd) return match.fighters[1 - me.index];
+    const rivals = match.rivals(me); if (!rivals.length) return me.other();
+    this.bored = (this.bored || 0) - 1; let foe = rivals.find(f => f.index === this.rival);
+    if (!foe || this.bored <= 0 || foe.state === "gone") {
+      foe = this.chance(0.35) ? rivals[Math.floor(this.random() * rivals.length)] : me.other(); this.bored = 150 + this.random() * 200;
+      if (foe.index !== this.rival) { this.rival = foe.index; this.memory = []; }
+    }
+    return foe;
   }
   mash() {                       // slower brains mash slower
     this.beat = (this.beat || 0) + 1;

@@ -100,8 +100,17 @@
   #online-code { display: block; margin: 0 0 14px; font-size: 4rem; line-height: 1; letter-spacing: .12em; text-indent: .12em; color: #7433d1; user-select: text; -webkit-user-select: text; }
   #room-bar { position: absolute; right: 10px; top: 8px; display: none; align-items: center; gap: 8px; padding: 0 0 0 14px; border-radius: 99px; background: #1d2440; color: #fff; } .in-room #room-bar { display: flex; } .laddering #room-bar { display: none; } @media (max-width: 760px) { .in-room #logo { display: none; } }
   @media (min-width: 761px) and (max-width: 1360px) { #bar button { padding: 8px 10px; font-size: .92rem; } #go { min-width: 104px; } }
-  @media (max-height: 500px) and (min-width: 600px) { #bar { flex-wrap: nowrap; gap: 5px; } #bar .set { gap: 5px; flex: 0 1 auto; flex-wrap: nowrap; } #bar .set button, #bar #go { flex: 0 1 auto; } #bar button { padding: 4px 7px; font-size: .78rem; white-space: nowrap; } #go { min-width: 70px; } #tab-stage { max-width: 104px; overflow: hidden; text-overflow: ellipsis; } #online > div { padding: 14px 24px; } #online h1 { margin-bottom: 8px; } #online p { margin: 7px 0; } } #room-bar button { min-height: 40px; padding: 4px 14px; border-radius: 99px; background: #ffe066; color: #1d2440; box-shadow: none; }
+  @media (max-height: 500px) and (min-width: 600px) { #bar { flex-wrap: nowrap; gap: 5px; } #bar .set { gap: 5px; flex: 0 1 auto; flex-wrap: nowrap; } #bar .set button, #bar #go { flex: 0 1 auto; } #bar button { padding: 4px 7px; font-size: .78rem; white-space: nowrap; } #go { min-width: 70px; } #tab-stage { max-width: 104px; overflow: hidden; text-overflow: ellipsis; } #online > div { padding: 14px 24px; } #online h1 { margin-bottom: 8px; } #online p { margin: 7px 0; } } #room-bar #room-code { padding: 4px 6px 4px 0; background: none; color: #fff; } #room-bar button { min-height: 40px; padding: 4px 14px; border-radius: 99px; background: #ffe066; color: #1d2440; box-shadow: none; }
   #waiting { position: fixed; left: 50%; top: 40%; translate: -50% 0; z-index: 7; margin: 0; padding: 12px 24px; border-radius: 99px; background: #1d2440; color: #ffe066; font-size: 1.3rem; font-weight: bold; text-align: center; pointer-events: none; } .menu #waiting { display: none; }
+
+  @media (max-height: 500px) and (min-width: 600px) and (max-width: 860px) { #bar, #bar .set { gap: 3px; } #bar button { padding: 4px 5px; font-size: .74rem; } #go { min-width: 58px; } #tab-stage { max-width: 84px; } }
+  @media (max-height: 500px) and (min-width: 520px) and (max-width: 599px) { #select { grid-template-rows: 36% 1fr; } #picker { padding: 6px 8px; gap: 5px; } #bar, #bar .set { gap: 4px; } #bar .set { flex-wrap: nowrap; } #bar .set:last-of-type { flex: 1 1 0; } #bar button { min-height: 36px; padding: 4px 6px; font-size: .8rem; } #go { flex: 0 1 84px !important; min-width: 0; } }
+
+  /* Three fighters */
+  #slot2, #vs2 { display: none; } .trio #showdown { grid-template-columns: 1fr 1fr 1fr; } .trio:not(.learning) #slot2 { display: flex; text-align: right; align-items: flex-end; } .trio #slot1 { text-align: center; align-items: center; } .trio .side b { font-size: clamp(1.1rem, 3.2vw, 2.9rem); } .trio .side { padding: 12px clamp(6px, 1.6vw, 24px); }
+  .trio :is(#vs, #vs2) { font-size: clamp(1.7rem, 5vw, 4.4rem); } .trio #vs { left: 33.33%; } .trio:not(.touring):not(.learning) #vs2 { display: block; position: absolute; left: 66.67%; top: 50%; translate: -50% -50%; font-weight: bold; font-style: italic; color: #ffe066; -webkit-text-stroke: .14em #1d2440; paint-order: stroke fill; pointer-events: none; }
+  .card-pick[data-who="3"]::after { background: #c5ff7a; }
+  .trio #scores { gap: clamp(8px, 4vw, 60px); } @media (pointer: coarse), (max-width: 600px) { .trio #scores { gap: 6px; left: 8px; } .trio .card { min-width: 78px; max-width: 92px; padding: 4px 6px; } .trio .card div:first-child { font-size: .8rem; white-space: nowrap; overflow: hidden; } .trio .percent { font-size: 1.3rem; } .trio .lives { font-size: .8rem; } .trio .full .meter b { font-size: 0; } .trio .full .meter { height: 14px; } }
 
   /* Pause, and the end of a fight */
   #menu { position: fixed; inset: 0; display: none; padding: 16px; overflow-y: auto; background: rgba(24, 40, 90, .34); } .menu:not(.picking) #menu { display: grid; }
@@ -167,6 +176,7 @@
 <div id="scores">
   <div class="card" id="card0"><div id="name0"></div><div class="percent" id="percent0">0%</div><div class="lives" id="lives0"></div><div class="meter"><i id="meter0"></i><b id="ready0"></b></div></div>
   <div class="card" id="card1"><div id="name1"></div><div class="percent" id="percent1">0%</div><div class="lives" id="lives1"></div><div class="meter"><i id="meter1"></i><b id="ready1"></b></div></div>
+  <div class="card" id="card2" hidden><div id="name2"></div><div class="percent" id="percent2">0%</div><div class="lives" id="lives2"></div><div class="meter"><i id="meter2"></i><b id="ready2"></b></div></div>
 </div>
 <div id="big" aria-live="polite"></div>
 <div id="smash-name"><small>Final Smash</small><b class="edge" aria-hidden="true"></b><b class="fill"></b></div>
@@ -179,9 +189,10 @@
   <div id="showdown">
     <button class="side" id="slot0"><small id="who0">You</small><b id="slot0-name"></b></button>
     <button class="side" id="slot1"><small id="who1">Computer</small><b id="slot1-name"></b></button>
-    <i id="vs">VS</i>
+    <button class="side" id="slot2"><small id="who2">Computer</small><b id="slot2-name"></b></button>
+    <i id="vs">VS</i><i id="vs2">VS</i>
     <button id="logo">Sage & Phoenix vs. The World</button>
-    <div id="room-bar"><b id="room-code"></b><button id="leave-room">Leave</button></div>
+    <div id="room-bar"><button id="room-code"></button><button id="leave-room">Leave</button></div>
     <div id="now"><b id="now-name"></b><span id="now-keys"></span></div>
     <p id="hint" aria-live="polite" hidden></p>
   </div>
@@ -189,7 +200,7 @@
     <div id="bar">
       <div class="set"><button class="hero" id="tab-fighters">Fighters</button><button class="hero" id="tab-stage">Stage</button><button class="hero" id="tab-moves">Moves</button><button class="hero" id="tab-rules">Rules</button></div>
       <span class="gap"></span>
-      <div class="set"><button class="hero" id="arcade">Arcade</button><button class="hero" id="solo">1 player</button><button class="hero" id="duo">2 players</button><button class="hero" id="online-tab">Online</button><button class="hero" id="practice">Practice</button><button class="go" id="go">Fight!</button></div>
+      <div class="set"><button class="hero" id="arcade">Arcade</button><button class="hero" id="solo">1 player</button><button class="hero" id="duo">2 players</button><button class="hero" id="melee">Melee</button><button class="hero" id="online-tab">Online</button><button class="hero" id="practice">Practice</button><button class="go" id="go">Fight!</button></div>
     </div>
     <div id="roster" class="cards" role="group" aria-label="Choose a fighter"></div>
     <div id="places" class="cards" role="group" aria-label="Choose a stage" hidden></div>
@@ -216,7 +227,7 @@
     <form id="join-form"><input id="join-code" aria-label="Room code" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="8"><button class="go">Join</button></form>
     <p class="small">Only play with people you know. Your computers connect directly, so each one can see the other's internet address.</p>
   </div>
-  <div id="online-waiting"><p>Your room code is</p><b id="online-code"></b><button class="go" id="copy-link">Copy link for my friend</button><p class="small">Your friend opens the link, or presses Online and types the code. Keep this page open!</p></div>
+  <div id="online-waiting"><p>Your room code is</p><b id="online-code"></b><button class="go" id="copy-link">Copy link for my friend</button><p class="small">Your friend opens the link, or presses Online and types the code. Three can play: give the same code to both. Keep this page open!</p></div>
   <div id="online-busy"><p>Hold on tight...</p></div>
   <button id="online-close">Close</button>
 </div></div>

@@ -8,11 +8,11 @@ let failed = 0; const check = (name, ok, more = "") => { if (!ok) failed++; cons
   const site = http.createServer((q, a) => { const file = path.join(here, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); fs.readFile(file, (e, data) => { a.writeHead(e ? 404 : 200, { "content-type": types[path.extname(file)] || "text/plain" }); a.end(data || ""); }); }).listen(port);
   PeerServer({ port: port + 1, path: "/", host: "127.0.0.1" });
   const browsers = [], open = async (name, search = "") => {
-    const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-features=WebRtcHideLocalIpsWithMdns"] }), page = await browser.newPage({ viewport: { width: 420, height: 300 } }); browsers.push(browser);
+    const browser = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-features=WebRtcHideLocalIpsWithMdns"] }), page = await browser.newPage({ viewport: { width: 420, height: 440 } }); browsers.push(browser);
     page.on("pageerror", e => check(name + " has no errors", false, e.stack));
     await page.addInitScript(([port, lag]) => {
       window.MATCHMAKER = { host: "127.0.0.1", port, path: "/", config: { iceServers: [] } };
-      const send = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (data) { setTimeout(() => { if (this.readyState === "open") send.call(this, data); }, lag * (0.7 + Math.random() * 0.8)); };       // slow, and sometimes in the wrong order
+      const send = RTCDataChannel.prototype.send; RTCDataChannel.prototype.send = function (data) { const now = performance.now(); this.busy = Math.max(this.busy || 0, now + lag * (0.7 + Math.random() * 0.8)); setTimeout(() => { if (this.readyState === "open") send.call(this, data); }, this.busy - now); };       // slow and jumpy, but in the right order, like the real thing
     }, [port + 1, lag]);
     await page.goto("http://localhost:" + port + "/index.html" + search); await page.waitForSelector("body.awake"); await page.evaluate(() => pressStart()); await page.waitForSelector("body.ready", { timeout: 60000 }); await page.evaluate(() => { setQuality("Low"); }); return page;
   };
